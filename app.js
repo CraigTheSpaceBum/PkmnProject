@@ -386,6 +386,24 @@ function renderOverview(){
   <div class="overview-grid"><div class="panel world-panel"><div class="panel-header"><div class="world-map-heading"><div class="panel-title">The living map</div><select class="map-region-select" data-overview-region aria-label="Choose which regional map to display"><option value="kanto" ${state.overviewRegion==='kanto'?'selected':''}>Kanto</option><option value="sevii123" ${state.overviewRegion==='sevii123'?'selected':''}>Sevii Islands · 1–3</option><option value="sevii45" ${state.overviewRegion==='sevii45'?'selected':''}>Sevii Islands · 4–5</option><option value="sevii67" ${state.overviewRegion==='sevii67'?'selected':''}>Sevii Islands · 6–7</option><option value="hoenn" ${state.overviewRegion==='hoenn'?'selected':''}>Hoenn</option></select></div><button class="btn btn-light btn-sm" data-view="places">Explore places ↗</button></div>${renderMap()}<div class="map-footer"><div class="map-legend"><span><i class="legend-dot"></i>Residents</span><span><i class="legend-dot busy"></i>Busy</span><span><i class="legend-dot you"></i>Selected</span></div><div class="map-caption">${({kanto:'KANTO',sevii123:'SEVII ISLANDS · 1–3',sevii45:'SEVII ISLANDS · 4–5',sevii67:'SEVII ISLANDS · 6–7',hoenn:'HOENN'})[state.overviewRegion]||'KANTO'}</div></div></div><div class="right-stack">${renderNowCard(npc)}${renderFeed()}</div></div>`;
 }
 function renderMap(){
+
+ if(state.overviewRegion==='hoenn'){
+  const layout={x:122.5,y:58,w:675,h:450};
+  const image='<rect class="overview-sea" width="920" height="520" rx="16"/><image class="region-map-art" href="assets/maps/hoenn.svg" x="'+layout.x+'" y="'+layout.y+'" width="'+layout.w+'" height="'+layout.h+'" preserveAspectRatio="none"/>';
+  const markers=HOENN_MAP_PINS.map(pin=>{
+   const px=(pin.x+((pin.w||1)-1)*.5)*8+12,py=(pin.y+((pin.h||1)-1)*.5)*8+20;
+   const x=layout.x+(px/240)*layout.w,y=layout.y+(py/160)*layout.h;
+   const count=state.npcs.filter(n=>(n.currentRegion||(n.game==='emerald'?'hoenn':'kanto'))==='hoenn'&&n.currentLocation===pin.name).length;
+   return '<g class="map-city '+(state.selectedTown===pin.name?'selected':'')+'" data-action="select-hoenn-map" data-hoenn-map="'+esc(pin.mapName)+'" tabindex="0" role="button" aria-label="Open '+esc(pin.name)+'"><circle class="city-hit" cx="'+x+'" cy="'+y+'" r="13"/><circle class="city-halo" cx="'+x+'" cy="'+y+'" r="6.5"/><circle class="city-core" cx="'+x+'" cy="'+y+'" r="4.2"/><text class="map-place-label small" x="'+(x+9)+'" y="'+(y+3)+'">'+esc(pin.name.replace(/ (City|Town)$/,''))+'</text><text class="map-node-count" x="'+(x+9)+'" y="'+(y+11)+'">'+count+' RES.</text></g>';
+  }).join('');
+  const dots=state.npcs.filter(n=>(n.currentRegion||(n.game==='emerald'?'hoenn':'kanto'))==='hoenn'&&n.currentLocation===state.selectedTown).slice(0,10).map((n,i)=>{
+   const pin=HOENN_MAP_PINS.find(p=>p.name===state.selectedTown)||HOENN_MAP_PINS[0],px=(pin.x+12)*8+12,py=(pin.y+20)*8+20;
+   const x=layout.x+(px/240)*layout.w+((hash(n.id)%17)-8),y=layout.y+(py/160)*layout.h+((i*7)%15)-7;
+   return '<circle class="map-dot '+(i%3===0?'busy':'')+'" cx="'+x+'" cy="'+y+'" r="2.6"><title>'+esc(n.name)+'</title></circle>';
+  }).join('');
+  return '<svg class="map-svg" viewBox="0 0 920 520" role="img" aria-label="Interactive Hoenn map">'+image+dots+markers+'</svg>';
+ }
+
  const sectionFor=name=>name.toUpperCase().replace(/[^A-Z0-9]+/g,'_');
  const regionOptions={
   kanto:{href:'assets/maps/kanto.svg',label:'KANTO'},
@@ -488,8 +506,12 @@ function renderSceneNpc(npc,pos,layout){
  const avatar=npcSprite(npc),frame=spriteFrame(avatar)||[16,32,160,32],tile=32;
  npc.facingDirection=npc.facingDirection||'south';npc.isWalking=false;
  const width=frame[0]*2,height=frame[1]*2,sheetW=frame[2]/frame[0]*100;
- return `<button class="world-overworld-npc" type="button" data-action="inspect-person" data-id="${esc(npc.id)}" aria-label="Open ${esc(npc.name)} profile" title="${esc(npc.name)} · ${esc(npc.occupation)}" data-facing="${esc(npc.facingDirection)}" style="left:${(pos.x+.5)*tile}px;top:${(pos.y+1)*tile}px;width:${width}px;height:${height}px;z-index:${10+pos.y};--sprite:url('${esc(avatar)}');--sheet-w:${sheetW}%;${npcSpritePoseVars(npc,avatar)}"><i class="world-overworld-character" aria-hidden="true"></i></button>`;
+ if(avatar.startsWith('assets/sprites/emerald-people/')){
+  return '<button class="world-overworld-npc world-overworld-static-npc" type="button" data-action="inspect-person" data-id="'+esc(npc.id)+'" aria-label="Open '+esc(npc.name)+' profile" title="'+esc(npc.name)+' · '+esc(npc.occupation)+'" style="left:'+((pos.x+.5)*tile)+'px;top:'+((pos.y+1)*tile)+'px;width:32px;height:48px"><img class="world-overworld-static-character" src="'+esc(avatar)+'" alt="" loading="lazy"/></button>';
+ }
+ return '<button class="world-overworld-npc" type="button" data-action="inspect-person" data-id="'+esc(npc.id)+'" aria-label="Open '+esc(npc.name)+' profile" title="'+esc(npc.name)+' · '+esc(npc.occupation)+'" data-facing="'+esc(npc.facingDirection)+'" style="left:'+((pos.x+.5)*tile)+'px;top:'+((pos.y+1)*tile)+'px;width:'+width+'px;height:'+height+'px;z-index:'+(10+pos.y)+';--sprite:url(\''+esc(avatar)+'\');--sheet-w:'+sheetW+'%;'+npcSpritePoseVars(npc,avatar)+'"><i class="world-overworld-character" aria-hidden="true"></i></button>';
 }
+
 function renderWarpButtons(map,layout){
  const seen=new Set();return (map.warps||[]).map(warp=>{
   const x=Number(warp.x),y=Number(warp.y),target=String(warp.targetMap||''),targetWarp=Number(warp.targetWarp)||0;
@@ -649,7 +671,7 @@ function trainerBattlePic(npc){
 }
 function trainerBattlePortrait(npc){
  if(!isBattleTrainer(npc))return face(npc,'npc-profile-portrait');
- const file=npc?.trainerFrontPic||trainerBattlePic(npc);if(!file)return face(npc,'npc-profile-portrait');
+ const file=npc?.trainerFrontPic||(npc?.game==='emerald'?'':trainerBattlePic(npc));if(!file)return face(npc,'npc-profile-portrait');
  const src=String(file).includes('/')?file:'pret-pokefirered/graphics/trainers/front_pics/'+file;
  return '<span class="npc-profile-portrait npc-profile-trainer"><img src="'+esc(src)+'" alt="'+esc(npc.name)+' battle trainer sprite" loading="eager" onerror="this.onerror=null;this.closest(\'.npc-profile-portrait\')?.classList.add(\'portrait-fallback\');this.remove()" /></span>';
 }
@@ -1099,7 +1121,7 @@ function advanceWorld(){
  if(currentView==='overview'||currentView==='people'||currentView==='hoenn'||(currentView==='town'&&hourlyEvent))render();
  queuePersist();
 }
-function renderClock(){document.querySelector('#footer-clock').textContent=`DAY ${String(state.day).padStart(2,'0')} · ${formatClock(state.minute)}`;const crumb=document.querySelector('#crumb-current');if(currentView==='overview')crumb.textContent=`DAY ${String(state.day).padStart(2,'0')} · ${formatClock(state.minute).toUpperCase()}`;else if(currentView==='town')crumb.textContent=`${(catalog.worldMaps?.[sceneMapName()]?.displayName||state.selectedTown).toUpperCase()} · OVERWORLD`}
+function renderClock(){document.querySelector('#footer-clock').textContent=`DAY ${String(state.day).padStart(2,'0')} · ${formatClock(state.minute)}`;const crumb=document.querySelector('#crumb-current');if(currentView==='overview')crumb.textContent=`DAY ${String(state.day).padStart(2,'0')} · ${formatClock(state.minute).toUpperCase()}`;else if(currentView==='hoenn')crumb.textContent=`${(catalog.emeraldPlaces.find(p=>p.id===state.selectedHoennMap)?.name||'HOENN').toUpperCase()} · OVERWORLD`;else if(currentView==='town')crumb.textContent=`${(catalog.worldMaps?.[sceneMapName()]?.displayName||state.selectedTown).toUpperCase()} · OVERWORLD`}
 function persist(){try{localStorage.setItem('pallet-world-v2',JSON.stringify(state))}catch{toast('Browser storage is full. Export your world to keep a backup.')}}
 function queuePersist(){clearTimeout(saveTimer);saveTimer=setTimeout(persist,1100)}
 function exportWorld(){const blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`pallet-world-day-${state.day}.json`;a.click();URL.revokeObjectURL(url);toast('World export saved.')}

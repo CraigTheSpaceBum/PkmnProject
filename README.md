@@ -1,6 +1,6 @@
-# Pallet — the FireRed life simulator
+# Pallet — the FireRed & Emerald life simulator
 
-Pallet is a real-time browser companion for a running Pokémon FireRed game. It combines the original game's mapped human actors, sprite sheets, trainer teams, Kanto/Sevii locations, Pokémon catalogue, and items with an editable life-simulation layer: personalities, occupations, stats, family groups, possessions, memories, and optional local Ollama conversations.
+Pallet is a real-time browser companion for Pokémon FireRed and Pokémon Emerald. It combines the original game's mapped human actors, sprite sheets, trainer teams, Kanto, Sevii Islands and Hoenn locations, Pokémon catalogue, and items with an editable life-simulation layer: personalities, occupations, stats, family groups, possessions, memories, and optional local Ollama conversations.
 
 ## Open the simulator
 
@@ -10,9 +10,9 @@ For the local Ollama API and live mGBA bridge, install Node.js 20 or newer and d
 
 Edits, family groups, and memories are stored in that browser's local storage. Use **Export world** to back up the simulation or move it to another browser. Removing a resident removes only its simulation record; the original game source data remains on disk and can be regenerated.
 
-## FireRed data included
+## FireRed and Emerald data included
 
-The generated bundle contains 1,116 human map-actor placements across 425 map areas, 432 trainer actors, and source party data linked for 230 trainer records. It includes 71 distinct original human sprite sheets, all 386 FireRed Pokémon front sprites and base stats/types/abilities, and all 310 named items linked to their source icon art. The regional map view is composed from FireRed's Kanto and three Sevii Islands tile maps, with town markers placed from the game's region-map layout data. Some NPCs have multiple event placements or share an in-game label; they remain distinct by map and event ID.
+The bundled source snapshots contain 1,116 FireRed actor placements and 782 Pokémon Emerald actor records across Hoenn. The shared world directory combines Kanto, the Sevii Islands and 75 Emerald locations, with original source map IDs, local IDs, coordinates, scripts and available trainer parties retained. It includes 71 distinct original human sprite sheets, all 386 FireRed Pokémon front sprites and base stats/types/abilities, and all 310 named items linked to their source icon art. The regional map view includes FireRed's Kanto and three Sevii Islands maps plus the original Hoenn regional map. Hoenn scenes use Emerald event/map IDs and preserve NPC source coordinates. Some NPCs have multiple event placements or share an in-game label; they remain distinct by map and event ID.
 
 Each actor keeps its source map/event IDs, coordinates, elevation, movement settings, graphics ID, script/flag identifiers, and any linked trainer roster. Personality, occupation, family, inventory, badge progress, and life stats are simulator fields that can be edited in the browser. The source NPCs do not all have canonical personal names, ages, or families in the ROM, so those simulation details are generated/editable annotations.
 
@@ -46,3 +46,10 @@ The current emulator bridge is read-only. It confirms the running game and frame
 - `mgba-portable/` — official portable mGBA 0.10.5 extraction.
 - `downloads/` — staged official mGBA and devkitPro downloads.
 - `pret-pokefirered/` — upstream source checkout with the experimental quick-boot/menu patch.
+
+
+### Emerald integration
+
+- `data/emerald-data.js` bundles the `pret/pokeemerald` NPC and place snapshots so the browser preview can load Emerald data without a server.
+- `assets/maps/hoenn.svg` is the regional Hoenn atlas; Emerald residents and trainer portraits are stored under `assets/sprites/emerald-people/` and `assets/sprites/emerald-trainers/`.
+- NPCs keep their source-game/event identity while `currentRegion` tracks their current region. Open a full profile and use **Travel to Kanto / Hoenn** to move a person between regions.

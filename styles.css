@@ -687,3 +687,29 @@ button.dex-evolution-node:hover,button.dex-evolution-node:focus-visible{border-c
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+
+/* Pokémon Emerald / Hoenn integration. */
+.emerald-portrait{overflow:hidden;padding:2px;background:#e8eddf}
+.emerald-portrait img{display:block;width:100%;height:100%;object-fit:contain;image-rendering:pixelated}
+.hoenn-badge-row{gap:4px;flex-wrap:wrap}
+.hoenn-badge{width:18px;height:18px;display:inline-grid;place-items:center;border:1px solid #c5cbbd;border-radius:4px;background:#dedfd3;color:#7d8677;opacity:.42;font-size:10px;font-weight:800;line-height:1}
+.hoenn-badge.earned{opacity:1;border-color:#9eaa78;background:linear-gradient(145deg,#dce8c7,#92a76a);color:#2f472d;box-shadow:0 1px 3px #253d2624}
+.hoenn-overworld-layout{grid-template-columns:minmax(0,1.65fr) minmax(270px,.8fr)}
+.hoenn-world-panel{background:#dce8dd}
+.hoenn-stage-scroll{overflow:auto;max-width:100%;padding:14px;background:#dce8dd}
+.hoenn-stage{position:relative;isolation:isolate;overflow:hidden;border:1px solid #c7d4c7;border-radius:10px;background-color:#dce8d7;box-shadow:inset 0 0 0 8px #e9efdf;background-image:linear-gradient(90deg,#c6d6c2 1px,transparent 1px),linear-gradient(#c6d6c2 1px,transparent 1px),radial-gradient(ellipse at 50% 45%,#e4ebd6 0%,#d9e6d4 58%,#c9dbc9 100%);background-size:32px 32px,32px 32px,100% 100%}
+.hoenn-stage.biome-forest{background-color:#cbdcc5;background-image:linear-gradient(90deg,#b8cfb5 1px,transparent 1px),linear-gradient(#b8cfb5 1px,transparent 1px),radial-gradient(ellipse at 40% 42%,#dce8cf 0%,#c3d8be 75%)}
+.hoenn-stage.biome-volcanic{background-color:#e2d5c8;background-image:linear-gradient(90deg,#d4b9a5 1px,transparent 1px),linear-gradient(#d4b9a5 1px,transparent 1px),radial-gradient(ellipse at 50% 45%,#f1e4d4 0%,#dcc4b1 75%)}
+.hoenn-stage.biome-route{background-color:#d0e0dc;background-image:linear-gradient(90deg,#bdd3cc 1px,transparent 1px),linear-gradient(#bdd3cc 1px,transparent 1px),radial-gradient(ellipse at 50% 45%,#e0ece4 0%,#c7ded7 75%)}
+.hoenn-stage.biome-indoor{background-color:#dddccf;background-image:linear-gradient(90deg,#cfcebf 1px,transparent 1px),linear-gradient(#cfcebf 1px,transparent 1px),radial-gradient(ellipse at 50% 45%,#eeede1 0%,#d8d7ca 75%)}
+.hoenn-scene-npc{position:absolute;z-index:2;display:grid;justify-items:center;gap:1px;min-width:27px;padding:1px 2px;border:0;border-radius:5px;background:transparent;color:#34483a;font:8px var(--mono);cursor:pointer;transform:translate(-50%,-50%);text-shadow:0 1px #fff}
+.hoenn-scene-npc:hover,.hoenn-scene-npc:focus-visible{z-index:4;outline:2px solid #d7775b;background:#f8f7e8d9}
+.hoenn-scene-portrait{width:26px;height:34px;display:grid;place-items:center;border-radius:5px;background:#edf1e3;overflow:hidden;box-shadow:0 1px 3px #293b2c38}
+.hoenn-scene-portrait img{display:block;width:100%;height:100%;object-fit:contain;image-rendering:pixelated}
+.hoenn-scene-portrait .sprite-frame{display:block;width:100%;height:100%;background-position:center top;background-size:auto 100%;background-repeat:no-repeat;image-rendering:pixelated}
+.hoenn-scene-npc>span:last-child{max-width:100px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:1px 3px;border-radius:3px;background:#f6f7eecc}
+.world-overworld-static-npc{display:grid;place-items:center;padding:0;border:0;background:transparent}
+.world-overworld-static-character{display:block;max-width:100%;max-height:100%;object-fit:contain;image-rendering:pixelated;filter:drop-shadow(0 1px 1px #293b2c66)}
+.hoenn-world-panel .town-map-legend{background:#f7f7f0}
+@media(max-width:1100px){.hoenn-overworld-layout{grid-template-columns:1fr}}
