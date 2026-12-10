@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="theme-color" content="#111c19" />
+  <title>Pallet — a living Kanto</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="sidebar">
+      <a class="brand" href="#overview" aria-label="Pallet home">
+        <span class="brand-mark">P</span>
+        <span><b>PALLET</b><small>THE KANTO LIFE SIM</small></span>
+      </a>
+      <div class="sidebar-label">SIMULATION</div>
+      <nav class="primary-nav" aria-label="Main navigation">
+        <button class="nav-item active" data-view="overview"><span>◉</span> Living world <i>01</i></button>
+        <button class="nav-item" data-view="people"><span>♧</span> People & trainers <i id="nav-people-count">—</i></button>
+      </nav>
+      <div class="sidebar-label data-label">WORLD DATA</div>
+      <nav class="primary-nav" aria-label="Game data">
+        <button class="nav-item" data-view="pokemon"><span>◒</span> Pokémon <i>386</i></button>
+        <button class="nav-item" data-view="places"><span>⌖</span> Places <i id="nav-place-count">—</i></button>
+        <button class="nav-item" data-view="items"><span>◇</span> Items</button>
+        <button class="nav-item" data-view="family"><span>⌘</span> Family trees</button>
+      </nav>
+      <div class="sidebar-bottom">
+        <div class="connection-card">
+          <span class="connection-light" id="emu-light"></span>
+          <div><b id="emu-state">SIMULATION ONLY</b><small id="emu-substate">mGBA link not detected</small></div>
+          <span class="connection-more">···</span>
+        </div>
+        <button class="sidebar-link" id="export-btn"><span>⇧</span> Export world</button>
+        <label class="sidebar-link import-link"><span>⇩</span> Import world<input id="import-file" type="file" accept="application/json" hidden /></label>
+        <div class="sidebar-foot">Build a life beyond the route.<br /><span>v0.1 · FireRed companion</span></div>
+      </div>
+    </aside>
+
+    <main class="main-column">
+      <header class="topbar">
+        <div class="breadcrumbs"><span>KANTO</span><b>/</b><strong id="crumb-current">LIVING WORLD</strong></div>
+        <div class="top-actions">
+          <div class="emulator-chip" id="emulator-chip"><span class="pulse"></span><span id="emulator-chip-text">SIM RUNNING</span></div>
+          <button class="icon-button" id="ollama-open" title="Local Ollama settings" aria-label="Ollama settings">✳</button>
+          <button class="avatar-button" id="settings-open" title="World settings" aria-label="World settings">CR</button>
+        </div>
+      </header>
+      <section id="view" class="view-content" aria-live="polite"></section>
+      <footer class="main-footer"><span>PALLET SIMULATES A SECOND LIFE BESIDE THE GAME</span><span id="footer-clock">DAY 01 · 10:18 AM</span></footer>
+    </main>
+  </div>
+
+  <div id="modal-root"></div>
+  <div id="toast-root" class="toast-root" aria-live="polite"></div>
+  <script src="data/browser-data.js"></script>
+  <script src="data/pokedex-data.js"></script>
+  <script src="data/world-map-data.js"></script>
+  <script src="data/trainer-pokemon-data.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

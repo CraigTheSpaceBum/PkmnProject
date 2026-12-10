@@ -1,0 +1,922 @@
+const catalogPromise = (async () => {
+  let data;
+  if (window.PALLET_DATA) {
+    data = window.PALLET_DATA;
+  } else {
+    const [catalog, fireRedActors] = await Promise.all([
+      fetch('./data/catalog.json').then(r => { if (!r.ok) throw new Error('The FireRed catalogue could not be loaded.'); return r.json(); }),
+      fetch('./data/fire-red-actors.json').then(r => { if (!r.ok) throw new Error('The FireRed NPC data could not be loaded.'); return r.json(); })
+    ]);
+    data = { ...catalog, fireRedActors };
+  }
+  if (window.PALLET_POKEDEX) {
+    data.species = (data.species || []).map(species => ({ ...species, pokedex: window.PALLET_POKEDEX[String(species.dex)] || {} }));
+  }
+  const townOverworld = data.townOverworld || window.PALLET_TOWN_OVERWORLD || (location.protocol === 'file:'
+    ? {}
+    : await fetch('./data/town-overworld.json').then(r => {
+        if (!r.ok) throw new Error('The original FireRed town maps could not be loaded.');
+        return r.json();
+      }));
+  Object.values(townOverworld).forEach(map => {
+    map.walkableSet = new Set((map.walkable || []).map(([x, y]) => `${x},${y}`));
+  });
+  const worldBundle = window.PALLET_WORLD_MAPS || { maps: {}, layouts: {}, routeMapKeys: {} };
+  Object.values(worldBundle.layouts || {}).forEach(layout => {
+    const walkableSet = new Set(), walkableCells = [];
+    const expandRuns = runs => {
+      const set = new Set();
+      for (const [y, x0, x1] of runs || []) for (let x = x0; x <= x1; x++) set.add(`${x},${y}`);
+      return set;
+    };
+    for (const run of layout.walkableRuns || []) {
+      const [y, x0, x1] = run;
+      for (let x = x0; x <= x1; x++) {
+        walkableSet.add(`${x},${y}`);
+        walkableCells.push([x, y]);
+      }
+    }
+    layout.walkableSet = walkableSet;
+    layout.walkableCells = walkableCells;
+    layout.waterSet = expandRuns(layout.waterRuns);
+    layout.waterfallSet = expandRuns(layout.waterfallRuns);
+  });
+  return { ...data, townOverworld, worldMaps: worldBundle.maps || {}, worldLayouts: worldBundle.layouts || {}, routeMapKeys: worldBundle.routeMapKeys || {} };
+})();
+
+const towns = ['Pallet Town','Viridian City','Pewter City','Cerulean City','Vermilion City','Lavender Town','Celadon City','Saffron City','Fuchsia City','Cinnabar Island','Indigo Plateau','One Island','Two Island','Three Island','Four Island','Five Island','Six Island','Seven Island'];
+const TOWN_MAPS = {"Pallet Town":{"mapId":"PalletTown","width":24,"height":20,"landmarks":[{"x":6.0,"y":7.0,"kind":"house","label":"HOUSE"},{"x":15.0,"y":7.0,"kind":"house","label":"HOUSE"},{"x":16.0,"y":13.0,"kind":"lab","label":"LAB"}]},"Viridian City":{"mapId":"ViridianCity","width":48,"height":40,"landmarks":[{"x":26.0,"y":26.0,"kind":"center","label":"POKÉMON CENTER"},{"x":25.0,"y":11.0,"kind":"house","label":"HOUSE"},{"x":36.0,"y":10.0,"kind":"gym","label":"GYM"},{"x":25.0,"y":18.0,"kind":"house","label":"HOUSE"},{"x":36.0,"y":19.0,"kind":"mart","label":"MART"}]},"Pewter City":{"mapId":"PewterCity","width":48,"height":40,"landmarks":[{"x":21.0,"y":5.0,"kind":"museum","label":"MUSEUM"},{"x":15.0,"y":16.0,"kind":"gym","label":"GYM"},{"x":28.0,"y":18.0,"kind":"mart","label":"MART"},{"x":33.0,"y":11.0,"kind":"house","label":"HOUSE"},{"x":17.0,"y":25.0,"kind":"center","label":"POKÉMON CENTER"},{"x":9.0,"y":30.0,"kind":"house","label":"HOUSE"}]},"Cerulean City":{"mapId":"CeruleanCity","width":48,"height":40,"landmarks":[{"x":10.0,"y":9.5,"kind":"house","label":"HOUSE"},{"x":30.7,"y":9.3,"kind":"house","label":"HOUSE"},{"x":15.0,"y":17.0,"kind":"house","label":"HOUSE"},{"x":22.0,"y":19.0,"kind":"center","label":"POKÉMON CENTER"},{"x":31.0,"y":21.0,"kind":"gym","label":"GYM"},{"x":13.5,"y":28.0,"kind":"house","label":"HOUSE"},{"x":29.0,"y":28.0,"kind":"mart","label":"MART"},{"x":23.0,"y":28.0,"kind":"house","label":"HOUSE"},{"x":17.0,"y":11.0,"kind":"house","label":"HOUSE"}]},"Vermilion City":{"mapId":"VermilionCity","width":48,"height":40,"landmarks":[{"x":9.0,"y":6.0,"kind":"house","label":"HOUSE"},{"x":15.0,"y":6.0,"kind":"center","label":"POKÉMON CENTER"},{"x":12.0,"y":17.0,"kind":"house","label":"HOUSE"},{"x":19.0,"y":17.0,"kind":"house","label":"HOUSE"},{"x":29.0,"y":17.0,"kind":"mart","label":"MART"},{"x":28.0,"y":24.0,"kind":"house","label":"HOUSE"},{"x":14.0,"y":25.0,"kind":"gym","label":"GYM"}]},"Lavender Town":{"mapId":"LavenderTown","width":24,"height":20,"landmarks":[{"x":6.0,"y":5.0,"kind":"center","label":"POKÉMON CENTER"},{"x":10.0,"y":11.0,"kind":"house","label":"HOUSE"},{"x":5.0,"y":16.0,"kind":"house","label":"HOUSE"},{"x":10.0,"y":16.0,"kind":"house","label":"HOUSE"},{"x":20.0,"y":15.0,"kind":"mart","label":"MART"}]},"Celadon City":{"mapId":"CeladonCity","width":60,"height":40,"landmarks":[{"x":34.0,"y":21.0,"kind":"arcade","label":"GAME CORNER"},{"x":13.0,"y":14.0,"kind":"store","label":"DEPT. STORE"},{"x":30.0,"y":6.2,"kind":"house","label":"HOUSE"},{"x":48.0,"y":11.0,"kind":"center","label":"POKÉMON CENTER"},{"x":39.0,"y":20.0,"kind":"arcade","label":"GAME CORNER"},{"x":11.0,"y":30.0,"kind":"gym","label":"GYM"},{"x":37.0,"y":29.0,"kind":"house","label":"HOUSE"},{"x":41.0,"y":29.0,"kind":"house","label":"HOUSE"},{"x":49.0,"y":29.0,"kind":"house","label":"HOUSE"}]},"Saffron City":{"mapId":"SaffronCity","width":66,"height":55,"landmarks":[{"x":33.0,"y":30.0,"kind":"house","label":"HOUSE"},{"x":22.0,"y":14.0,"kind":"house","label":"HOUSE"},{"x":40.0,"y":12.0,"kind":"gym","label":"GYM"},{"x":46.0,"y":12.0,"kind":"gym","label":"GYM"},{"x":27.0,"y":21.0,"kind":"house","label":"HOUSE"},{"x":40.0,"y":21.0,"kind":"mart","label":"MART"},{"x":24.0,"y":38.0,"kind":"center","label":"POKÉMON CENTER"},{"x":43.0,"y":38.0,"kind":"house","label":"HOUSE"},{"x":47.0,"y":21.0,"kind":"house","label":"HOUSE"}]},"Fuchsia City":{"mapId":"FuchsiaCity","width":48,"height":40,"landmarks":[{"x":24.0,"y":5.0,"kind":"house","label":"HOUSE"},{"x":33.0,"y":31.0,"kind":"house","label":"HOUSE"},{"x":11.0,"y":15.0,"kind":"mart","label":"MART"},{"x":28.0,"y":16.0,"kind":"house","label":"HOUSE"},{"x":9.0,"y":32.0,"kind":"gym","label":"GYM"},{"x":14.0,"y":31.0,"kind":"house","label":"HOUSE"},{"x":25.0,"y":31.0,"kind":"center","label":"POKÉMON CENTER"},{"x":38.7,"y":29.3,"kind":"house","label":"HOUSE"},{"x":19.0,"y":31.0,"kind":"house","label":"HOUSE"}]},"Cinnabar Island":{"mapId":"CinnabarIsland","width":24,"height":20,"landmarks":[{"x":20.0,"y":4.0,"kind":"gym","label":"GYM"},{"x":8.0,"y":9.0,"kind":"lab","label":"LAB"},{"x":14.0,"y":11.0,"kind":"center","label":"POKÉMON CENTER"},{"x":19.0,"y":11.0,"kind":"mart","label":"MART"}]},"Indigo Plateau":{"mapId":"IndigoPlateau_Exterior","width":24,"height":20,"landmarks":[{"x":11.0,"y":6.0,"kind":"center","label":"POKÉMON CENTER"}]},"One Island":{"mapId":"OneIsland","width":24,"height":20,"landmarks":[{"x":14.0,"y":5.0,"kind":"center","label":"POKÉMON CENTER"},{"x":19.0,"y":9.0,"kind":"house","label":"HOUSE"},{"x":8.0,"y":11.0,"kind":"house","label":"HOUSE"},{"x":12.0,"y":18.0,"kind":"harbor","label":"HARBOR"}]},"Two Island":{"mapId":"TwoIsland","width":48,"height":20,"landmarks":[{"x":39.0,"y":9.0,"kind":"arcade","label":"GAME CORNER"},{"x":33.0,"y":9.0,"kind":"house","label":"HOUSE"},{"x":21.0,"y":7.0,"kind":"center","label":"POKÉMON CENTER"},{"x":10.0,"y":8.0,"kind":"harbor","label":"HARBOR"}]},"Three Island":{"mapId":"ThreeIsland","width":24,"height":40,"landmarks":[{"x":3.0,"y":31.0,"kind":"house","label":"HOUSE"},{"x":14.0,"y":27.0,"kind":"center","label":"POKÉMON CENTER"},{"x":18.0,"y":12.0,"kind":"mart","label":"MART"},{"x":4.0,"y":6.0,"kind":"house","label":"HOUSE"},{"x":12.0,"y":6.0,"kind":"house","label":"HOUSE"},{"x":12.0,"y":12.0,"kind":"house","label":"HOUSE"},{"x":13.0,"y":19.0,"kind":"house","label":"HOUSE"}]},"Four Island":{"mapId":"FourIsland","width":48,"height":40,"landmarks":[{"x":18.0,"y":20.0,"kind":"center","label":"POKÉMON CENTER"},{"x":12.0,"y":13.0,"kind":"house","label":"HOUSE"},{"x":25.0,"y":14.0,"kind":"house","label":"HOUSE"},{"x":38.0,"y":12.0,"kind":"house","label":"HOUSE"},{"x":33.0,"y":23.0,"kind":"house","label":"HOUSE"},{"x":25.0,"y":26.0,"kind":"house","label":"HOUSE"},{"x":10.0,"y":28.0,"kind":"harbor","label":"HARBOR"},{"x":22.0,"y":26.0,"kind":"mart","label":"MART"}]},"Five Island":{"mapId":"FiveIsland","width":24,"height":20,"landmarks":[{"x":12.0,"y":14.0,"kind":"harbor","label":"HARBOR"},{"x":18.0,"y":6.0,"kind":"center","label":"POKÉMON CENTER"},{"x":12.0,"y":6.0,"kind":"house","label":"HOUSE"},{"x":22.0,"y":9.0,"kind":"house","label":"HOUSE"}]},"Six Island":{"mapId":"SixIsland","width":24,"height":30,"landmarks":[{"x":11.0,"y":23.0,"kind":"harbor","label":"HARBOR"},{"x":11.0,"y":11.0,"kind":"center","label":"POKÉMON CENTER"},{"x":16.0,"y":17.0,"kind":"house","label":"HOUSE"},{"x":20.0,"y":11.0,"kind":"mart","label":"MART"}]},"Seven Island":{"mapId":"SevenIsland","width":24,"height":20,"landmarks":[{"x":11.0,"y":9.0,"kind":"house","label":"HOUSE"},{"x":5.0,"y":9.0,"kind":"mart","label":"MART"},{"x":12.0,"y":3.0,"kind":"center","label":"POKÉMON CENTER"},{"x":16.0,"y":13.0,"kind":"harbor","label":"HARBOR"}]}};
+const badges = ['Boulder','Cascade','Thunder','Rainbow','Soul','Marsh','Volcano','Earth'];
+const traitsPool = ['Patient','Curious','Competitive','Gentle','Restless','Loyal','Practical','Optimistic','Stubborn','Observant','Bold','Reserved','Generous','Proud','Playful','Methodical','Daydreamer','Protective','Witty','Independent'];
+const jobs = ['Poké Mart clerk','Pokémon Center nurse','Fisher','Bug catcher','Research assistant','Gym apprentice','Pokémon breeder','Route guide','Berry grower','Sailor','Librarian','Ranger','Shopkeeper','Pokémon groomer','Trainer','Courier','Cook','Museum guide','Bike mechanic','Pokéfan'];
+const firstNames = ['Ari','Mika','Rin','Theo','Jun','Nia','Kai','Emi','Ren','Tess','Noah','Sora','Luca','Ivy','Milo','Yuki','Ash','Mara','Leo','Nell','Jules','Cleo','Finn','Rory','Eli','Skye','Toby','Uma','Wren','Zoe','Bea','Cal','Drew','Eden','Gray','Hope','Iris','Jade','Kira','Lane','Mina','Owen','Pia','Quinn','Rue','Sage','Tali','Vera','Wes','Yara'];
+const surnames = ['Reed','Mori','Pike','Kato','Vale','Woods','Bell','Sato','Stone','Park','Wells','Green','Shaw','Blair','Lake','Frost','Hayes','Holt','Kim','North','Mills','Cruz','West','Young','Fox','Meadow','Brooks','Wynn','Day','Fields'];
+const namedCast = [
+  ['Professor Oak','Researcher','Pallet Town',['Thoughtful','Curious'],['Bulbasaur']],['Blue','Rival trainer','Pallet Town',['Competitive','Proud'],['Pidgeot','Alakazam','Rhydon']],['Daisy Oak','Town gardener','Pallet Town',['Gentle','Observant'],['Clefairy']],['Mom','Homekeeper','Pallet Town',['Protective','Patient'],['Jigglypuff']],
+  ['Brock','Gym Leader','Pewter City',['Practical','Protective'],['Onix','Geodude']],['Misty','Gym Leader','Cerulean City',['Bold','Competitive'],['Starmie','Staryu']],['Lt. Surge','Gym Leader','Vermilion City',['Energetic','Proud'],['Raichu','Voltorb']],['Erika','Gym Leader','Celadon City',['Gentle','Methodical'],['Vileplume','Tangela']],['Koga','Gym Leader','Fuchsia City',['Observant','Patient'],['Weezing','Muk']],['Sabrina','Gym Leader','Saffron City',['Reserved','Focused'],['Alakazam','Mr. Mime']],['Blaine','Gym Leader','Cinnabar Island',['Witty','Curious'],['Arcanine','Rapidash']],['Giovanni','Gym Leader','Viridian City',['Ambitious','Reserved'],['Persian','Rhyhorn']],
+  ['Lorelei','Elite Four','Indigo Plateau',['Composed','Observant'],['Dewgong','Lapras']],['Bruno','Elite Four','Indigo Plateau',['Disciplined','Gentle'],['Machamp','Onix']],['Agatha','Elite Four','Indigo Plateau',['Witty','Mysterious'],['Gengar','Arbok']],['Lance','Elite Four','Indigo Plateau',['Proud','Protective'],['Dragonite','Gyarados']],['Bill','Pokémon researcher','Cerulean City',['Curious','Absent-minded'],['Jigglypuff']],['Mr. Fuji','Caretaker','Lavender Town',['Gentle','Patient'],['Cubone']],['Celio','Engineer','One Island',['Optimistic','Inventive'],['Porygon']],['Copycat','Collector','Saffron City',['Playful','Daydreamer'],['Clefairy']],['Fame Checker','Journalist','Pallet Town',['Curious','Witty'],['Pidgey']],['Day-Care Man','Breeder','Route 5',['Patient','Observant'],['Ditto']],['Nurse Joy','Pokémon Center nurse','Cerulean City',['Caring','Methodical'],['Chansey']],['S.S. Anne Captain','Sailor','Vermilion City',['Practical','Patient'],['Machop']],["Oak's Aide",'Research assistant','Viridian City',['Focused','Helpful'],['Pidgey']],['Silph Co. President','Executive','Saffron City',['Generous','Reserved'],['Growlithe']],['Mr. Psychic','Retired trainer','Saffron City',['Witty','Mysterious'],['Slowpoke']],['Ferry Master','Sailor','One Island',['Friendly','Reliable'],['Tentacool']],['Safari Warden','Park warden','Fuchsia City',['Protective','Practical'],['Kangaskhan']]
+];
+
+const viewLabels = {overview:'LIVING WORLD',people:'PEOPLE & TRAINERS',pokemon:'POKÉDEX',places:'PLACES',items:'ITEMS',family:'FAMILY TREES'};
+const navViews = ['overview','people','pokemon','places','items','family'];
+const typePalette = ['#d7e5da','#e6ddc7','#ddd9eb','#eee2ce','#d6e4e2','#e7d9d0','#dce8ca'];
+const formatClock = total => { const t=((total%1440)+1440)%1440,h=Math.floor(t/60),m=t%60; return `${h%12||12}:${String(m).padStart(2,'0')} ${h<12?'AM':'PM'}`; };
+const initials = name => name.replace(/[^A-Za-z ]/g,'').split(/\s+/).slice(0,2).map(x=>x[0]||'').join('').toUpperCase();
+// Sprite sheets hold many animation frames: [frameW, frameH, sheetW, sheetH] per sheet (from pret object-event graphics info).
+const SPRITE_FRAMES = {"agatha":[16,32,48,32],"balding_man":[16,32,160,32],"beauty":[16,32,160,32],"biker":[32,32,320,32],"bill":[16,32,144,32],"black_belt":[16,32,160,32],"blaine":[16,32,48,32],"blue":[16,32,144,32],"boy":[16,32,160,32],"brock":[16,32,48,32],"bruno":[16,32,48,32],"bug_catcher":[16,32,160,32],"cable_club_receptionist":[16,32,48,32],"cameraman":[16,32,144,32],"camper":[16,32,160,32],"captain":[16,32,144,32],"celio":[16,32,144,32],"channeler":[16,32,160,32],"chef":[16,32,144,32],"clerk":[16,32,144,32],"cooltrainer_f":[16,32,160,32],"cooltrainer_m":[16,32,160,32],"crush_girl":[16,32,160,32],"daisy":[16,32,144,32],"erika":[16,32,48,32],"fat_man":[16,32,144,32],"fisher":[16,32,160,32],"gba_kid":[16,32,48,32],"gentleman":[16,32,160,32],"giovanni":[16,32,144,32],"green_bike":[32,32,288,32],"green_fish":[32,32,384,32],"green_item":[16,32,144,32],"green_normal":[16,32,144,32],"green_surf":[32,32,288,32],"green_surf_run":[16,32,224,32],"green_vs_seeker_bike":[32,32,192,32],"gym_guy":[16,32,144,32],"hiker":[16,32,160,32],"koga":[16,32,48,32],"lance":[16,32,48,32],"lass":[16,32,160,32],"little_boy":[16,16,144,16],"little_girl":[16,16,160,16],"lorelei":[16,32,144,32],"lt_surge":[16,32,48,32],"man":[16,32,160,32],"mg_deliveryman":[16,32,48,32],"misty":[16,32,48,32],"mom":[16,32,48,32],"mr_fuji":[16,32,144,32],"nurse":[16,32,64,32],"old_man_1":[16,32,160,32],"old_man_2":[16,32,144,32],"old_man_lying_down":[32,32,32,32],"old_woman":[16,32,144,32],"picnicker":[16,32,160,32],"poke_maniac":[16,32,160,32],"policeman":[16,32,144,32],"prof_oak":[16,32,144,32],"red_bike":[32,32,288,32],"red_fish":[32,32,384,32],"red_item":[16,32,144,32],"red_normal":[16,32,144,32],"red_surf":[32,32,288,32],"red_surf_run":[16,32,224,32],"red_vs_seeker_bike":[32,32,192,32],"rich_boy":[16,32,144,32],"rocker":[16,32,160,32],"rocket_f":[16,32,144,32],"rocket_m":[16,32,144,32],"rs_brendan":[16,32,144,32],"rs_may":[16,32,144,32],"sabrina":[16,32,48,32],"sailor":[16,32,160,32],"scientist":[16,32,160,32],"sitting_boy":[16,32,48,32],"swimmer_f_land":[16,32,160,32],"swimmer_f_water":[16,32,160,32],"swimmer_m_land":[16,32,160,32],"swimmer_m_water":[16,32,160,32],"teachy_tv_host":[16,32,144,32],"trainer_tower_dude":[16,32,48,32],"tuber_f":[16,16,160,16],"tuber_m_land":[16,16,160,16],"tuber_m_water":[16,16,160,16],"union_room_receptionist":[16,32,48,32],"unused_male_receptionist":[16,32,48,32],"unused_man":[16,32,48,32],"unused_woman":[16,32,144,32],"woman_1":[16,32,160,32],"woman_2":[16,32,160,32],"woman_3":[16,32,144,32],"worker_f":[16,32,160,32],"worker_m":[16,32,160,32],"youngster":[16,32,160,32]};
+const spriteFrame = avatar => SPRITE_FRAMES[String(avatar||'').split('/').pop().replace(/\.png$/i,'')];
+function npcSprite(npc){
+ const avatar=String(npc?.avatar||'');
+ let avatarKey=avatar.split('/').pop().replace(/\.png$/i,'').toLowerCase();
+ if(!SPRITE_FRAMES[avatarKey]){
+  const graphicsKey=String(npc?.source?.graphicsId||'').replace(/^OBJ_EVENT_GFX_/i,'').toLowerCase();
+  if(SPRITE_FRAMES[graphicsKey])avatarKey=graphicsKey;
+ }
+ if(!SPRITE_FRAMES[avatarKey]){
+  const hint=`${npc?.occupation||''} ${npc?.name||''}`.toLowerCase();
+  const roleSprites=[
+   [/nurse|pokémon center|pokemon center/,'nurse'],[/sailor|captain|ferry/,'sailor'],[/fisher|angler/,'fisher'],[/bug catcher/,'bug_catcher'],[/hiker|ranger/,'hiker'],[/scientist|research|professor|aide/,'scientist'],[/clerk|shopkeeper|mart/,'clerk'],[/chef|cook/,'chef'],[/police|officer/,'policeman'],[/worker|mechanic/,'worker_m'],[/old man|elder|caretaker/,'old_man_1'],[/woman|girl|lass/,'woman_1'],[/boy|youngster|trainer/,'youngster']
+  ];
+  avatarKey=roleSprites.find(([pattern])=>pattern.test(hint))?.[1]||'man';
+ }
+ // FireRed has distinct land and water object graphics for swimmers. Keep the water pose
+ // only when this actor is legitimately standing on a water tile with Surf eligibility.
+ if(/^swimmer_[fm]_water$/.test(avatarKey)){
+  const mapName=npc?.mapPosition?.map||npc?.source?.map||npc?.currentMap;
+  const map=catalog?.worldMaps?.[mapName],layout=map&&catalog?.worldLayouts?.[map.layout];
+  const pos=npc?.mapPosition?.map===mapName?npc.mapPosition:(npc?.source?.map===mapName?npc.source:null);
+  const onWater=!!(layout&&pos&&layout.waterSet?.has(`${Number(pos.x)},${Number(pos.y)}`));
+  if(!onWater||!npcCanSurf(npc))avatarKey=avatarKey.replace('_water','_land');
+ }
+ return `assets/sprites/people/${SPRITE_FRAMES[avatarKey]?avatarKey:'man'}.png`;
+}
+const face = (npc, className='portrait') => { const avatar=npcSprite(npc),f=spriteFrame(avatar); return `<span class="${className} sprite-portrait"><i class="sprite-frame" style="--sprite:url('${esc(avatar)}');--sheet-w:${f[2]/f[0]*100}%;aspect-ratio:${f[0]}/${f[1]}"></i></span>`; };
+const speciesFor = name => catalog?.species.find(s => speciesKey(s.name) === speciesKey(name));
+const pokemonThumb = (name, className='pokemon-thumb') => { const species=speciesFor(name); return species?.sprite ? `<img class="${className}" src="${esc(species.sprite)}" alt="${esc(species.name)}" loading="lazy" />` : `<span class="team-orb">${esc(String(name).slice(0,1))}</span>`; };
+const esc = value => String(value ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const hash = value => [...String(value)].reduce((n,c)=>(n*31+c.charCodeAt(0))>>>0,7);
+const choose = (list,seed) => list[Math.abs(seed)%list.length];
+const seededNumber = (id,mod) => hash(id)%mod;
+const apiPath = pathname => location.protocol==='file:' ? `http://127.0.0.1:4173${pathname}` : pathname;
+const GEN3_NATURES = ['Hardy','Lonely','Brave','Adamant','Naughty','Bold','Docile','Relaxed','Impish','Lax','Timid','Hasty','Serious','Jolly','Naive','Modest','Mild','Quiet','Bashful','Rash','Calm','Gentle','Sassy','Careful','Quirky'];
+const GEN3_NATURE_EFFECTS = {
+  Lonely:['attack','defense'], Brave:['attack','speed'], Adamant:['attack','specialAttack'], Naughty:['attack','specialDefense'],
+  Bold:['defense','attack'], Relaxed:['defense','speed'], Impish:['defense','specialAttack'], Lax:['defense','specialDefense'],
+  Timid:['speed','attack'], Hasty:['speed','defense'], Jolly:['speed','specialAttack'], Naive:['speed','specialDefense'],
+  Modest:['specialAttack','attack'], Mild:['specialAttack','defense'], Quiet:['specialAttack','speed'], Rash:['specialAttack','specialDefense'],
+  Calm:['specialDefense','attack'], Gentle:['specialDefense','defense'], Sassy:['specialDefense','speed'], Careful:['specialDefense','specialAttack']
+};
+const GEN3_STAT_KEYS = ['hp','attack','defense','specialAttack','specialDefense','speed'];
+const emptyGen3Values = () => ({hp:0,attack:0,defense:0,specialAttack:0,specialDefense:0,speed:0});
+function speciesKey(value){return String(value||'').toLowerCase().replace(/♀/g,'f').replace(/♂/g,'m').replace(/[^a-z0-9]/g,'')}
+function makeSimulatedPokemonData(ownerId,speciesName,index,level=5){
+  const seed=`${ownerId}|${speciesName}|${index}|gen3`;
+  const ivs={};
+  for(const key of GEN3_STAT_KEYS)ivs[key]=hash(`${seed}|iv|${key}`)%32;
+  const nature=GEN3_NATURES[hash(`${seed}|nature`)%GEN3_NATURES.length];
+  return {species:speciesName,level:Number(level)||5,nature,personality:hash(`${seed}|personality`),ivs,evs:emptyGen3Values(),statSource:'Stable simulated Gen III companion data'};
+}
+function clonePokemonData(record){return record?{...record,ivs:{...emptyGen3Values(),...(record.ivs||{})},evs:{...emptyGen3Values(),...(record.evs||{})}}:null}
+function teamPokemonDataFor(actor,team,levels,savedDetails=[],preserveSaved=false){
+  const officialRows=window.PALLET_TRAINER_POKEMON?.[String(actor?.id)]||[];
+  return (team||[]).map((name,index)=>{
+    const level=Number(levels?.[index])||Number(officialRows[index]?.level)||5;
+    const saved=savedDetails?.[index];
+    if(preserveSaved&&saved&&speciesKey(saved.species)===speciesKey(name)){
+      const generated=makeSimulatedPokemonData(actor?.id||actor?.name||'custom',name,index,level);
+      const retained=clonePokemonData(saved);
+      return {...generated,...retained,species:name,level:Number(saved.level)||level,nature:saved.nature||generated.nature,heldItem:saved.heldItem||(officialRows[index]&&speciesKey(officialRows[index].species)===speciesKey(name)?officialRows[index].heldItem||'':''),ivs:{...generated.ivs,...(saved.ivs||{})},evs:{...emptyGen3Values(),...(saved.evs||{})}};
+    }
+    const official=officialRows[index];
+    if(official&&speciesKey(official.species)===speciesKey(name))return {...clonePokemonData(official),species:name,level:Number(official.level)||level};
+    return makeSimulatedPokemonData(actor?.id||actor?.name||'custom',name,index,level);
+  });
+}
+function natureLabel(nature){const effect=GEN3_NATURE_EFFECTS[nature];if(!effect)return `${nature||'Hardy'} · neutral`;const name=key=>({attack:'Atk',defense:'Def',speed:'Spe',specialAttack:'Sp. Atk',specialDefense:'Sp. Def'}[key]||key);return `${nature} (+${name(effect[0])}, −${name(effect[1])})`}
+function calculateGen3Stats(species,level,record){
+  const base=species?.baseStats||{},ivs={...emptyGen3Values(),...(record?.ivs||{})},evs={...emptyGen3Values(),...(record?.evs||{})};
+  const nature=GEN3_NATURE_EFFECTS[record?.nature]||null;
+  const stats={};
+  for(const key of GEN3_STAT_KEYS){
+    const b=Number(base[key]||0),iv=Math.max(0,Math.min(31,Number(ivs[key])||0)),ev=Math.max(0,Math.min(255,Number(evs[key])||0));
+    const raw=Math.floor(((2*b+iv+Math.floor(ev/4))*level)/100);
+    if(key==='hp')stats[key]=species?.name==='Shedinja'||species?.dex===292?1:raw+level+10;
+    else {let multiplier=1;if(nature?.[0]===key)multiplier=1.1;else if(nature?.[1]===key)multiplier=0.9;stats[key]=Math.floor((raw+5)*multiplier)}
+  }
+  return stats;
+}
+function gen3ValueSummary(values){const labels={hp:'HP',attack:'Atk',defense:'Def',specialAttack:'SpA',specialDefense:'SpD',speed:'Spe'};return GEN3_STAT_KEYS.map(key=>`${labels[key]} ${Number(values?.[key])||0}`).join(' · ')}
+
+const canonicalActorById = catalog => new Map((catalog.fireRedActors?.actors || []).map(actor => [String(actor.id), actor]));
+function profileTrainerId(id){return `FRNPC-${hash(String(id||'custom')).toString(36).toUpperCase().padStart(7,'0')}`;}
+function initialNpcMoney(actor){
+ const name=String(actor?.name||'').split(' · ')[0].toLowerCase(),role=String(actor?.occupation||'').toLowerCase(),seed=hash(`${actor?.id||name}|wallet`);
+ let min=350,max=7800;
+ if(/champion|elite four/.test(role)||['lance','lorelei','bruno','agatha','blue'].includes(name)){min=75000;max=180000;}
+ else if(/gym leader/.test(role)||['brock','misty','lt. surge','erika','koga','sabrina','blaine','giovanni'].includes(name)){min=28000;max=64000;}
+ else if(/trainer|rocket|rival|leader|black belt|cooltrainer|cool trainer|psychic|bird keeper|bug catcher|biker|hiker|fisher|sailor/.test(role)){min=1200;max=18500;}
+ else if(/nurse|clerk|shop|merchant|worker|scientist|research|officer|ranger|engineer/.test(role)){min=1800;max=14500;}
+ return min+(seed%(max-min+1));
+}
+function officialTrainerRows(actor){return window.PALLET_TRAINER_POKEMON?.[String(actor?.id)]||[];}
+function isBattleTrainerProfile(actor,source=actor?.source,rows=officialTrainerRows(actor)){
+ const name=String(actor?.name||'').split(' · ')[0].trim().toLowerCase(),role=String(actor?.occupation||'');
+ // A party exported from FireRed is authoritative, even if the map event itself
+ // was originally labelled as a resident (this includes Lance and the rival).
+ if(rows?.length||actor?.team?.length||source?.trainerType==='TRAINER_TYPE_NORMAL')return true;
+ // Story helpers and service NPCs are not battle trainers merely because their
+ // display role contains the word "trainer" or "engineer".
+ if(name==='celio'||/trainer tower guide/i.test(role))return false;
+ return !!(actor?.isTrainer||/gym leader|elite four|champion|rival|black belt|bug catcher|bird keeper|psychic|cooltrainer|cool trainer|team rocket|rocket grunt|channeler|camper|picnicker|biker|sailor|hiker|fisherman|tuber|juggler|gamer|gentleman|beauty|scientist|pok[eé] ?maniac|ruin maniac|dragon tamer|pokemon ranger|pkmn ranger|aroma lady|crush girl|crush kin|swimmer|burglar|kindler|cue ball|\btrainer\b/i.test(role)||['brock','misty','lt. surge','erika','koga','sabrina','blaine','giovanni','lorelei','bruno','agatha','lance','blue'].includes(name)||/TRAINER_(?:LEADER|ELITE_FOUR|CHAMPION)/.test(source?.trainerId||''));
+}
+function isExplicitNonBattleNpc(actor){
+ const name=String(actor?.name||'').split(' · ')[0].trim().toLowerCase(),role=String(actor?.occupation||'');
+ return name==='celio'||/trainer tower guide/i.test(role);
+}
+function canonicalActorProfile(actor){
+ const source={...(actor.source||{})},rows=officialTrainerRows(actor);
+ const team=rows.length?rows.map(row=>row.species):[...(actor.team||[])];
+ const teamLevels=rows.length?rows.map(row=>Number(row.level)||5):[...(actor.teamLevels||[])];
+ const teamMoves=team.map((name,index)=>rows[index]?.moves?.length?[...rows[index].moves]:(actor.teamMoves?.[index]?.length?[...actor.teamMoves[index]]:defaultMovesForSpecies(name,teamLevels[index]||5)));
+ if(rows.length){source.trainerParty=rows.map((row,index)=>({...row,moves:teamMoves[index]||[],heldItem:row.heldItem||''}));if(rows[0].trainerId)source.trainerId=rows[0].trainerId;if(rows[0].trainerName)source.trainerName=rows[0].trainerName;}
+ const person={...actor,source,isTrainer:isBattleTrainerProfile(actor,source,rows),trainerId:profileTrainerId(actor.id),money:initialNpcMoney(actor),pcPokemon:[],currentMap:source.map||'',mapPosition:null,team,teamLevels,teamMoves,teamSource:rows.length?'Original FireRed trainer party':'',teamNote:rows.length?'Original FireRed trainer party, levels, held items, nature and individual values.':'',badges:[],badgesEdited:false,facingDirection:fireRedInitialFacing({source},'south'),isWalking:false,items:[...(actor.items||[])],traits:[...(actor.traits||[])],memories:[...(actor.memories||[])],stats:{...(actor.stats||{})}};
+ person.badges=initialActorBadges(person);
+ person.trainerFrontPic=person.isTrainer?trainerBattlePic(person):'';
+ person.teamPokemon=teamPokemonDataFor(person,team,teamLevels,[],false);
+ return person;
+}
+function actorHasMove(actor, moveName) {
+  const target = String(moveName || '').trim().toLowerCase();
+  const teamMoves = (actor.teamMoves || []).flat(Infinity);
+  const sourceMoves = (actor.source?.trainerParty || []).flatMap(mon => mon.moves || []);
+  return [...teamMoves, ...sourceMoves].some(move => String(move).trim().toLowerCase() === target);
+}
+const FIRE_RED_DIRECTION = {UP:'north',DOWN:'south',LEFT:'west',RIGHT:'east'};
+function fireRedInitialFacing(npc, fallback='south') {
+  const movement = String(npc?.source?.movementType || '').toUpperCase().replace(/^MOVEMENT_TYPE_/, '');
+  const firstDirection = movement.match(/(?:^|_)(UP|DOWN|LEFT|RIGHT)(?:_|$)/)?.[1];
+  return FIRE_RED_DIRECTION[firstDirection] || fallback || 'south';
+}
+function fireRedMovementPolicy(npc) {
+  const movement = String(npc?.source?.movementType || 'MOVEMENT_TYPE_WANDER_AROUND').toUpperCase().replace(/^MOVEMENT_TYPE_/, '');
+  const directions = (text) => (String(text || '').match(/UP|DOWN|LEFT|RIGHT/g) || []).map(dir => FIRE_RED_DIRECTION[dir]).filter(Boolean);
+  if (movement === 'LOOK_AROUND') return {type:movement, directions:[], lookAround:true};
+  if (movement.startsWith('ROTATE_')) return {type:movement,directions:[],lookAround:true,rotate:true};
+  if (movement.startsWith('FACE_')) return {type:movement,directions:[],lookAround:directions(movement.slice(5)).length>1,faceDirections:directions(movement.slice(5))};
+  if (movement === 'NONE' || movement === 'PLAYER' || movement.startsWith('COPY_PLAYER') || movement === 'BURIED' || movement === 'INVISIBLE' || movement === 'TREE_DISGUISE' || movement === 'MOUNTAIN_DISGUISE' || movement === 'BERRY_TREE_GROWTH' || movement.startsWith('RAISE_HAND_')) return {type:movement,directions:[],stationary:true};
+  if (movement.startsWith('WALK_IN_PLACE_') || movement.startsWith('JOG_IN_PLACE_')) return {type:movement,directions:[],inPlace:true};
+  if (movement.startsWith('WALK_SEQUENCE_')) return {type:movement,directions:directions(movement.slice('WALK_SEQUENCE_'.length)),sequence:true};
+  if (movement === 'WANDER_UP_AND_DOWN' || movement === 'WANDER_DOWN_AND_UP' || movement === 'WALK_UP_AND_DOWN' || movement === 'WALK_DOWN_AND_UP') return {type:movement,directions:movement.includes('DOWN_AND_UP') ? ['south','north'] : ['north','south'],sequence:movement.startsWith('WALK_')};
+  if (movement === 'WANDER_LEFT_AND_RIGHT' || movement === 'WANDER_RIGHT_AND_LEFT' || movement === 'WALK_LEFT_AND_RIGHT' || movement === 'WALK_RIGHT_AND_LEFT') return {type:movement,directions:movement.includes('RIGHT_AND_LEFT') ? ['east','west'] : ['west','east'],sequence:movement.startsWith('WALK_')};
+  if (movement.startsWith('WANDER_') || movement === 'WANDER_AROUND' || movement === 'WANDER_AROUND_SLOWER') return {type:movement,directions:['north','east','south','west'],slower:movement.includes('SLOWER')};
+  return {type:movement,directions:['north','east','south','west']};
+}
+function initialActorBadges(actor) {
+  const earned = new Set(actor.badges || []);
+  const personName=String(actor.name||'').split(' · ')[0].trim().toLowerCase();
+  const source=actor.source||{};
+  const gymBadgeByName={
+    'brock':'Boulder','misty':'Cascade','lt. surge':'Thunder','erika':'Rainbow',
+    'koga':'Soul','sabrina':'Marsh','blaine':'Volcano','giovanni':'Earth'
+  };
+  const gymBadge=gymBadgeByName[personName];
+  if(gymBadge)earned.add(gymBadge);
+  const isEliteOrChampion=/elite four|champion/i.test(actor.occupation||'') ||
+    ['lorelei','bruno','agatha','lance'].includes(personName) ||
+    personName==='blue' || /TRAINER_CHAMPION/.test(source.trainerId||'');
+  // In this post-game living-world setup the Elite Four and Champion are treated
+  // as fully credentialed Kanto master trainers. Lance receives all eight too.
+  if(isEliteOrChampion)badges.forEach(b=>earned.add(b));
+  // Preserve the FireRed Surf gate for the original Elite Four swimmer.
+  if(/elite four/i.test(actor.occupation||'') && actorHasMove(actor,'Surf'))earned.add('Soul');
+  return badges.filter(b=>earned.has(b));
+}
+function hydrateSavedNpc(n, canonicalById) {
+ const rawCanonical=canonicalById.get(String(n.id));
+ if(!rawCanonical){
+  const team=[...(n.team||[])],teamLevels=team.map((_,i)=>Number(n.teamLevels?.[i])||5),teamMoves=team.map((name,i)=>n.teamMoves?.[i]?.length?[...n.teamMoves[i]]:defaultMovesForSpecies(name,teamLevels[i])),source={...(n.source||{})};
+  const hydrated={...n,trainerId:n.trainerId||profileTrainerId(n.id),money:Number.isFinite(Number(n.money))?Math.max(0,Math.floor(Number(n.money))):initialNpcMoney(n),pcPokemon:Array.isArray(n.pcPokemon)?n.pcPokemon:[],team,teamLevels,teamMoves,source,isTrainer:isBattleTrainerProfile(n,source,[])||!!n.isTrainer,facingDirection:fireRedInitialFacing({source},n.facingDirection||'south'),isWalking:false};
+  hydrated.teamPokemon=teamPokemonDataFor(hydrated,team,teamLevels,n.teamPokemon,true);
+  return hydrated;
+ }
+ const canonical=canonicalActorProfile(rawCanonical),savedTeam=Array.isArray(n.team)?n.team:[];
+ const sameAsCanonical=savedTeam.length===canonical.team.length&&savedTeam.every((name,i)=>speciesKey(name)===speciesKey(canonical.team[i]));
+ const keepSaved=n.teamUserEdited===true||(savedTeam.length>0&&!sameAsCanonical);
+ const team=keepSaved?savedTeam:canonical.team;
+ const source={...canonical.source,...(n.source||{})};
+ if(!source.trainerId&&canonical.source.trainerId)source.trainerId=canonical.source.trainerId;
+ if(!source.trainerName&&canonical.source.trainerName)source.trainerName=canonical.source.trainerName;
+ const canonicalParty=canonical.source.trainerParty||[],savedParty=Array.isArray(source.trainerParty)?source.trainerParty:[];
+ if(canonicalParty.length){
+  // Keep saved row edits where present, but backfill canonical FireRed metadata
+  // (especially held items) omitted by older saves.
+  source.trainerParty=canonicalParty.map((row,index)=>{const saved=savedParty[index]||{};return {...row,...saved,trainerId:saved.trainerId||row.trainerId,heldItem:saved.heldItem||row.heldItem||'',moves:Array.isArray(saved.moves)&&saved.moves.length?saved.moves:[...(row.moves||[])]};});
+ }
+ const teamLevels=team.map((_,i)=>Number((keepSaved?n.teamLevels?.[i]:canonical.teamLevels?.[i])||canonical.teamLevels?.[i])||5);
+ const rawMoves=keepSaved?(n.teamMoves||[]):canonical.teamMoves;
+ const teamMoves=team.map((name,i)=>rawMoves[i]?.length?[...rawMoves[i]]:defaultMovesForSpecies(name,teamLevels[i]));
+ const canonicalBadges=canonical.badges||initialActorBadges(canonical),savedBadges=Array.isArray(n.badges)?n.badges:canonicalBadges;
+ const mergedBadges=n.badgesEdited?[...savedBadges]:[...new Set([...canonicalBadges,...savedBadges])];
+ const nonBattle=isExplicitNonBattleNpc(canonical);
+ const hydratedTrainer=canonical.isTrainer||(!nonBattle&&(isBattleTrainerProfile({...canonical,...n,source},source,officialTrainerRows(rawCanonical))||!!n.isTrainer));
+ const result={...canonical,...n,source,trainerId:n.trainerId||canonical.trainerId||profileTrainerId(n.id),money:Number.isFinite(Number(n.money))?Math.max(0,Math.floor(Number(n.money))):canonical.money,pcPokemon:Array.isArray(n.pcPokemon)?n.pcPokemon:[],isTrainer:hydratedTrainer,trainerFrontPic:canonical.trainerFrontPic||(hydratedTrainer?trainerBattlePic({...canonical,...n,source,isTrainer:hydratedTrainer}):''),team:[...team],teamLevels,teamMoves,badges:mergedBadges,isWalking:false,teamSource:n.teamSource||canonical.teamSource||'',teamNote:n.teamNote||canonical.teamNote||'',currentMap:n.currentMap||source.map||'',mapPosition:n.mapPosition||null,facingDirection:fireRedInitialFacing({source},n.facingDirection||'south')};
+ result.teamPokemon=teamPokemonDataFor(result,result.team,result.teamLevels,n.teamPokemon,keepSaved);
+ return result;
+}
+function makeWorld(catalog) {
+ const cast=catalog.fireRedActors.actors.map(actor=>canonicalActorProfile(actor));
+ const oak=cast.find(n=>n.name==='Professor Oak')||cast[0],rand=hash('firered-world-seed-001');
+ return {version:4,worldName:'Kanto, after the credits',day:1,minute:10*60+18,speed:1,running:true,selectedTown:'Pallet Town',selectedMap:'',overviewRegion:'kanto',selectedId:oak?.id||'',aiModel:'',aiEnabled:false,seed:rand,npcs:cast,feed:[{time:10*60+15,icon:'✦',text:`The simulation begins with <strong>${cast.length.toLocaleString()} FireRed map actors</strong>.`},{time:10*60+12,icon:'⌖',text:'The original map placements and sprite sheets are loaded into the living world.'},{time:10*60+5,icon:'♧',text:'Simulation traits and daily routines begin alongside the game data.'}]};
+}
+function canonicalTown(name){const exact=towns.find(x=>x.toLowerCase()===String(name).toLowerCase());if(exact)return exact; if(/^Route \d+/i.test(name))return 'Viridian City'; return name;}
+function townForMap(mapId){const id=String(mapId||'').toLowerCase();return Object.entries(TOWN_MAPS).find(([,map])=>id===map.mapId.toLowerCase()||id.startsWith(`${map.mapId.toLowerCase()}_`))?.[0]||'';}
+function loadState(catalog){
+ try {
+  const raw=localStorage.getItem('pallet-world-v2');
+  if(raw){
+   const value=JSON.parse(raw);
+   if(Array.isArray(value.npcs)){
+    const base=makeWorld(catalog);
+    const byId=canonicalActorById(catalog);
+    const loaded={...base,...value,npcs:value.npcs.map(n=>{const hydrated=hydrateSavedNpc(n,byId);return {...hydrated,currentMap:hydrated.currentMap||TOWN_MAPS[hydrated.home]?.mapId||'',mapPosition:hydrated.mapPosition||null};})};
+    if(!['kanto','sevii123','sevii45','sevii67'].includes(loaded.overviewRegion))loaded.overviewRegion='kanto';
+    return loaded;
+   }
+  }
+ }catch{}
+ return makeWorld(catalog);
+}
+
+let catalog, state, currentView='overview', peopleFilter='All', searchTerm='', placeRegion='All', speciesRegion='All', emulator={connected:false,title:'',code:'',frame:0,lastAt:0}, eventTimer, saveTimer, renderTimer, ollamaModels=[];
+const root=document.querySelector('#view');
+
+catalogPromise.then(data=>{catalog=data;state=loadState(catalog);document.querySelector('#nav-people-count').textContent=String(state.npcs.length);document.querySelector('#nav-place-count').textContent=String(catalog.places.length);wire();render();startClock();connectEmulator();checkOllama(false);}).catch(error=>{root.innerHTML=`<div class="empty-state">${esc(error.message)}</div>`});
+
+function wire(){
+  document.querySelectorAll('[data-view]').forEach(btn=>btn.addEventListener('click',()=>navigate(btn.dataset.view)));
+  document.querySelector('#export-btn').addEventListener('click',exportWorld);
+  document.querySelector('#import-file').addEventListener('change',importWorld);
+  document.querySelector('#ollama-open').addEventListener('click',openOllamaSettings);
+  document.querySelector('#settings-open').addEventListener('click',openWorldSettings);
+  root.addEventListener('click',handleClick);
+  root.addEventListener('keydown',handleActionKeydown);
+  root.addEventListener('animationend',e=>{
+    if(e.animationName!=='firered-npc-walk')return;
+    const npcEl=e.target.closest('.world-overworld-npc');if(!npcEl)return;
+    const npc=state.npcs.find(n=>String(n.id)===String(npcEl.dataset.id));if(!npc)return;
+    npc.isWalking=false;applyNpcSpritePose(npcEl,npc,npcSprite(npc));
+  });
+  document.addEventListener('keydown',handleMapCameraKeydown);
+  root.addEventListener('input',handleInput);
+  root.addEventListener('change',handleChange);
+  document.querySelector('#modal-root').addEventListener('click',handleModalClick);
+  document.querySelector('#modal-root').addEventListener('submit',handleModalSubmit);
+}
+function setActiveNavigation(){const active=currentView==='town'?'overview':currentView;document.querySelectorAll('[data-view]').forEach(x=>x.classList.toggle('active',x.dataset.view===active));}
+function navigate(view){if(!navViews.includes(view))return;currentView=view;searchTerm='';setActiveNavigation();document.querySelector('#crumb-current').textContent=viewLabels[view];render()}
+function mapForTown(town){return TOWN_MAPS[town]?.mapId||''}
+function openTownOverworld(town){const mapName=mapForTown(town);if(!mapName)return;state.selectedTown=town;openMapScene(mapName)}
+function openMapScene(mapName,spawnTile=null,preserveReturn=false){
+ if(!catalog?.worldMaps?.[mapName])return;
+ if(!preserveReturn)state.mapReturn=null;
+ state.selectedMap=mapName;
+ const town=Object.entries(TOWN_MAPS).find(([,meta])=>meta.mapId===mapName)?.[0];
+ if(town)state.selectedTown=town;
+ state.mapCameraTarget=spawnTile?{map:mapName,x:Number(spawnTile.x)||0,y:Number(spawnTile.y)||0}:null;
+ currentView='town';searchTerm='';setActiveNavigation();
+ const meta=catalog.worldMaps[mapName];
+ document.querySelector('#crumb-current').textContent=`${meta.displayName.toUpperCase()} · OVERWORLD`;
+ render();persist();
+}
+function render(){
+ if(!catalog||!state)return;
+ const camera=root.querySelector('.world-map-camera');
+ if(camera&&camera.dataset.mapName)state.mapCameraScroll={map:camera.dataset.mapName,left:camera.scrollLeft,top:camera.scrollTop};
+ document.querySelector('#nav-people-count').textContent=state.npcs.length;
+ document.querySelector('#nav-place-count').textContent=catalog.places.length;
+ document.querySelector('#footer-clock').textContent=`DAY ${String(state.day).padStart(2,'0')} · ${formatClock(state.minute)}`;
+ root.innerHTML=currentView==='overview'?renderOverview():currentView==='town'?renderWorldScene():currentView==='people'?renderPeople():currentView==='pokemon'?renderPokemon():currentView==='places'?renderPlaces():currentView==='items'?renderItems():renderFamily();
+ decoratePokemonArt();
+ if(currentView==='town')requestAnimationFrame(setupMapCamera);
+}
+function decoratePokemonArt(){root.querySelectorAll('.team-entry').forEach(entry=>{const orb=entry.querySelector('.team-orb');if(!orb)return;const text=entry.textContent.toLowerCase();const species=catalog.species.find(item=>text.includes(item.name.toLowerCase()));if(species?.sprite)orb.outerHTML=`<img class="pokemon-thumb" src="${esc(species.sprite)}" alt="${esc(species.name)}" loading="lazy" />`})}
+function header(eyebrow,title,description,actions=''){return `<div class="page-heading"><div><div class="eyebrow">${esc(eyebrow)}</div><h1>${title}</h1><p>${description}</p></div><div class="heading-actions">${actions}</div></div>`}
+function selectedNPC(){return state.npcs.find(n=>n.id===state.selectedId)||state.npcs[0]}
+function activeResidents(){return state.npcs.filter(n=>n.currentLocation===state.selectedTown)}
+function renderOverview(){
+ const residents=activeResidents(),trainerCount=state.npcs.filter(n=>n.isTrainer).length,active=state.npcs.filter(n=>n.stats.energy>15).length,npc=residents.includes(selectedNPC())?selectedNPC():(residents[0]||selectedNPC());
+ const controls=`<div class="clock-controls"><button data-action="speed" data-speed="1" class="${state.speed===1?'active':''}">1×</button><button data-action="speed" data-speed="5" class="${state.speed===5?'active':''}">5×</button><button data-action="speed" data-speed="15" class="${state.speed===15?'active':''}">15×</button></div><button class="btn ${state.running?'btn-light':'btn-lime'} btn-sm" data-action="toggle-run">${state.running?'Ⅱ Pause':'▶ Resume'}</button>`;
+ return `${header(`DAY ${String(state.day).padStart(2,'0')} · ${formatClock(state.minute)}`,'A life between battles.',`Kanto is waking up. See what the people do when the trainer walks away.`,controls)}
+  <div class="stat-grid"><div class="stat-card"><div><div class="stat-label">Residents in sim</div><div class="stat-value">${state.npcs.length}</div><div class="stat-note">across ${towns.length} districts</div></div><div class="stat-icon">♧</div></div><div class="stat-card"><div><div class="stat-label">Out and about</div><div class="stat-value">${active}</div><div class="stat-note">living their daily routines</div></div><div class="stat-icon">◉</div></div><div class="stat-card"><div><div class="stat-label">Trainers</div><div class="stat-value">${trainerCount}</div><div class="stat-note">teams, items & badges</div></div><div class="stat-icon">✳</div></div><div class="stat-card"><div><div class="stat-label">Kanto catalogue</div><div class="stat-value">${catalog.species.length}</div><div class="stat-note">Pokémon · ${catalog.items.length} items</div></div><div class="stat-icon">◒</div></div></div>
+  <div class="overview-grid"><div class="panel world-panel"><div class="panel-header"><div class="world-map-heading"><div class="panel-title">The living map</div><select class="map-region-select" data-overview-region aria-label="Choose which regional map to display"><option value="kanto" ${state.overviewRegion==='kanto'?'selected':''}>Kanto</option><option value="sevii123" ${state.overviewRegion==='sevii123'?'selected':''}>Sevii Islands · 1–3</option><option value="sevii45" ${state.overviewRegion==='sevii45'?'selected':''}>Sevii Islands · 4–5</option><option value="sevii67" ${state.overviewRegion==='sevii67'?'selected':''}>Sevii Islands · 6–7</option></select></div><button class="btn btn-light btn-sm" data-view="places">Explore places ↗</button></div>${renderMap()}<div class="map-footer"><div class="map-legend"><span><i class="legend-dot"></i>Residents</span><span><i class="legend-dot busy"></i>Busy</span><span><i class="legend-dot you"></i>Selected</span></div><div class="map-caption">${({kanto:'KANTO',sevii123:'SEVII ISLANDS · 1–3',sevii45:'SEVII ISLANDS · 4–5',sevii67:'SEVII ISLANDS · 6–7'})[state.overviewRegion]||'KANTO'}</div></div></div><div class="right-stack">${renderNowCard(npc)}${renderFeed()}</div></div>`;
+}
+function renderMap(){
+ const sectionFor=name=>name.toUpperCase().replace(/[^A-Z0-9]+/g,'_');
+ const regionOptions={
+  kanto:{href:'assets/maps/kanto.svg',label:'KANTO'},
+  sevii123:{href:'assets/maps/sevii_123.svg',label:'SEVII ISLANDS · 1–3'},
+  sevii45:{href:'assets/maps/sevii_45.svg',label:'SEVII ISLANDS · 4–5'},
+  sevii67:{href:'assets/maps/sevii_67.svg',label:'SEVII ISLANDS · 6–7'}
+ };
+ const activeRegion=regionOptions[state.overviewRegion]?state.overviewRegion:'kanto';
+ const mapAsset=regionOptions[activeRegion];
+ // Each FireRed region uses the same 240 × 160 coordinate space. Render one
+ // selected region at a time and scale its markers against that image.
+ const layout={x:122.5,y:58,w:675,h:450};
+ const mapPins={'Pallet Town':{x:67.55,y:123.55},'Viridian City':{x:67.55,y:99.55},'Pewter City':{x:67.55,y:67.55},'Cerulean City':{x:147.55,y:59.55},'Vermilion City':{x:147.55,y:107.55},'Lavender Town':{x:179.55,y:83.55},'Celadon City':{x:123.55,y:83.55},'Saffron City':{x:147.55,y:83.55},'Fuchsia City':{x:131.55,y:131.55},'Cinnabar Island':{x:67.55,y:147.55},'Indigo Plateau':{x:51.55,y:59.55},'One Island':{x:43.55,y:99.55},'Two Island':{x:107.55,y:107.55},'Three Island':{x:179.55,y:131.55},'Four Island':{x:59.55,y:67.55},'Five Island':{x:163.55,y:123.55},'Six Island':{x:171.55,y:75.55},'Seven Island':{x:75.55,y:99.55}};
+ const places=towns.map((name,index)=>{
+  const section=catalog.mapSections?.[sectionFor(name)];
+  if(!section||section.region!==activeRegion)return null;
+  const pin=mapPins[name]||{x:Number(section.x)/22*240,y:Number(section.y)/15*160};
+  return {name,index,section,x:layout.x+(pin.x/240)*layout.w,y:layout.y+(pin.y/160)*layout.h};
+ }).filter(Boolean);
+ const routeMarkers=activeRegion==='kanto'?Object.entries(catalog.mapSections||{}).map(([key,section])=>{
+  const match=key.match(/^ROUTE_(\d+)$/);if(!match||section.region!==activeRegion)return '';
+  const number=match[1];if(!catalog.routeMapKeys?.[number])return '';
+  const pin={x:Number(section.x)*8+31.55,y:Number(section.y)*8+31.55};
+  const x=layout.x+(pin.x/240)*layout.w,y=layout.y+(pin.y/160)*layout.h;
+  return `<g class="map-route" data-action="select-route" data-route-number="${number}" tabindex="0" role="button" aria-label="Open Route ${number} overworld" aria-describedby="route-${number}-label"><title>Open Route ${number} · ${esc(catalog.worldMaps[catalog.routeMapKeys[number]]?.displayName||`Route ${number}`)}</title><circle class="route-hit" cx="${x}" cy="${y}" r="17"/><circle class="route-halo" cx="${x}" cy="${y}" r="7.2"/><circle class="route-core" cx="${x}" cy="${y}" r="4.1"/><text class="route-label" id="route-${number}-label" x="${x+9}" y="${y+3}">R${number}</text></g>`;
+ }).join(''):'';
+ const images=`<rect class="overview-sea" width="920" height="520" rx="16"/><image class="region-map-art" href="${mapAsset.href}" x="${layout.x}" y="${layout.y}" width="${layout.w}" height="${layout.h}" preserveAspectRatio="none"/>`;
+ const countAt=town=>state.npcs.filter(n=>n.currentLocation===town||n.home===town).length;
+ const markers=places.map(({name,x,y})=>{
+  const local=activeRegion==='kanto',label=esc(name.replace(/ (City|Town|Island)$/,'')),radius=local?5.3:4.2;
+  const labelX=x+radius+5,labelY=y+3;
+  return `<g class="map-city ${state.selectedTown===name?'selected':''}" data-action="select-map" data-town="${esc(name)}" tabindex="0" role="button" aria-label="Open ${esc(name)} overworld"><circle class="city-hit" cx="${x}" cy="${y}" r="13"/><circle class="city-halo" cx="${x}" cy="${y}" r="${radius+2.3}"/><circle class="city-core" cx="${x}" cy="${y}" r="${radius}"/><text class="map-place-label ${local?'':'small'}" x="${labelX}" y="${labelY}">${label}</text><text class="map-node-count" x="${labelX}" y="${labelY+9}">${countAt(name)} RES.</text></g>`;
+ }).join('');
+ const selected=places.find(p=>p.name===state.selectedTown);
+ const residents=selected?state.npcs.filter(n=>n.currentLocation===state.selectedTown).slice(0,10).map((n,i)=>{
+  const dx=((hash(n.id)%19)-9),dy=((i*7)%17)-8,cx=selected.x+dx,cy=selected.y+dy+10,busy=i%3===0?'busy':'',f=n.avatar&&spriteFrame(n.avatar);
+  if(!f)return `<circle class="map-dot ${busy}" cx="${cx}" cy="${cy}" r="2.6"><title>${esc(n.name)}</title></circle>`;
+  const w=f[0]*.75,h=f[1]*.75;
+  return `<g class="map-npc ${busy}"><title>${esc(n.name)}</title><svg x="${cx-w/2}" y="${cy-h+3}" width="${w}" height="${h}" viewBox="0 0 ${f[0]} ${f[1]}" preserveAspectRatio="none"><image href="${esc(n.avatar)}" width="${f[2]}" height="${f[3]}"/></svg><circle class="map-npc-pip" cx="${cx}" cy="${cy+3}" r="1.7"/></g>`;
+ }).join(''):'';
+ return `<svg class="map-svg" viewBox="0 0 920 520" role="img" aria-label="Interactive ${mapAsset.label} map. Select any town${activeRegion==='kanto'?' or route':''} to open its FireRed overworld">${images}${residents}${routeMarkers}${markers}</svg>`;
+}
+function sceneMapName(){return state.selectedMap||mapForTown(state.selectedTown)||'PalletTown'}
+function sceneMapMeta(){return catalog?.worldMaps?.[sceneMapName()]}
+function sceneLayout(){const meta=sceneMapMeta();return meta?catalog.worldLayouts?.[meta.layout]:null}
+function npcHasSoulBadge(npc){return (npc.badges||[]).some(b=>/soul(?:\s+badge)?/i.test(String(b)))}
+function npcHasSurfMove(npc){
+ const moveName=move=>String(typeof move==='string'?move:move?.name||'').trim().toLowerCase();
+ const currentParty=(npc.team||[]).map((species,index)=>({species,moves:npc.teamMoves?.[index]||[]}));
+ const sourceParty=npc.teamUserEdited?[]:(npc.source?.trainerParty||[]);
+ return [...currentParty,...sourceParty].some(mon=>Boolean(mon.species)&&((mon.moves||[]).some(move=>moveName(move)==='surf')));
+}
+function npcCanSurf(npc){return npcHasSoulBadge(npc)&&npcHasSurfMove(npc)}
+function isWalkable(layout,x,y){return Number.isInteger(x)&&Number.isInteger(y)&&x>=0&&y>=0&&x<layout.width&&y<layout.height&&layout.walkableSet?.has(`${x},${y}`)}
+function isWalkableForNpc(layout,x,y,npc){
+ if(!isWalkable(layout,x,y))return false;
+ const key=`${x},${y}`;
+ if(layout.waterfallSet?.has(key))return false;
+ if(layout.waterSet?.has(key)&&!npcCanSurf(npc))return false;
+ return true;
+}
+function findWalkableTile(layout,x,y,occupied=new Set(),npc=null){
+ const cells=layout.walkableCells||[];let best=null,bestScore=Infinity;
+ for(const cell of cells){const key=`${cell[0]},${cell[1]}`;if(occupied.has(key)||!isWalkableForNpc(layout,cell[0],cell[1],npc))continue;const score=Math.abs(cell[0]-x)+Math.abs(cell[1]-y);if(score<bestScore){best=cell;bestScore=score;if(score===0)break}}
+ return best;
+}
+function mapPosition(npc,mapName,layout,occupied=new Set()){
+ let pos=npc.mapPosition;
+ if(pos?.map===mapName&&isWalkableForNpc(layout,Number(pos.x),Number(pos.y),npc)&&!occupied.has(`${pos.x},${pos.y}`)){
+  pos.x=Number(pos.x);pos.y=Number(pos.y);
+  if(npc.patrolOrigin?.map!==mapName)npc.patrolOrigin={map:mapName,x:pos.x,y:pos.y};
+  occupied.add(`${pos.x},${pos.y}`);return pos;
+ }
+ const src=npc.source||{};let x=src.map===mapName?Number(src.x):NaN,y=src.map===mapName?Number(src.y):NaN;
+ if(!Number.isInteger(x)||!Number.isInteger(y)||x<0||y<0||x>=layout.width||y>=layout.height){const cells=layout.walkableCells||[],cell=cells[hash(`${npc.id}:${mapName}:spawn`)%Math.max(1,cells.length)]||[1,1];x=cell[0];y=cell[1]}
+ if(!isWalkableForNpc(layout,x,y,npc)||occupied.has(`${x},${y}`)){
+  const nearest=findWalkableTile(layout,x,y,occupied,npc);if(nearest){x=nearest[0];y=nearest[1]}
+ }
+ npc.mapPosition={map:mapName,x,y};npc.patrolOrigin={map:mapName,x,y};npc.isWalking=false;npc.facingDirection=fireRedInitialFacing(npc,npc.facingDirection||'south');occupied.add(`${x},${y}`);return npc.mapPosition;
+}
+function npcSpritePoseVars(npc,avatar){
+ const frame=spriteFrame(avatar)||[16,32,160,32],count=Math.max(1,Math.round(frame[2]/frame[0]));
+ const facing=['north','east','south','west'].includes(npc.facingDirection)?npc.facingDirection:'south';
+ const idle={south:0,north:1,west:2,east:2}[facing];
+ const walking={south:[3,4],north:[5,6],west:[7,8],east:[7,8]}[facing];
+ const pct=index=>`${(Math.min(count-1,Math.max(0,index))/Math.max(1,count-1))*100}%`;
+ return `--idle-frame:${pct(idle)};--walk-frame-a:${pct(walking[0])};--walk-frame-b:${pct(walking[1])};--sprite-flip:${facing==='east'?-1:1}`;
+}
+function applyNpcSpritePose(el,npc,avatar=npcSprite(npc)){
+ const frame=spriteFrame(avatar)||[16,32,160,32],count=Math.max(1,Math.round(frame[2]/frame[0]));
+ const facing=['north','east','south','west'].includes(npc.facingDirection)?npc.facingDirection:'south';
+ const idle={south:0,north:1,west:2,east:2}[facing],walkingFrames={south:[3,4],north:[5,6],west:[7,8],east:[7,8]}[facing];
+ const pct=index=>`${(Math.min(count-1,Math.max(0,index))/Math.max(1,count-1))*100}%`;
+ const character=el.querySelector('.world-overworld-character');
+ if(character){character.style.setProperty('--idle-frame',pct(idle));character.style.setProperty('--walk-frame-a',pct(walkingFrames[0]));character.style.setProperty('--walk-frame-b',pct(walkingFrames[1]));character.style.setProperty('--sprite-flip',facing==='east'?-1:1)}
+ el.dataset.facing=facing;
+ el.classList.toggle('is-walking',!!npc.isWalking&&count>=9);
+}
+function renderSceneNpc(npc,pos,layout){
+ const avatar=npcSprite(npc),frame=spriteFrame(avatar)||[16,32,160,32],tile=32;
+ npc.facingDirection=npc.facingDirection||'south';npc.isWalking=false;
+ const width=frame[0]*2,height=frame[1]*2,sheetW=frame[2]/frame[0]*100;
+ return `<button class="world-overworld-npc" type="button" data-action="inspect-person" data-id="${esc(npc.id)}" aria-label="Open ${esc(npc.name)} profile" title="${esc(npc.name)} · ${esc(npc.occupation)}" data-facing="${esc(npc.facingDirection)}" style="left:${(pos.x+.5)*tile}px;top:${(pos.y+1)*tile}px;width:${width}px;height:${height}px;z-index:${10+pos.y};--sprite:url('${esc(avatar)}');--sheet-w:${sheetW}%;${npcSpritePoseVars(npc,avatar)}"><i class="world-overworld-character" aria-hidden="true"></i></button>`;
+}
+function renderWarpButtons(map,layout){
+ const seen=new Set();return (map.warps||[]).map(warp=>{
+  const x=Number(warp.x),y=Number(warp.y),target=String(warp.targetMap||''),targetWarp=Number(warp.targetWarp)||0;
+  if(!target||!catalog.worldMaps[target]||!Number.isInteger(x)||!Number.isInteger(y)||x<0||y<0||x>=layout.width||y>=layout.height)return '';
+  const signature=`${x},${y},${target},${targetWarp}`;if(seen.has(signature))return '';seen.add(signature);
+  return `<button class="world-map-door" type="button" data-action="enter-warp" data-target-map="${esc(target)}" data-target-warp="${targetWarp}" data-source-x="${x}" data-source-y="${y}" style="left:${x*32}px;top:${y*32}px" aria-label="Enter ${esc(catalog.worldMaps[target].displayName)}" title="Enter ${esc(catalog.worldMaps[target].displayName)}"><span>↗</span></button>`;
+ }).join('');
+}
+function renderWorldScene(){
+ const mapName=sceneMapName(),map=catalog.worldMaps?.[mapName],layout=map?catalog.worldLayouts?.[map.layout]:null;
+ if(!map||!layout)return `${header('FIRERED OVERWORLD','Map unavailable','This map is not present in the bundled FireRed map data.',`<button class="btn btn-light btn-sm" data-action="back-overview">← Overview</button>`)}<div class="empty-state">The original FireRed map data could not be found.</div>`;
+ const residents=state.npcs.filter(n=>(n.currentMap||n.source?.map)===mapName).sort((a,b)=>String(a.id).localeCompare(String(b.id))),occupied=new Set();
+ const positions=new Map(residents.map(n=>[n.id,mapPosition(n,mapName,layout,occupied)]));
+ const npcMarks=[...residents].sort((a,b)=>positions.get(a.id).y-positions.get(b.id).y).map(n=>renderSceneNpc(n,positions.get(n.id),layout)).join('');
+ const title=map.displayName||map.name,selected=residents.find(n=>n.id===state.selectedId)||residents[0];
+ const residentList=residents.length?residents.map(n=>`<button class="town-resident-row ${selected?.id===n.id?'selected':''}" data-action="inspect-person" data-id="${esc(n.id)}">${face(n,'mini-portrait')}<span><strong>${esc(n.name)}</strong><small>${esc(n.occupation)} · ${esc(n.source?.graphicsId||'FireRed resident')}</small></span><i>↗</i></button>`).join(''):'<div class="empty-state">No FireRed event characters are placed on this map.</div>';
+ const connections=(map.connections||[]).filter(c=>catalog.worldMaps[c.targetMap]).map(c=>`<button class="world-map-link" data-action="select-world-map" data-map="${esc(c.targetMap)}">${esc(catalog.worldMaps[c.targetMap].displayName)} <small>${esc(c.direction||'connected')}</small></button>`).join('');
+ const tile=32;
+ const cameraTarget=state.mapCameraTarget?.map===mapName?state.mapCameraTarget:null;
+ const cameraHint=cameraTarget?`Arrived near tile ${cameraTarget.x}, ${cameraTarget.y}`:'Use the arrow keys to move around this map';
+ const canReturn=state.mapReturn&&!(map.warps||[]).some(w=>catalog.worldMaps?.[w.targetMap]?.warps?.[Number(w.targetWarp)]);
+ const returnControl=canReturn?`<button class="btn btn-light btn-sm" data-action="return-previous-map">← Return to ${esc(catalog.worldMaps[state.mapReturn.map]?.displayName||'previous area')}</button>`:'';
+ const controls=`<button class="btn btn-light btn-sm" data-action="back-overview">← Regional overview</button>${returnControl}<div class="clock-controls"><button data-action="speed" data-speed="1" class="${state.speed===1?'active':''}">1×</button><button data-action="speed" data-speed="5" class="${state.speed===5?'active':''}">5×</button><button data-action="speed" data-speed="15" class="${state.speed===15?'active':''}">15×</button></div><button class="btn ${state.running?'btn-light':'btn-lime'} btn-sm" data-action="toggle-run">${state.running?'Ⅱ Pause':'▶ Resume'}</button>`;
+ const stage=`<div class="world-map-camera" data-map-camera data-map-name="${esc(mapName)}" tabindex="0" role="region" aria-label="${esc(title)} FireRed map. Use arrow keys to pan."><div class="world-overworld-stage" style="width:${layout.width*tile}px;height:${layout.height*tile}px"><img class="world-overworld-base" src="${esc(layout.base)}" alt="${esc(title)} FireRed map" draggable="false"><div class="world-overworld-npc-layer">${npcMarks}</div><img class="world-overworld-front" src="${esc(layout.front)}" alt="" draggable="false"><div class="world-overworld-door-layer">${renderWarpButtons(map,layout)}</div></div></div>`;
+ return `${header(`DAY ${String(state.day).padStart(2,'0')} · ${formatClock(state.minute)}`,`${esc(title)} overworld`,`Original Pokémon FireRed map · click a doorway to enter its building · residents stay on their source routes, towns and interiors.`,controls)}<div class="town-overworld-layout world-scene-layout"><div class="panel town-world-panel"><div class="panel-header"><div><div class="panel-title">${esc(title)} · FireRed map</div><div class="panel-subtitle">${residents.length} original residents · ${layout.width} × ${layout.height} tiles · ${map.warps?.length||0} entrances</div></div><span class="town-live-label"><i></i>${state.running?'NPC MOVEMENT LIVE':'WORLD PAUSED'}</span></div>${stage}<div class="town-map-legend"><span><i class="town-key-person"></i>Original FireRed character sprites</span><span>Click door markers to enter · ${esc(cameraHint)}</span></div></div><aside class="town-side-stack"><div class="panel town-residents-panel"><div class="panel-header"><div class="panel-title">On this map</div><span class="panel-subtitle">${residents.length} RESIDENTS</span></div><div class="town-resident-list">${residentList}</div>${selected?`<div class="town-selected-card">${face(selected,'portrait')}<div><strong>${esc(selected.name)}</strong><small>${esc(selected.occupation)}</small><button class="btn btn-dark btn-sm" data-action="inspect-person" data-id="${esc(selected.id)}">Open profile ↗</button></div></div>`:''}</div>${connections?`<div class="panel world-connections-panel"><div class="panel-header"><div class="panel-title">Connected areas</div></div><div class="world-connection-list">${connections}</div></div>`:''}${renderFeed()}</aside></div>`;
+}
+function setupMapCamera(){
+ const camera=root.querySelector('.world-map-camera');if(!camera)return;
+ const mapName=camera.dataset.mapName,stage=camera.querySelector('.world-overworld-stage');if(!stage)return;
+ const target=state.mapCameraTarget?.map===mapName?state.mapCameraTarget:null;
+ let left,top;
+ if(target){left=(Number(target.x)+.5)*32-camera.clientWidth/2;top=(Number(target.y)+.5)*32-camera.clientHeight/2;state.mapCameraTarget=null;}
+ else if(state.mapCameraScroll?.map===mapName){left=state.mapCameraScroll.left;top=state.mapCameraScroll.top;}
+ else{left=stage.offsetWidth/2-camera.clientWidth/2;top=stage.offsetHeight/2-camera.clientHeight/2;}
+ camera.scrollLeft=Math.max(0,Math.min(camera.scrollWidth-camera.clientWidth,left));
+ camera.scrollTop=Math.max(0,Math.min(camera.scrollHeight-camera.clientHeight,top));
+ camera.addEventListener('scroll',()=>{state.mapCameraScroll={map:mapName,left:camera.scrollLeft,top:camera.scrollTop};queuePersist()},{passive:true});
+}
+function handleMapCameraKeydown(e){
+ if(currentView!=='town'||/^INPUT$|^TEXTAREA$|^SELECT$/.test(e.target?.tagName||'')||e.target?.isContentEditable)return;
+ const moves={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]},move=moves[e.key];if(!move)return;
+ const camera=root.querySelector('.world-map-camera');if(!camera)return;
+ e.preventDefault();camera.scrollBy({left:move[0]*160,top:move[1]*160,behavior:'auto'});
+}
+function updateWorldMapSpritePositions(){
+ if(currentView!=='town'||!root)return;
+ const mapName=sceneMapName(),map=catalog.worldMaps?.[mapName],layout=map?catalog.worldLayouts?.[map.layout]:null;if(!map||!layout)return;
+ const residents=state.npcs.filter(n=>(n.currentMap||n.source?.map)===mapName),occupied=new Set();
+ residents.forEach(n=>mapPosition(n,mapName,layout,occupied));
+ const byId=new Map(residents.map(n=>[String(n.id),n]));
+ root.querySelectorAll('.world-overworld-npc').forEach(el=>{
+  const npc=byId.get(String(el.dataset.id));if(!npc)return;
+  const pos=mapPosition(npc,mapName,layout,new Set()),avatar=npcSprite(npc);
+  el.style.left=`${(pos.x+.5)*32}px`;el.style.top=`${(pos.y+1)*32}px`;el.style.zIndex=String(10+pos.y);
+  applyNpcSpritePose(el,npc,avatar);
+ });
+}
+function wanderWorldMapResidents(){
+ if(currentView!=='town'||!state.running)return;
+ const mapName=sceneMapName(),map=catalog.worldMaps?.[mapName],layout=map?catalog.worldLayouts?.[map.layout]:null;if(!map||!layout?.walkableCells?.length)return;
+ const residents=state.npcs.filter(n=>(n.currentMap||n.source?.map)===mapName).sort((a,b)=>String(a.id).localeCompare(String(b.id))),occupied=new Set();
+ residents.forEach(n=>{const pos=mapPosition(n,mapName,layout,occupied);occupied.add(`${pos.x},${pos.y}`)});
+ const vectors={north:{x:0,y:-1,dir:'north'},east:{x:1,y:0,dir:'east'},south:{x:0,y:1,dir:'south'},west:{x:-1,y:0,dir:'west'}};
+ const lookOrder=['north','east','south','west'];
+ residents.forEach(n=>{
+  const pos=n.mapPosition;if(!pos)return;
+  const seed=hash(`${n.id}:${state.day}:${state.minute}:walk`),policy=fireRedMovementPolicy(n);
+  if(policy.lookAround){
+   if(seed%5===0){
+    const options=policy.faceDirections?.length?policy.faceDirections:lookOrder;
+    if(policy.rotate){const at=Math.max(0,lookOrder.indexOf(n.facingDirection||'south')),step=policy.type==='ROTATE_COUNTERCLOCKWISE'?-1:1;n.facingDirection=lookOrder[(at+step+lookOrder.length)%lookOrder.length]}
+    else n.facingDirection=options[(Math.floor(state.minute/15)+seed%options.length)%options.length];
+   }
+   n.isWalking=false;return;
+  }
+  if(policy.stationary){n.isWalking=false;return;}
+  if(policy.inPlace){n.isWalking=seed%3===0;return;}
+  if(!policy.directions.length||seed%(policy.slower?7:4)===0){n.isWalking=false;return;}
+  if(!policy.sequence&&seed%4===0){n.isWalking=false;return;}
+  const origin=n.patrolOrigin?.map===mapName?n.patrolOrigin:pos;
+  const rangeX=Number.isFinite(Number(n.source?.movementRangeX))?Math.max(0,Number(n.source.movementRangeX)):2;
+  const rangeY=Number.isFinite(Number(n.source?.movementRangeY))?Math.max(0,Number(n.source.movementRangeY)):2;
+  let choices=policy.directions.map((dir,index)=>({...vectors[dir],rank:(index+seed)%policy.directions.length}));
+  if(policy.sequence){const index=Number(n.movementIndex||0)%policy.directions.length;const expected=policy.directions[index];n.facingDirection=expected;n.movementIndex=index+1;choices.sort((a,b)=>(a.dir===expected?-1:0)-(b.dir===expected?-1:0));}
+  else choices.sort((a,b)=>a.rank-b.rank);
+  const next=choices.find(d=>Math.abs(pos.x+d.x-origin.x)<=rangeX&&Math.abs(pos.y+d.y-origin.y)<=rangeY&&isWalkableForNpc(layout,pos.x+d.x,pos.y+d.y,n)&&!occupied.has(`${pos.x+d.x},${pos.y+d.y}`));
+  if(next){occupied.delete(`${pos.x},${pos.y}`);pos.x+=next.x;pos.y+=next.y;occupied.add(`${pos.x},${pos.y}`);n.facingDirection=next.dir;n.isWalking=true;}
+  else{n.isWalking=false;if(!policy.sequence&&seed%3===0)n.facingDirection=policy.directions[(seed>>>5)%policy.directions.length];}
+ });
+}
+
+
+function renderNowCard(npc){const quote=memoryFor(npc);return `<div class="panel now-card"><div class="panel-header"><div class="panel-title">A moment in Kanto</div><div class="panel-subtitle">RIGHT NOW</div></div><div class="panel-content"><div class="resident-summary">${face(npc,'portrait')}<div><h3>${esc(npc.name)}</h3><p>${esc(npc.occupation)} · age ${npc.age}</p></div></div><div class="resident-tags"><span class="tag accent">${esc(actionFor(npc))}</span>${npc.traits.slice(0,2).map(t=>`<span class="tag">${esc(t)}</span>`).join('')}</div><div class="resident-quote"><b>ON THEIR MIND</b>“${esc(quote)}”</div><div class="relationship-row"><span>At</span><span class="relationship-pill">${esc(npc.currentLocation)}</span><span>·</span><span>${npc.team.length?`travels with ${esc(npc.team[0])}`:'taking a quiet day'}</span></div><button class="btn btn-lime btn-sm" style="margin-top:14px;width:100%" data-action="inspect-person" data-id="${npc.id}">Open resident profile ↗</button></div></div>`}
+function memoryFor(npc){return npc.memories?.at(-1)||`${npc.name} is enjoying the day in ${npc.currentLocation}.`}
+function actionFor(npc){const h=Math.floor(state.minute/60);if(h<6||h>=22)return 'Resting at home';if(h>=9&&h<17&&npc.workLocation===npc.currentLocation)return 'At work';if(npc.isTrainer&&h>=15&&h<19)return 'Training with their team';return choose(['Catching up with a neighbor','Taking the scenic route','Running an errand','Looking after a Pokémon'],hash(npc.id+state.day+Math.floor(state.minute/30)))}
+function renderFeed(){return `<div class="panel feed-panel"><div class="panel-header"><div class="panel-title">World journal</div><div class="live-label"><span></span>LIVE FEED</div></div><div class="feed-list">${state.feed.slice(0,5).map(e=>`<div class="feed-item"><div class="feed-time">${formatClock(e.time)}</div><div class="feed-copy"><span class="feed-icon">${esc(e.icon||'·')}</span>${e.text}</div></div>`).join('')}</div></div>`}
+function renderPeople(){
+ const rows=filteredPeople(),selected=selectedNPC();
+ const action=`<div class="search-wrap"><input class="search-control" data-search placeholder="Find a resident, trainer, Pokémon or town…" value="${esc(searchTerm)}" /></div><select class="select-control" data-people-filter>${['All','Residents','Trainers','Working','Resting'].map(x=>`<option ${peopleFilter===x?'selected':''}>${x}</option>`).join('')}</select><button class="btn btn-dark btn-sm" data-action="new-person">+ Add person</button>`;
+ const residents=state.npcs.filter(n=>!n.isTrainer).length,trainers=state.npcs.length-residents;
+ return `${header('FIRERED PEOPLE & TRAINERS','Everyone who lives, works and battles in Kanto.',`${state.npcs.length.toLocaleString()} profiles · ${residents} residents · ${trainers} trainers · original FireRed sprites, placements and party data.`,action)}<div class="people-layout"><div class="section-panel"><div class="list-head"><span>Person</span><span>Occupation</span><span>Home / route</span><span>Mood</span><span>Team</span></div><div class="people-list">${rows.length?rows.map(n=>`<button class="person-row ${state.selectedId===n.id?'selected':''}" data-action="select-person" data-id="${esc(n.id)}" type="button"><span class="person-name">${face(n,'mini-portrait')}<span><strong>${esc(n.name)}</strong><small>${n.isTrainer?'Trainer':'Resident'} · ${esc(n.family||'Unassigned')}</small></span></span><span class="person-cell">${esc(n.occupation)}</span><span class="person-cell">${esc(n.currentLocation||n.home||n.source?.region||'Unknown')}</span><span class="mood-cell"><span class="meter"><span style="width:${Number(n.stats?.mood)||0}%"></span></span>${Number(n.stats?.mood)||0}</span><span class="person-cell">${n.team?.length?`<span class="team-orb">◒</span> ${n.team.length}`:'—'}</span></button>`).join(''):`<div class="empty-state">No people match this search.</div>`}</div><div class="panel-header"><span class="panel-subtitle">SHOWING ${rows.length} OF ${state.npcs.length}</span><span class="panel-subtitle">FIRERED SOURCE DATA + EDITABLE SIMULATION PROFILES</span></div></div><div class="person-inspector">${renderInspector(selected)}</div></div>`
+}
+function filteredPeople(){
+ const q=searchTerm.trim().toLowerCase();
+ return state.npcs.filter(n=>{
+  const source=n.source||{},haystack=[n.name,n.occupation,n.home,n.currentLocation,n.workLocation,source.region,source.map,source.trainerId,...(n.traits||[]),...(n.team||[]),...(source.trainerParty||[]).map(p=>p.species)].join(' ').toLowerCase();
+  if(q&&!haystack.includes(q))return false;
+  if(peopleFilter==='Trainers'&&!n.isTrainer)return false;
+  if(peopleFilter==='Residents'&&n.isTrainer)return false;
+  if(peopleFilter==='Working'&&actionFor(n)!=='At work')return false;
+  if(peopleFilter==='Resting'&&!actionFor(n).includes('Resting'))return false;
+  return true;
+ }).sort((a,b)=>a.name.localeCompare(b.name));
+}
+const TRAINER_SPECIAL_FRONT_PICS={
+ 'brock':'leader_brock_front_pic.png','misty':'leader_misty_front_pic.png','lt. surge':'leader_lt_surge_front_pic.png','erika':'leader_erika_front_pic.png','koga':'leader_koga_front_pic.png','sabrina':'leader_sabrina_front_pic.png','blaine':'leader_blaine_front_pic.png','giovanni':'leader_giovanni_front_pic.png','lorelei':'elite_four_lorelei_front_pic.png','bruno':'elite_four_bruno_front_pic.png','agatha':'elite_four_agatha_front_pic.png','lance':'elite_four_lance_front_pic.png','blue':'champion_rival_front_pic.png','professor oak':'professor_oak_front_pic.png','wally':'wally_front_pic.png'
+};
+const TRAINER_GFX_FRONT_PICS={
+ YOUNGSTER:'youngster_front_pic.png',LASS:'lass_front_pic.png',BUG_CATCHER:'bug_catcher_front_pic.png',BEAUTY:'beauty_front_pic.png',BIKER:'biker_front_pic.png',BIRD_KEEPER:'bird_keeper_front_pic.png',BLACK_BELT:'black_belt_front_pic.png',CAMPER:'camper_front_pic.png',CHANNELER:'channeler_front_pic.png',COOLTRAINER_M:'cool_trainer_m_front_pic.png',COOLTRAINER_F:'cool_trainer_f_front_pic.png',CRUSH_GIRL:'crush_girl_front_pic.png',CRUSH_KIN:'crush_kin_front_pic.png',CUE_BALL:'cue_ball_front_pic.png',DRAGON_TAMER:'dragon_tamer_front_pic.png',ENGINEER:'engineer_front_pic.png',FISHER:'fisherman_front_pic.png',GAMER:'gamer_front_pic.png',GENTLEMAN:'gentleman_front_pic.png',GUITARIST:'guitarist_front_pic.png',HIKER:'hiker_front_pic.png',JUGGLER:'juggler_front_pic.png',LADY:'lady_front_pic.png',NINJA_BOY:'ninja_boy_front_pic.png',PARASOL_LADY:'parasol_lady_front_pic.png',PICNICKER:'picnicker_front_pic.png',POKE_MANIAC:'pokemaniac_front_pic.png',POKEMANIAC:'pokemaniac_front_pic.png',POKEFAN_M:'pokefan_m_front_pic.png',POKEFAN_F:'pokefan_f_front_pic.png',PKMN_RANGER_M:'pokemon_ranger_m_front_pic.png',PKMN_RANGER_F:'pokemon_ranger_f_front_pic.png',PSYCHIC_M:'psychic_m_front_pic.png',PSYCHIC_F:'psychic_f_front_pic.png',RICH_BOY:'rich_boy_front_pic.png',ROCKER:'rocker_front_pic.png',ROCKET_M:'rocket_grunt_m_front_pic.png',ROCKET_F:'rocket_grunt_f_front_pic.png',SAILOR:'sailor_front_pic.png',SCIENTIST:'scientist_front_pic.png',SUPER_NERD:'super_nerd_front_pic.png',SWIMMER_M:'swimmer_m_front_pic.png',SWIMMER_F:'swimmer_f_front_pic.png',TUBER_M:'tuber_m_front_pic.png',TUBER_F:'tuber_f_front_pic.png',POKEMON_BREEDER:'pokemon_breeder_front_pic.png',AROMA_LADY:'aroma_lady_front_pic.png',EXPERT_M:'expert_m_front_pic.png',EXPERT_F:'expert_f_front_pic.png',BURGLAR:'burglar_front_pic.png',RUIN_MANIAC:'ruin_maniac_front_pic.png',PAINTER:'painter_front_pic.png',TAMER:'tamer_front_pic.png',COLLECTOR:'collector_front_pic.png',KINDLER:'kindler_front_pic.png',BATTLE_GIRL:'battle_girl_front_pic.png',INTERVIEWER:'interviewer_front_pic.png',OLD_COUPLE:'old_couple_front_pic.png',TWINS:'twins_front_pic.png',SIS_AND_BRO:'sis_and_bro_front_pic.png',SR_AND_JR:'sr_and_jr_front_pic.png',YOUNG_COUPLE:'young_couple_front_pic.png',COOL_COUPLE:'cool_couple_front_pic.png'
+};
+const TRAINER_ID_FRONT_PICS=[
+ ['ELITE_FOUR_LANCE','elite_four_lance_front_pic.png'],['ELITE_FOUR_LORELEI','elite_four_lorelei_front_pic.png'],['ELITE_FOUR_BRUNO','elite_four_bruno_front_pic.png'],['ELITE_FOUR_AGATHA','elite_four_agatha_front_pic.png'],
+ ['LEADER_BROCK','leader_brock_front_pic.png'],['LEADER_MISTY','leader_misty_front_pic.png'],['LEADER_LT_SURGE','leader_lt_surge_front_pic.png'],['LEADER_ERIKA','leader_erika_front_pic.png'],['LEADER_KOGA','leader_koga_front_pic.png'],['LEADER_SABRINA','leader_sabrina_front_pic.png'],['LEADER_BLAINE','leader_blaine_front_pic.png'],['LEADER_GIOVANNI','leader_giovanni_front_pic.png'],['CHAMPION','champion_rival_front_pic.png'],
+ ['PKMN_RANGER','pokemon_ranger_m_front_pic.png'],['AROMA_LADY','aroma_lady_front_pic.png'],['RUIN_MANIAC','ruin_maniac_front_pic.png'],['TWINS','twins_front_pic.png'],['SIS_AND_BRO','sis_and_bro_front_pic.png'],['YOUNG_COUPLE','young_couple_front_pic.png'],['COOL_COUPLE','cool_couple_front_pic.png'],['CRUSH_KIN','crush_kin_front_pic.png'],['CRUSH_GIRL','crush_girl_front_pic.png'],['SR_AND_JR','sr_and_jr_front_pic.png'],['COLLECTOR','collector_front_pic.png'],['COOLTRAINER','cool_trainer_m_front_pic.png'],['SWIMMER_FEMALE','swimmer_f_front_pic.png'],['SWIMMER_MALE','swimmer_m_front_pic.png'],['ROCKET_GRUNT','rocket_grunt_m_front_pic.png'],['TEAM_ROCKET','rocket_grunt_m_front_pic.png'],['POKEMANIAC','pokemaniac_front_pic.png'],['POKE_MANIAC','pokemaniac_front_pic.png'],['BUG_CATCHER','bug_catcher_front_pic.png'],['BIRD_KEEPER','bird_keeper_front_pic.png'],['BLACK_BELT','black_belt_front_pic.png'],['SUPER_NERD','super_nerd_front_pic.png'],['PSYCHIC','psychic_m_front_pic.png'],['YOUNGSTER','youngster_front_pic.png'],['FISHERMAN','fisherman_front_pic.png'],['GENTLEMAN','gentleman_front_pic.png'],['PICNICKER','picnicker_front_pic.png'],['CHANNELER','channeler_front_pic.png'],['SCIENTIST','scientist_front_pic.png'],['POKEFAN','pokefan_m_front_pic.png'],['LASS','lass_front_pic.png'],['HIKER','hiker_front_pic.png'],['SAILOR','sailor_front_pic.png'],['BIKER','biker_front_pic.png'],['BEAUTY','beauty_front_pic.png'],['TUBER','tuber_f_front_pic.png'],['CAMPER','camper_front_pic.png'],['JUGGLER','juggler_front_pic.png'],['GAMER','gamer_front_pic.png'],['ROCKER','rocker_front_pic.png'],['ENGINEER','engineer_front_pic.png'],['CUE_BALL','cue_ball_front_pic.png'],['DRAGON_TAMER','dragon_tamer_front_pic.png'],['BURGLAR','burglar_front_pic.png'],['TAMER','tamer_front_pic.png'],['GUITARIST','guitarist_front_pic.png'],['KINDLER','kindler_front_pic.png'],['EXPERT','expert_m_front_pic.png'],['LADY','lady_front_pic.png'],['PARASOL_LADY','parasol_lady_front_pic.png'],['PKMN_BREEDER','pokemon_breeder_front_pic.png'],['POKEMON_BREEDER','pokemon_breeder_front_pic.png'],['PAINTER','painter_front_pic.png']
+];
+function isBattleTrainer(npc){return isBattleTrainerProfile(npc,npc?.source,officialTrainerRows(npc));}
+function trainerBattlePic(npc){
+ const shortName=String(npc?.name||'').split(' · ')[0].trim().toLowerCase(),source=npc?.source||{};
+ const partyTrainerId=officialTrainerRows(npc)?.[0]?.trainerId||source.trainerId||'';
+ const rawGfx=String(source.graphicsId||'').replace(/^OBJ_EVENT_GFX_/i,'').toUpperCase();
+ const normalizedGfx=rawGfx.replace(/_(?:WATER|LAND)$/,'');
+ const trainerId=String(partyTrainerId).replace(/^TRAINER_/,'').toUpperCase();
+ for(const [token,file] of TRAINER_ID_FRONT_PICS){if(trainerId.includes(token)){
+  if(token==='ROCKET_GRUNT'||token==='TEAM_ROCKET')return /ROCKET_F/.test(rawGfx)?'rocket_grunt_f_front_pic.png':file;
+  if(token==='SWIMMER_FEMALE')return file;
+  if(token==='SWIMMER_MALE')return file;
+  if(token==='POKEFAN')return /WOMAN|FEMALE/.test(rawGfx)?'pokefan_f_front_pic.png':'pokefan_m_front_pic.png';
+  if(token==='PSYCHIC')return /WOMAN|FEMALE/.test(rawGfx)?'psychic_f_front_pic.png':'psychic_m_front_pic.png';
+  if(token==='EXPERT')return /WOMAN|FEMALE/.test(rawGfx)?'expert_f_front_pic.png':'expert_m_front_pic.png';
+  if(token==='COOLTRAINER')return /COOLTRAINER_F|WOMAN|FEMALE/.test(rawGfx)?'cool_trainer_f_front_pic.png':file;
+  if(token==='PKMN_RANGER')return /WOMAN|FEMALE|GIRL|_F/.test(rawGfx)||/MADELINE|BETH|KATELYN/.test(trainerId)?'pokemon_ranger_f_front_pic.png':file;
+  if(token==='TUBER'&&/TUBER_M/.test(rawGfx))return 'tuber_m_front_pic.png';
+  return file;
+ }}
+ if(TRAINER_SPECIAL_FRONT_PICS[shortName])return TRAINER_SPECIAL_FRONT_PICS[shortName];
+ const gfxMap={AGATHA:'elite_four_agatha_front_pic.png',BLAINE:'leader_blaine_front_pic.png',BROCK:'leader_brock_front_pic.png',BRUNO:'elite_four_bruno_front_pic.png',BLUE:'champion_rival_front_pic.png',ERIKA:'leader_erika_front_pic.png',GIOVANNI:'leader_giovanni_front_pic.png',KOGA:'leader_koga_front_pic.png',LANCE:'elite_four_lance_front_pic.png',LORELEI:'elite_four_lorelei_front_pic.png',LT_SURGE:'leader_lt_surge_front_pic.png',MISTY:'leader_misty_front_pic.png',SABRINA:'leader_sabrina_front_pic.png',BLACK_BELT:'black_belt_front_pic.png',BEAUTY:'beauty_front_pic.png',BIKER:'biker_front_pic.png',BUG_CATCHER:'bug_catcher_front_pic.png',CAMPER:'camper_front_pic.png',CHANNELER:'channeler_front_pic.png',COOLTRAINER_F:'cool_trainer_f_front_pic.png',COOLTRAINER_M:'cool_trainer_m_front_pic.png',CRUSH_GIRL:'crush_girl_front_pic.png',FISHER:'fisherman_front_pic.png',GENTLEMAN:'gentleman_front_pic.png',HIKER:'hiker_front_pic.png',LASS:'lass_front_pic.png',PICNICKER:'picnicker_front_pic.png',POKE_MANIAC:'pokemaniac_front_pic.png',ROCKER:'rocker_front_pic.png',ROCKET_F:'rocket_grunt_f_front_pic.png',ROCKET_M:'rocket_grunt_m_front_pic.png',SAILOR:'sailor_front_pic.png',SCIENTIST:'scientist_front_pic.png',SWIMMER_F_LAND:'swimmer_f_front_pic.png',SWIMMER_F_WATER:'swimmer_f_front_pic.png',SWIMMER_M_LAND:'swimmer_m_front_pic.png',SWIMMER_M_WATER:'swimmer_m_front_pic.png',TUBER_F:'tuber_f_front_pic.png',TUBER_M_WATER:'tuber_m_front_pic.png'};
+ if(gfxMap[rawGfx])return gfxMap[rawGfx];
+ if(gfxMap[normalizedGfx])return gfxMap[normalizedGfx];
+ const byGfx=TRAINER_GFX_FRONT_PICS[normalizedGfx];if(byGfx)return byGfx;
+ const occupation=String(npc?.occupation||'').toLowerCase();
+ const roleMap=[[/bug catcher/,'BUG_CATCHER'],[/bird keeper/,'BIRD_KEEPER'],[/black belt/,'BLACK_BELT'],[/pok[eé] ?mani|pokemaniac/,'POKE_MANIAC'],[/rocket/,'ROCKET_M'],[/scientist/,'SCIENTIST'],[/fisher|angler/,'FISHER'],[/sailor/,'SAILOR'],[/hiker/,'HIKER'],[/psychic/,'PSYCHIC_M'],[/cooltrainer|cool trainer/,'COOLTRAINER_M'],[/picnicker/,'PICNICKER'],[/beauty/,'BEAUTY'],[/lass/,'LASS'],[/youngster/,'YOUNGSTER'],[/camper/,'CAMPER'],[/gentleman/,'GENTLEMAN'],[/biker/,'BIKER'],[/juggler/,'JUGGLER'],[/gamer/,'GAMER'],[/engineer/,'ENGINEER'],[/tamer/,'TAMER'],[/channeler/,'CHANNELER'],[/pokemon ranger|pkmn ranger/,'PKMN_RANGER_M'],[/aroma lady/,'AROMA_LADY'],[/ruin maniac/,'RUIN_MANIAC']];
+ const entry=roleMap.find(([pattern])=>pattern.test(occupation));if(entry)return TRAINER_GFX_FRONT_PICS[entry[1]]||gfxMap[normalizedGfx]||'';
+ return isBattleTrainer(npc)?'youngster_front_pic.png':'';
+}
+function trainerBattlePortrait(npc){
+ if(!isBattleTrainer(npc))return face(npc,'npc-profile-portrait');
+ const file=npc?.trainerFrontPic||trainerBattlePic(npc);if(!file)return face(npc,'npc-profile-portrait');
+ return `<span class="npc-profile-portrait npc-profile-trainer"><img src="pret-pokefirered/graphics/trainers/front_pics/${esc(file)}" alt="${esc(npc.name)} battle trainer sprite" loading="eager" onerror="this.onerror=null;this.closest('.npc-profile-portrait')?.classList.add('portrait-fallback');this.remove()" /></span>`;
+}
+function badgeRowHTML(earned=[]){return `<div class="badge-row">${badges.map(b=>`<span class="badge-icon ${earned.includes(b)?'earned':''}" title="${b} Badge" aria-label="${b} Badge${earned.includes(b)?' earned':' not earned'}"></span>`).join('')}</div>`}
+function renderInspector(n){
+ if(!n)return '<div class="section-panel empty-state">Select a resident to inspect their profile.</div>';
+ const source=n.source||'';
+ const teamCount=n.team?.length||0;
+ return `<div class="section-panel"><div class="inspector-top"><div class="resident-summary">${face(n,'portrait')}<div><div class="eyebrow">${n.isTrainer?'TRAINER':'RESIDENT'} · AGE ${n.age}</div><h3 style="margin:6px 0 0;font:650 17px var(--display)">${esc(n.name)}</h3><p style="margin:4px 0;color:#869187;font-size:10px">${esc(n.occupation)}</p></div></div><div class="chip-row" style="margin-top:13px"><span class="soft-chip">₽ ${Math.max(0,Number(n.money)||0).toLocaleString('en-CA')} Poké Dollars</span><span class="soft-chip">ID ${esc(n.trainerId||profileTrainerId(n.id))}</span>${(n.traits||[]).map(t=>`<span class="soft-chip">${esc(t)}</span>`).join('')}</div><div class="inspector-actions"><button class="btn btn-dark btn-sm" data-action="full-profile" data-id="${esc(n.id)}">Full profile ↗</button><button class="btn btn-light btn-sm" data-action="edit-person" data-id="${esc(n.id)}">Edit</button><button class="btn btn-light btn-sm" data-action="ask-npc" data-id="${esc(n.id)}">✳ Ask</button><button class="btn btn-light btn-sm" data-action="remove-person" data-id="${esc(n.id)}">Remove</button></div><div class="source-note">${esc(n.trainerId||profileTrainerId(n.id))} · ₽${Math.max(0,Number(n.money)||0).toLocaleString('en-CA')} · FIRERED SOURCE · ${esc(source.map||'Custom resident')} · ${esc(source.graphicsId||'CUSTOM SPRITE')}${Number.isFinite(Number(source.x))?` · TILE ${source.x}, ${source.y}`:''}</div></div><div class="inspector-section"><h4>Wellbeing</h4>${Object.entries({Energy:n.stats.energy,Mood:n.stats.mood,Social:n.stats.social,Skill:n.stats.skill}).map(([k,v])=>`<div class="stat-line"><span>${k}</span><span class="meter"><span style="width:${v}%"></span></span><em>${v}</em></div>`).join('')}</div><div class="inspector-section"><h4>Pokémon · ${teamCount}</h4><div class="team-list">${teamCount?n.team.map((p,i)=>`<div class="team-entry">${pokemonThumb(p,'team-entry-sprite')}<span>${esc(p)} <small>Lv. ${Number(n.teamLevels?.[i])||5} · ${esc(n.teamPokemon?.[i]?.nature||'Nature pending')}</small></span></div>`).join(''):'<span style="font-size:10px;color:#9da497">No Pokémon party is linked in the source event. Add one from Edit profile.</span>'}</div></div><div class="inspector-section"><h4>Badges · ${n.badges.length}</h4>${badgeRowHTML(n.badges||[])}<div class="chip-row" style="margin-top:8px">${n.badges.length?n.badges.map(b=>`<span class="soft-chip">${esc(b)}</span>`).join(''):'<span style="font-size:10px;color:#9da497">No badges earned</span>'}</div></div><div class="inspector-section"><h4>Carrying</h4><div class="chip-row">${n.items.map(x=>`<span class="soft-chip">${esc(x)}</span>`).join('')||'<span style="font-size:10px;color:#9da497">No items assigned</span>'}</div></div><div class="inspector-section"><h4>Recent memories</h4>${(n.memories||[]).slice(-3).reverse().map(m=>`<div class="memory-entry">${esc(m)}</div>`).join('')}<button class="btn btn-light btn-sm" style="margin-top:7px" data-action="add-memory" data-id="${esc(n.id)}">+ Add memory</button></div></div>`;
+}
+function defaultMovesForSpecies(name,level=5){const species=catalog?.species?.find(x=>x.name.toLowerCase()===String(name).toLowerCase());const moves=species?.pokedex?.levelUpMoves||[];const learned=moves.filter(m=>Number(m.level||0)<=Number(level||5)).map(m=>m.name);return (learned.length?learned:moves.slice(0,4).map(m=>m.name)).slice(-4)}
+function renderPokemon(){const q=searchTerm.toLowerCase(),list=catalog.species.filter(s=>!q||s.name.toLowerCase().includes(q)||String(s.pokedex?.nationalDex||s.dex).includes(q)||(s.types||[]).some(type=>type.toLowerCase().includes(q)));return `${header('NATIONAL DEX','Every species in the world.',`${catalog.species.length} Pokémon from the FireRed game data catalogue.`, `<div class="search-wrap"><input class="search-control" data-search placeholder="Search species or type…" value="${esc(searchTerm)}" /></div>`)}<div class="section-panel"><div class="catalog-toolbar"><span class="panel-subtitle">KANTO & NATIONAL DEX</span><span class="catalog-count">${list.length} SPECIES</span></div><div class="catalog-grid">${list.map(s=>`<div class="catalog-card pokemon-card" data-action="species-card" data-dex="${s.dex}"><div class="catalog-art pokemon-art" style="background:${typePalette[s.dex%typePalette.length]}">${s.sprite?`<img src="${esc(s.sprite)}" alt="" loading="lazy" />`:`<span>${String(s.dex).padStart(3,'0')}</span>`}</div><div><strong>${esc(s.name)}</strong><small class="pokemon-card-types">#${String(s.pokedex?.nationalDex||s.dex).padStart(3,'0')} ${(s.types||[]).map(type=>dexTypeLabel(type,'micro')).join(' ')||'FireRed'}</small></div></div>`).join('')}</div></div>`}
+function renderPlaces(){const q=searchTerm.toLowerCase();let list=catalog.places.filter(p=>(placeRegion==='All'||p.region===placeRegion)&&(!q||`${p.name} ${p.region}`.toLowerCase().includes(q)));return `${header('WORLD ATLAS','Every path has a story.',`${catalog.places.length} locations from the FireRed map data catalogue.`, `<div class="search-wrap"><input class="search-control" data-search placeholder="Search a place…" value="${esc(searchTerm)}" /></div><select class="select-control" data-place-region>${['All','Kanto','Sevii Islands'].map(x=>`<option ${placeRegion===x?'selected':''}>${x}</option>`).join('')}</select>`)}<div class="section-panel"><div class="catalog-toolbar"><span class="panel-subtitle">MAP DIRECTORY</span><span class="catalog-count">${list.length} PLACES · ${placeRegion.toUpperCase()}</span></div><div class="place-list">${list.map(p=>`<button class="place-card ${state.selectedTown===p.name?'active':''}" data-action="select-place" data-place="${esc(p.name)}" data-region="${esc(p.region)}" data-town="${esc(townForMap(p.id)||'')}" ><span class="place-mark">⌖</span><span><strong>${esc(p.name)}</strong><small>${esc(p.region)} · ${state.npcs.filter(n=>n.currentLocation===townForMap(p.id)||n.home===townForMap(p.id)).length} residents</small></span></button>`).join('')}</div>${false?'<div class="panel-header"><span class="panel-subtitle">Showing the first 240 matches. Refine your search for more.</span></div>':''}</div>`}
+function renderItems(){const q=searchTerm.toLowerCase(),list=catalog.items.filter(i=>!q||`${i.name} ${i.id}`.toLowerCase().includes(q));return `${header('BAG & INVENTORY','Objects in circulation.',`${catalog.items.length} named game items. Give an item to any resident from their profile.`, `<div class="search-wrap"><input class="search-control" data-search placeholder="Search items…" value="${esc(searchTerm)}" /></div>`)}<div class="section-panel"><div class="catalog-toolbar"><span class="panel-subtitle">ITEM CATALOGUE</span><span class="catalog-count">${list.length} ITEMS</span></div><div class="catalog-grid">${list.map(i=>`<div class="catalog-card item-card"><div class="catalog-art item-art">${i.icon?`<img src="${esc(i.icon)}" alt="" loading="lazy" />`:'◇'}</div><div><strong>${esc(formatItem(i.name))}</strong><small>ITEM #${String(i.id).padStart(3,'0')}</small></div></div>`).join('')}</div></div>`}
+function formatItem(item){return item.replace(/\bTm (\d+)\b/i,'TM $1').replace(/\bHm (\d+)\b/i,'HM $1').replace(/\bPok[eé] Ball/i,'Poké Ball').replace(/\bHp\b/i,'HP')}
+function familyRoleOrder(role){return ({grandparent:0,parent:1,partner:2,sibling:3,child:4,grandchild:5})[role]??6}
+function renderFamily(){const families=[...new Set(state.npcs.map(n=>n.family).filter(name=>name&&name!=='Unassigned'))];const selectedFamily=state.npcs.find(n=>n.id===state.selectedId)?.family;const ordered=selectedFamily&&selectedFamily!=='Unassigned'?[selectedFamily,...families.filter(x=>x!==selectedFamily)]:families;return `${header('RELATIONSHIPS','Roots, branches, chosen family.',`${families.length} assigned family groups · assign family and role in any resident profile.`)}<div class="panel"><div class="panel-header"><div class="panel-title">Family tree archive</div><span class="panel-subtitle">${families.length} HOUSEHOLDS</span></div><div class="family-canvas">${ordered.length?`<div class="family-groups">${ordered.map(f=>{const members=state.npcs.filter(n=>n.family===f).sort((a,b)=>familyRoleOrder(a.familyRole)-familyRoleOrder(b.familyRole));return `<div class="family-tree"><h3>⌘ &nbsp;${esc(f)}</h3>${members.slice(0,2).map(n=>`<div class="family-person" data-action="select-person" data-id="${n.id}">${esc(n.name)}<small>${esc(n.familyRole||'relative')} · ${esc(n.occupation)} · ${n.age}</small></div>`).join('')}<div class="family-link"></div><div class="family-children">${members.slice(2).map(n=>`<div class="family-person" data-action="select-person" data-id="${n.id}">${esc(n.name)}<small>${esc(n.familyRole||'relative')} · ${esc(n.occupation)} · ${n.age}</small></div>`).join('')||'<div class="family-person" style="color:#a0a695">No children recorded</div>'}</div></div>`}).join('')}</div>`:'<div class="empty-state">No family relationships are assumed from map data. Open a profile and assign a family name and role to build this tree.</div>'}</div></div>`}
+
+
+function findItemRecord(name){
+ const key=String(name||'').trim().replace(/[_-]+/g,' ').replace(/\s+/g,' ').toLowerCase();
+ return catalog?.items?.find(item=>String(item.name||'').trim().replace(/[_-]+/g,' ').replace(/\s+/g,' ').toLowerCase()===key)||null;
+}
+function heldItemHTML(name){
+ if(!name)return '<span class="held-item-none">None</span>';
+ const item=findItemRecord(name),label=formatItem(String(item?.name||name).replace(/_/g,' '));
+ return `<span class="held-item-display">${item?.icon?`<img src="${esc(item.icon)}" alt="" loading="lazy" />`:'<i>◇</i>'}<b>${esc(label)}</b></span>`;
+}
+function renderNpcPokemon(npc){
+ const sourceParty=Array.isArray(npc.source?.trainerParty)?npc.source.trainerParty:[],useSourceParty=sourceParty.length>0&&!npc.teamUserEdited;
+ const party=useSourceParty?sourceParty.map((p,i)=>({name:p.species,level:p.level,heldItem:p.heldItem||'',moves:p.moves||npc.teamMoves?.[i]||[]})):(npc.team||[]).map((name,i)=>({name,level:npc.teamLevels?.[i]||5,heldItem:npc.teamPokemon?.[i]?.heldItem||'',moves:npc.teamMoves?.[i]||[]}));
+ if(!party.length)return '<div class="compact-empty">No Pokémon party is linked to this character in the saved profile. You can add Pokémon from Edit profile.</div>';
+ return `<div class="npc-pokemon-grid">${party.map((member,index)=>{
+  const species=speciesFor(member.name),displayName=species?.name||String(member.name||'Unknown'),record=npc.teamPokemon?.[index]||makeSimulatedPokemonData(npc.id,displayName,index,member.level||5);
+  const level=Number(member.level)||Number(record.level)||5,actualStats=species?calculateGen3Stats(species,level,record):{},statLabels={hp:'HP',attack:'ATK',defense:'DEF',specialAttack:'SP.ATK',specialDefense:'SP.DEF',speed:'SPE'},nationalDex=species?.pokedex?.nationalDex||species?.dex,moves=(member.moves||[]).filter(Boolean),natureText=natureLabel(record.nature),sourceNote=String(record.statSource||'Gen III stats'),heldItem=member.heldItem||record.heldItem||'';
+  return `<article class="npc-pokemon-card"><div class="npc-pokemon-card-top"><div class="npc-party-art">${pokemonThumb(displayName,'npc-party-sprite')}</div><div class="npc-party-heading"><strong>${esc(displayName)}</strong><small>${species?`National Pokédex #${String(nationalDex).padStart(3,'0')}`:'FireRed party member'} · Lv. ${level}</small><div class="npc-type-chips">${(species?.types||[]).map(t=>dexTypeLabel(t,'micro')).join('')||'<span>Type data unavailable</span>'}</div></div></div><div class="npc-held-item-row"><small>HELD ITEM</small>${heldItemHTML(heldItem)}</div><div class="npc-gen3-block"><div class="npc-gen3-heading"><b>${esc(natureText)}</b><small>${sourceNote==='FireRed trainer party data'?'ORIGINAL FIRERED TRAINER':'GEN III COMPANION'}</small></div><div class="npc-gen3-stats">${GEN3_STAT_KEYS.map(key=>`<span><i>${statLabels[key]}</i><b>${actualStats[key]??'—'}</b></span>`).join('')}</div><div class="npc-gen3-values"><div><small>INDIVIDUAL VALUES · IVs</small><span>${esc(gen3ValueSummary(record.ivs))}</span></div><div><small>EFFORT VALUES · EVs</small><span>${esc(gen3ValueSummary(record.evs))}</span></div></div><div class="npc-gen3-footnote">Stats calculated at level ${level} using Generation III formulas. ${sourceNote==='FireRed trainer party data'?'Original FireRed trainer IV scale and party values.':'Stable generated IVs; EVs start at 0.'}</div></div>${moves.length?`<div class="npc-party-moves"><small>KNOWN MOVES</small><div>${moves.map(m=>`<span>${esc(typeof m==='string'?m:m.name||'Move')}</span>`).join('')}</div></div>`:''}${species?`<div class="npc-species-extra">Abilities: ${esc((species.abilities||[]).join(', ')||'Not listed')} · Catch rate: ${species.catchRate??'—'} · Base EXP: ${species.expYield??'—'}</div><button type="button" class="btn btn-light btn-sm npc-species-link" data-action="species-card" data-dex="${species.dex}">Open Pokédex entry ↗</button>`:'<div class="npc-species-extra">Species details are not present in the bundled Pokédex data.</div>'}</article>`;
+ }).join('')}</div>${npc.teamSource||npc.teamNote?`<div class="npc-team-source"><b>${esc(npc.teamSource||'Party source')}</b>${npc.teamNote?` · ${esc(npc.teamNote)}`:''}</div>`:''}`;
+}
+function renderNpcPcStorage(npc){
+ const stored=Array.isArray(npc.pcPokemon)?npc.pcPokemon:[];
+ const content=stored.length?`<div class="npc-pc-grid">${stored.map(record=>{const name=record.species||record.name||'Unknown Pokémon',level=Number(record.level)||5;return `<article class="npc-pc-card"><div class="npc-pc-art">${pokemonThumb(name,'npc-pc-sprite')}</div><div class="npc-pc-info"><b>${esc(name)}</b><small>Lv. ${level} · ${esc(record.nature||'Nature pending')}</small><span class="npc-pc-held">${heldItemHTML(record.heldItem||'')}</span></div></article>`}).join('')}</div>`:'<div class="compact-empty">No Pokémon are stored in this character’s PC. Use Edit profile to add Pokémon to their storage.</div>';
+ return `<details class="npc-pc-storage"><summary><span>Pokémon stored in PC</span><b>${stored.length} stored</b></summary>${content}</details>`;
+}
+function openPersonProfile(id){
+ const npc=state.npcs.find(n=>n.id===id);if(!npc)return;
+ state.selectedId=npc.id;persist();render();
+ const source=npc.source||{},mapName=npc.currentMap||source.map||'',mapTitle=catalog.worldMaps?.[mapName]?.displayName||source.region||npc.currentLocation||npc.home||'Unknown area';
+ const isTrainer=isBattleTrainer(npc),profileId=npc.trainerId||profileTrainerId(npc.id);
+ const sourceRows=[['NPC trainer ID',profileId],['FireRed battle trainer ID',source.trainerId||'No original battle ID'],['Game',source.game||'Pokémon FireRed'],['Map',source.map||npc.currentMap||'Custom profile'],['Map ID',source.mapId||'—'],['Event / local ID',source.localId||'—'],['Sprite graphic',source.graphicsId||'Custom sprite'],['Tile position',Number.isFinite(Number(source.x))?`${source.x}, ${source.y} · elevation ${source.elevation??'—'}`:'Not specified'],['Movement',source.movementType||'Simulation routine'],['Movement range',source.movementRangeX!=null?`${source.movementRangeX} × ${source.movementRangeY??0} tiles`:'Not specified'],['Event script',source.script||'—'],['Event flag',source.flag||'—']];
+ const statRows=Object.entries({Energy:npc.stats?.energy??0,Mood:npc.stats?.mood??0,Social:npc.stats?.social??0,Skill:npc.stats?.skill??0}).map(([label,value])=>`<div class="stat-line"><span>${label}</span><span class="meter"><span style="width:${Math.max(0,Math.min(100,Number(value)||0))}%"></span></span><em>${Number(value)||0}</em></div>`).join('');
+ const memories=(npc.memories||[]).slice(-5).reverse();
+ const body=`<div class="npc-profile-content"><section class="npc-profile-overview"><div class="npc-profile-summary">${trainerBattlePortrait(npc)}<div class="npc-profile-name"><div class="eyebrow">${isTrainer?'FIRERED TRAINER / BATTLE EVENT':'FIRERED RESIDENT / MAP CHARACTER'} · AGE ${npc.age??'—'}</div><h3>${esc(npc.name)}</h3><p>${esc(npc.occupation||'Resident')} · ${esc(actionFor(npc))}</p></div></div><div class="npc-location-chips"><span>${esc(npc.home||source.region||'Unknown home')}</span><span>Currently: ${esc(npc.currentLocation||mapTitle)}</span><span>Map: ${esc(mapTitle)}</span><span class="npc-money-chip">₽ ${Math.max(0,Number(npc.money)||0).toLocaleString('en-CA')} Poké Dollars</span>${npc.family?`<span>Family: ${esc(npc.family)} · ${esc(npc.familyRole||'member')}</span>`:''}</div><div class="npc-profile-actions"><button class="btn btn-dark btn-sm" data-action="edit-person" data-id="${esc(npc.id)}">Edit profile</button><button class="btn btn-light btn-sm" data-action="ask-npc" data-id="${esc(npc.id)}">✳ Ask</button><button class="btn btn-light btn-sm" data-action="add-memory" data-id="${esc(npc.id)}">+ Memory</button><button class="btn btn-light btn-sm" data-action="remove-person" data-id="${esc(npc.id)}">Remove</button></div></section><section class="npc-profile-section"><div class="npc-profile-section-head"><h4>Profile & personality</h4><span>${esc(npc.personality||npc.traits?.[0]||'')}</span></div><div class="npc-character-grid"><div class="npc-character-box"><small>Personality traits</small><div class="chip-row">${(npc.traits||[]).map(t=>`<span class="soft-chip">${esc(t)}</span>`).join('')||'<span class="npc-muted">No traits recorded</span>'}</div></div><div class="npc-character-box"><small>Routine & locations</small><p>Home: ${esc(npc.home||'—')}<br>Work: ${esc(npc.workLocation||'—')}<br>Current: ${esc(npc.currentLocation||mapTitle)}</p></div></div></section><section class="npc-profile-section"><div class="npc-profile-section-head"><h4>Wellbeing</h4><span>SIMULATION STATUS</span></div>${statRows}</section><section class="npc-profile-section"><div class="npc-profile-section-head"><h4>Pokémon party</h4><span>${npc.team?.length||0} ON RECORD</span></div>${renderNpcPokemon(npc)}${renderNpcPcStorage(npc)}</section><section class="npc-profile-section"><div class="npc-profile-section-head"><h4>Trainer record & inventory</h4><span>${npc.badges?.length||0} BADGES</span></div><div class="npc-character-grid"><div class="npc-character-box"><small>Trainer class / encounter</small><p>${esc(source.trainerType|| (isTrainer?'Trainer profile':'Resident profile'))}<br>Unique NPC trainer ID: ${esc(profileId)}<br>${source.trainerId?`FireRed battle ID: ${esc(source.trainerId)}`:'No original FireRed battle ID'}<br>Money: ₽ ${Math.max(0,Number(npc.money)||0).toLocaleString('en-CA')}<br>${source.trainerSightOrBerryTreeId?`Sight range / event: ${esc(source.trainerSightOrBerryTreeId)}`:''}</p></div><div class="npc-character-box"><small>Badges</small>${badgeRowHTML(npc.badges||[])}<div class="chip-row" style="margin-top:8px">${(npc.badges||[]).map(b=>`<span class="soft-chip">${esc(b)}</span>`).join('')||'<span class="npc-muted">No badges recorded</span>'}</div></div><div class="npc-character-box"><small>Carried items</small><div class="chip-row">${(npc.items||[]).map(item=>`<span class="soft-chip">${esc(item)}</span>`).join('')||'<span class="npc-muted">No items recorded</span>'}</div></div></div></section><section class="npc-profile-section"><div class="npc-profile-section-head"><h4>Original FireRed event data</h4><span>${source.game||'CUSTOM'}</span></div><div class="npc-source-grid">${sourceRows.map(([label,value])=>`<div class="npc-source-item"><small>${esc(label)}</small><b>${esc(value)}</b></div>`).join('')}</div></section><section class="npc-profile-section"><div class="npc-profile-section-head"><h4>Recent memories</h4><button class="btn btn-light btn-sm" data-action="add-memory" data-id="${esc(npc.id)}">+ Add</button></div>${memories.length?memories.map(m=>`<div class="memory-entry">${esc(m)}</div>`).join(''):'<div class="compact-empty">No memories recorded yet.</div>'}</section></div>`;
+ openModal(esc(npc.name),body,'<button class="btn btn-dark" data-close-modal>Done</button>','npc-profile-modal');
+}
+
+function handleActionKeydown(e){if((e.key==='Enter'||e.key===' ')&&e.target.matches('[data-action][role="button"]')){e.preventDefault();handleClick({target:e.target})}}
+function handleInput(e){if(e.target.matches('[data-search]')){const cursor=e.target.selectionStart;searchTerm=e.target.value;render();const next=root.querySelector('[data-search]');next?.focus();next?.setSelectionRange(cursor,cursor)}}
+function handleChange(e){if(e.target.matches('[data-overview-region]')){const region=e.target.value;if(['kanto','sevii123','sevii45','sevii67'].includes(region)){state.overviewRegion=region;render();persist()}return}if(e.target.matches('[data-people-filter]')){peopleFilter=e.target.value;render()}if(e.target.matches('[data-place-region]')){placeRegion=e.target.value;render()}}
+function handleClick(e){
+ const btn=e.target.closest('[data-action],[data-view]');if(!btn)return;
+ if(btn.dataset.view){navigate(btn.dataset.view);return}
+ const action=btn.dataset.action;
+ if(action==='toggle-run'){state.running=!state.running;render();persist();return}
+ if(action==='speed'){state.speed=Number(btn.dataset.speed);render();persist();return}
+ if(action==='select-person'||action==='inspect-person'||action==='full-profile'){openPersonProfile(btn.dataset.id);return}
+ if(action==='edit-person'){openEditPerson(btn.dataset.id);return}
+ if(action==='new-person'){openNewPerson();return}
+ if(action==='ask-npc'){openAsk(btn.dataset.id);return}
+ if(action==='add-memory'){openMemory(btn.dataset.id);return}
+ if(action==='remove-person'){
+  const npc=state.npcs.find(person=>person.id===btn.dataset.id);if(!npc)return;
+  if(state.npcs.length<2){toast('Keep one person in the simulation.');return}
+  if(!window.confirm(`Remove ${npc.name} from this simulation?`))return;
+  state.npcs=state.npcs.filter(person=>person.id!==npc.id);state.selectedId=state.npcs[0]?.id||'';closeModal();render();persist();toast(`${npc.name} was removed from the simulation.`);return;
+ }
+ if(action==='back-overview'){navigate('overview');return}
+ if(action==='select-place'){const p=catalog.places.find(x=>x.name===btn.dataset.place);const town=btn.dataset.town||townForMap(p?.id);if(town){openTownOverworld(town)}else{state.selectedTown=p?.name||state.selectedTown;render();persist()}return}
+ if(action==='select-map'){openTownOverworld(btn.dataset.town);return}
+ if(action==='select-route'){const mapName=catalog.routeMapKeys?.[btn.dataset.routeNumber];if(mapName)openMapScene(mapName);return}
+ if(action==='select-world-map'){openMapScene(btn.dataset.map);return}
+ if(action==='enter-warp'){const target=btn.dataset.targetMap,warpIndex=Number(btn.dataset.targetWarp)||0,destination=catalog.worldMaps?.[target]?.warps?.[warpIndex];if(!destination){state.mapReturn={map:sceneMapName(),x:Number(btn.dataset.sourceX)||0,y:Number(btn.dataset.sourceY)||0}}else state.mapReturn=null;openMapScene(target,destination?{x:destination.x,y:destination.y}:null,true);return}
+ if(action==='return-previous-map'){const back=state.mapReturn;if(back){state.mapReturn=null;openMapScene(back.map,{x:back.x,y:back.y})}return}
+ if(action==='species-card'){const species=catalog.species.find(x=>x.dex===Number(btn.dataset.dex));if(species)openSpecies(species);return}
+}
+function handleModalClick(e){
+ if(e.target.classList.contains('modal-backdrop')||e.target.closest('[data-close-modal]')){e.preventDefault();closeModal();return}
+ const clickedDexButton=e.target.closest('.dex-modal button');if(clickedDexButton)e.preventDefault();
+ const modal=e.target.closest('.dex-modal');
+ const shinyToggle=e.target.closest('button[data-dex-shiny]'),genderToggle=e.target.closest('button[data-dex-gender]');
+ if(modal&&(shinyToggle||genderToggle)){
+  e.preventDefault();
+  const species=catalog.species.find(x=>String(x.dex)===modal.dataset.dex);
+  if(species){const shiny=shinyToggle?shinyToggle.dataset.dexShiny==='1':modal.dataset.dexShiny==='1';const gender=genderToggle?genderToggle.dataset.dexGender:(modal.dataset.dexGender||'Male');openSpecies(species,{shiny,gender});}
+  return;
+ }
+ const jump=e.target.closest('[data-dex-jump]');
+ if(modal&&jump){
+  e.preventDefault();e.stopPropagation();
+  const sectionName=jump.dataset.dexJump;
+  modal.querySelectorAll('[data-dex-section]').forEach(panel=>{panel.hidden=panel.dataset.dexSection!==sectionName;});
+  modal.querySelectorAll('[data-dex-jump]').forEach(tab=>{const active=tab===jump;tab.classList.toggle('is-active',active);tab.setAttribute('aria-selected',active?'true':'false');});
+  const selectedPanel=modal.querySelector(`[data-dex-section="${sectionName}"]`);
+  selectedPanel?.scrollIntoView({behavior:'smooth',block:'nearest'});return;
+ }
+ const evolution=e.target.closest('[data-dex-species]');
+ if(modal&&evolution){
+  e.preventDefault();
+  const species=catalog.species.find(x=>String(x.dex)===evolution.dataset.dexSpecies);
+  if(species)openSpecies(species);return;
+ }
+ const move=e.target.closest('[data-dex-move]');
+ if(modal&&move){e.preventDefault();showDexMove(modal,move.dataset.dexMove);return}
+ if(modal&&e.target.closest('[data-dex-move-close]')){e.preventDefault();const panel=modal.querySelector('#dex-move-inspector');if(panel){panel.hidden=true;panel.innerHTML=''}return}
+ const modalAction=e.target.closest('[data-modal-action]')?.dataset.modalAction;
+ if(modalAction==='refresh-ollama'){e.preventDefault();checkOllama(true);return}
+ if(e.target.closest('[data-action],[data-view]'))handleClick(e);
+}
+function openModal(title,body,footer='',modalClass=''){document.querySelector('#modal-root').innerHTML=`<div class="modal-backdrop"><section class="modal ${esc(modalClass)}" role="dialog" aria-modal="true"><div class="modal-header"><h2>${title}</h2><button class="btn btn-light btn-sm" data-close-modal aria-label="Close">✕</button></div><div class="modal-body">${body}</div>${footer?`<div class="modal-actions">${footer}</div>`:''}</section></div>`}
+function locationOptions(selected=''){const names=[...new Set([...towns,...(catalog?.places||[]).map(place=>place.name),selected].filter(Boolean))];return names.map(name=>`<option ${selected===name?'selected':''}>${esc(name)}</option>`).join('')}
+function openNewPerson(){const townOpts=locationOptions('Pallet Town');openModal('Create a person',`<form id="new-person-form"><div class="form-row"><div class="form-group"><label>Person name</label><input class="form-control" name="name" placeholder="A new neighbor" required /></div><div class="form-group"><label>Age</label><input class="form-control" name="age" type="number" min="1" max="120" value="24" /></div></div><div class="form-group"><label>Occupation</label><input class="form-control" name="occupation" value="Trainer" /></div><div class="form-row"><div class="form-group"><label>Home town or map</label><select class="form-control" name="home">${townOpts}</select></div><div class="form-group"><label>Family group</label><input class="form-control" name="family" value="Independent" /></div></div><div class="form-group"><label>Personality traits · comma separated</label><input class="form-control" name="traits" value="Curious, Kind" /></div><div class="modal-section"><h3>Optional trainer details</h3><div class="form-group"><label>Pokémon party</label><input class="form-control" name="team" placeholder="Pikachu, Pidgeotto" /></div><div class="form-group"><label>Badges</label><input class="form-control" name="badges" placeholder="Boulder, Cascade" /></div><div class="form-group"><label>Items</label><input class="form-control" name="items" value="Poké Ball, Potion" /></div></div></form>`,`<button class="btn btn-light" data-close-modal>Cancel</button><button class="btn btn-dark" type="submit" form="new-person-form">Create person</button>`)}
+function openEditPerson(id){const n=state.npcs.find(x=>x.id===id);if(!n)return;const townOpts=locationOptions(n.home);openModal('Edit person profile',`<form id="edit-form" data-person-id="${n.id}"><div class="form-row"><div class="form-group"><label>Person name</label><input class="form-control" name="name" value="${esc(n.name)}" required /></div><div class="form-group"><label>Age</label><input class="form-control" type="number" min="1" max="120" name="age" value="${n.age}" /></div></div><div class="form-row"><div class="form-group"><label>Occupation</label><input class="form-control" name="occupation" value="${esc(n.occupation)}" /></div><div class="form-group"><label>Poké Dollars</label><input class="form-control" name="money" type="number" min="0" step="1" value="${Math.max(0,Number(n.money)||0)}" /></div></div><div class="form-row"><div class="form-group"><label>Home town or map</label><select class="form-control" name="home">${townOpts}</select></div><div class="form-group"><label>Family group</label><input class="form-control" name="family" value="${esc(n.family||'Independent')}" /></div></div><div class="form-row"><div class="form-group"><label>Family role</label><input class="form-control" name="familyRole" value="${esc(n.familyRole||'unassigned')}" /></div><div class="form-group"><label>Personality traits · comma separated</label><input class="form-control" name="traits" value="${esc(n.traits.join(', '))}" /></div></div><div class="modal-section"><h3>Trainer profile</h3><div class="form-group"><label>Pokémon party · comma separated</label><input class="form-control" name="team" value="${esc(n.team.join(', '))}" placeholder="Pikachu, Pidgeotto" /></div><div class="form-group"><label>Moves for each Pokémon · one line per Pokémon</label><textarea class="form-control" name="teamMoves" rows="4" placeholder="Blastoise: Surf, Hydro Pump, Bite, Protect">${esc((n.team||[]).map((name,i)=>`${name}: ${(n.teamMoves?.[i]||[]).map(m=>typeof m==='string'?m:m.name||'').filter(Boolean).join(', ')}`).join('\n'))}</textarea><small class="form-hint">Example: Blastoise: Surf, Hydro Pump. Surf movement also requires the Soul Badge.</small></div><div class="form-group"><label>Held items · one line per Pokémon (Species: Item)</label><textarea class="form-control" name="teamHeldItems" rows="3" placeholder="Pikachu: Light Ball&#10;Snorlax: Leftovers">${esc((n.team||[]).map((name,i)=>`${name}: ${n.teamPokemon?.[i]?.heldItem||n.source?.trainerParty?.[i]?.heldItem||''}`).join('\n'))}</textarea><small class="form-hint">Use an item name from the FireRed bag catalogue, or leave blank for no held item.</small></div><div class="form-group"><label>Pokémon stored in PC · comma separated (optional level)</label><textarea class="form-control" name="pcPokemon" rows="3" placeholder="Eevee Lv. 12, Geodude Lv. 18">${esc((n.pcPokemon||[]).map(p=>`${p.species||p.name} Lv. ${p.level||5}`).join(', '))}</textarea></div><div class="form-group"><label>Earned badges · comma separated</label><input class="form-control" name="badges" value="${esc(n.badges.join(', '))}" placeholder="Boulder, Cascade" /></div><div class="form-group"><label>Carried items · comma separated</label><input class="form-control" name="items" value="${esc(n.items.join(', '))}" placeholder="Poké Ball, Potion" /></div></div><div class="form-row"><div class="form-group"><label>Mood · 0–100</label><input class="form-control" name="mood" type="number" min="0" max="100" value="${n.stats.mood}" /></div><div class="form-group"><label>Energy · 0–100</label><input class="form-control" name="energy" type="number" min="0" max="100" value="${n.stats.energy}" /></div></div><div class="form-group"><label><input type="checkbox" name="ai" ${n.ai?'checked':''} /> Let Ollama help this resident think and remember</label></div></form>`,`<button class="btn btn-light" data-close-modal>Cancel</button><button class="btn btn-dark" type="submit" form="edit-form">Save profile</button>`)}
+function openMemory(id){openModal('Add a memory',`<form id="memory-form" data-person-id="${id}"><div class="form-group"><label>What should this resident remember?</label><textarea class="form-control" name="memory" rows="5" maxlength="500" placeholder="A moment, promise, or important event…" required></textarea></div></form>`,`<button class="btn btn-light" data-close-modal>Cancel</button><button class="btn btn-dark" type="submit" form="memory-form">Save memory</button>`)}
+function openAsk(id){const n=state.npcs.find(x=>x.id===id);if(!n)return;openModal(`Talk with ${esc(n.name)}`,`<div class="resident-summary" style="margin-bottom:17px">${face(n,'portrait')}<div><h3 style="margin:0;font:650 14px var(--display)">${esc(n.name)}</h3><p style="margin:4px 0;color:#879187;font-size:10px">${esc(n.occupation)} · ${esc(n.traits.join(' · '))}</p></div></div><form id="ask-form" data-person-id="${n.id}"><div class="form-group"><label>What would you like to ask?</label><textarea class="form-control" name="prompt" rows="3" placeholder="How are things in ${esc(n.home)}?" required></textarea></div><div class="ollama-box"><div class="ollama-status"><i class="${ollamaModels.length?'ok':''}"></i>${ollamaModels.length?`Connected · ${esc(state.aiModel||ollamaModels[0])}`:'Ollama is offline or no local model is installed.'}</div></div></form><div id="ai-response" style="font-size:11px;line-height:1.6;color:#5b695b;margin-top:14px"></div>`,`<button class="btn btn-light" data-close-modal>Close</button><button class="btn btn-dark" type="submit" form="ask-form" ${ollamaModels.length?'':'disabled'}>✳ Ask resident</button>`)}
+function dexNum(value){return value==null?'—':String(value).padStart(3,'0')}
+const DEX_TYPE_SPRITES={normal:'normal',fighting:'fighting',fight:'fighting',flying:'flying',poison:'poison',ground:'ground',rock:'rock',bug:'bug',ghost:'ghost',steel:'steel',mystery:'mystery','???':'mystery',fire:'fire',water:'water',grass:'grass',electric:'electric',psychic:'psychic',ice:'ice',dragon:'dragon',dark:'dark'};
+function dexTypeLabel(type,size=''){
+ const key=String(type||'').trim().toLowerCase(),slug=DEX_TYPE_SPRITES[key];
+ if(!slug)return `<span class="dex-type-fallback">${esc(type||'Unknown')}</span>`;
+ return `<img class="firered-type-label ${size}" src="assets/sprites/types/${slug}.png" alt="${esc(type)} type" title="${esc(type)}" loading="lazy" />`;
+}
+function dexMoveTable(title,moves,kind){
+ const rows=(moves||[]).map(m=>`<tr><td>${esc(kind==='level'?`Lv. ${m.level}`:m.machine||'—')}</td><td><button type="button" class="dex-move-link" data-dex-move="${esc(m.name)}">${esc(m.name)}</button></td><td>${dexTypeLabel(m.type,'compact')}</td><td>${esc(m.category||'—')}</td><td>${m.power??'—'}</td><td>${m.accuracy==null?'—':`${m.accuracy}%`}</td><td>${m.pp??'—'}</td><td>${m.effectChance?`${m.effectChance}%`:'—'}</td><td class="dex-move-description">${esc(m.description||'')}</td></tr>`).join('');
+ return `<details class="dex-move-group" ${moves?.length?'':'disabled'}><summary><span>${esc(title)}</span><small>${(moves||[]).length} moves</small></summary>${rows?`<div class="dex-table-wrap"><table class="dex-move-table"><thead><tr><th>${kind==='level'?'Level':'Source'}</th><th>Move</th><th>Type</th><th>Class</th><th>Power</th><th>Accuracy</th><th>PP</th><th>Effect</th><th>Description</th></tr></thead><tbody>${rows}</tbody></table></div>`:'<p class="dex-no-moves">No moves in this category in the FireRed data.</p>'}</details>`;
+}
+function dexEffectiveness(d){
+ const entries=Object.entries(d.typeEffectiveness||{}).sort((a,b)=>b[1]-a[1]);
+ if(!entries.length)return '<p class="dex-muted">Type effectiveness data is unavailable.</p>';
+ const weak=entries.filter(([,v])=>v>1),resist=entries.filter(([,v])=>v>0&&v<1),immune=entries.filter(([,v])=>v===0);
+ const group=(label,items)=>items.length?`<div class="dex-effect-group"><b>${label}</b><div>${items.map(([type,m])=>`<span class="dex-effect-chip">${dexTypeLabel(type,'compact')} <strong>${m}×</strong></span>`).join('')}</div></div>`:'';
+ return `${group('Weak to',weak)}${group('Resists',resist)}${group('Immune to',immune)}${!weak.length&&!resist.length&&!immune.length?'<p class="dex-muted">No type modifiers.</p>':''}`;
+}
+function evolutionEdgesFor(species){const data=species?.pokedex||window.PALLET_POKEDEX?.[String(species?.dex)]||{};return Array.isArray(data.evolutions)?data.evolutions:[];}
+function findEvolutionSpecies(target){return catalog.species.find(other=>speciesKey(other.name)===speciesKey(target)||Number(other.dex)===Number(target));}
+function evolutionChildren(species){return evolutionEdgesFor(species).map(edge=>({species:findEvolutionSpecies(edge.target),method:edge.method||'Evolution'})).filter(edge=>edge.species);}
+function evolutionParents(species){return catalog.species.flatMap(other=>evolutionEdgesFor(other).filter(edge=>findEvolutionSpecies(edge.target)?.dex===species?.dex).map(edge=>({species:other,method:edge.method||'Evolution'})));}
+function evolutionRoots(species,seen=new Set()){
+ if(!species||seen.has(species.dex))return [];
+ const nextSeen=new Set(seen);nextSeen.add(species.dex);const parents=evolutionParents(species);
+ if(!parents.length)return [species];
+ return parents.flatMap(parent=>evolutionRoots(parent.species,nextSeen));
+}
+function evolutionPathsFrom(species,path=[],incomingMethod='Origin',seen=new Set()){
+ if(!species||seen.has(species.dex))return [];
+ const nextSeen=new Set(seen);nextSeen.add(species.dex);const nextPath=[...path,{species,method:incomingMethod}],children=evolutionChildren(species);
+ if(!children.length)return [nextPath];
+ return children.flatMap(edge=>evolutionPathsFrom(edge.species,nextPath,edge.method,nextSeen));
+}
+function evolutionPathsForSpecies(current){
+ const roots=[...new Map(evolutionRoots(current).map(root=>[root.dex,root])).values()];
+ return roots.flatMap(root=>evolutionPathsFrom(root)).filter(path=>path.some(entry=>entry.species.dex===current.dex));
+}
+function evolutionFamilyHasBranches(species,seen=new Set()){
+ if(!species||seen.has(species.dex))return false;
+ const next=new Set(seen);next.add(species.dex);const children=evolutionChildren(species);
+ return children.length>1||children.some(edge=>evolutionFamilyHasBranches(edge.species,next));
+}
+function renderEvolutionFamilyNode(species,current,method='Base form',seen=new Set()){
+ if(!species||seen.has(species.dex))return '';
+ const next=new Set(seen);next.add(species.dex);const children=evolutionChildren(species);
+ const currentNode=species.dex===current.dex;
+ const node=evolutionSpeciesNode(species,species.name,currentNode?'CURRENT SPECIES':'EVOLUTION',method,currentNode);
+ if(!children.length)return `<div class="dex-evolution-family-node">${node}</div>`;
+ return `<div class="dex-evolution-family-node">${node}<div class="dex-evolution-family-children">${children.map(edge=>`<div class="dex-evolution-family-child"><i aria-hidden="true">↓</i>${renderEvolutionFamilyNode(edge.species,current,edge.method,next)}</div>`).join('')}</div></div>`;
+}
+function evolutionSpeciesNode(species,name,label,method,current=false){
+ const sprite=species?.sprite||'',content=`${sprite?`<img src="${esc(sprite)}" alt="${esc(name)} sprite" loading="lazy" />`:'<span class="dex-evolution-missing">?</span>'}<span><small>${esc(label)}</small><b>${esc(name)}</b><em>${esc(method|| (current?'Current form':'Evolution link'))}</em></span>`;
+ if(current||!species)return `<div class="dex-evolution-node ${current?'is-current':''}">${content}</div>`;
+ return `<button type="button" class="dex-evolution-node" data-dex-species="${species.dex}" aria-label="Open ${esc(name)} Pokédex entry">${content}</button>`;
+}
+function showDexMove(modal,moveName){
+ const species=catalog.species.find(x=>String(x.dex)===modal.dataset.dex);if(!species)return;
+ const d=species.pokedex||window.PALLET_POKEDEX?.[String(species.dex)]||{};
+ const groups=[['Level-up',d.levelUpMoves||[]],['TM / HM',d.tmhmMoves||[]],['Tutor',d.tutorMoves||[]],['Egg',d.eggMoves||[]]];
+ let move=null,source='';
+ for(const [label,list] of groups){const found=list.find(m=>String(m.name).toLowerCase()===String(moveName).toLowerCase());if(found){move=found;source=label;break}}
+ const panel=modal.querySelector('#dex-move-inspector');if(!panel)return;
+ if(!move){panel.innerHTML=`<p class="dex-muted">No detailed move data is available for ${esc(moveName)}.</p>`;panel.hidden=false;return}
+ panel.innerHTML=`<header><div><small>FIRERED MOVE DETAILS · ${esc(source)}</small><h4>${esc(move.name)}</h4></div><button type="button" class="dex-move-close" data-dex-move-close aria-label="Close move details">✕</button></header><div class="dex-move-detail-body"><div class="dex-move-detail-type">${dexTypeLabel(move.type)}<span>${esc(move.category||'Unknown category')}</span></div><div class="dex-move-detail-stats"><span><small>POWER</small><b>${move.power??'—'}</b></span><span><small>ACCURACY</small><b>${move.accuracy==null?'—':`${move.accuracy}%`}</b></span><span><small>PP</small><b>${move.pp??'—'}</b></span><span><small>EFFECT CHANCE</small><b>${move.effectChance?`${move.effectChance}%`:'—'}</b></span><span><small>PRIORITY</small><b>${move.priority??0}</b></span><span><small>LEARN METHOD</small><b>${esc(move.level!=null?`Level ${move.level}`:move.machine||source)}</b></span></div><p>${esc(move.description||'No move description is available in the original FireRed data.')}</p></div>`;
+ panel.hidden=false;panel.scrollIntoView({behavior:'smooth',block:'nearest'});
+}
+function openSpecies(s,options={}){
+ const d=s.pokedex||window.PALLET_POKEDEX?.[String(s.dex)]||{},owners=state.npcs.filter(n=>(n.team||[]).includes(s.name));
+ const national=d.nationalDex||s.dex,kanto=national<=151?national:null,shiny=!!options.shiny,gender=options.gender||(d.genderType==='female'?'Female':'Male');
+ const spritePath=shiny?`assets/sprites/pokemon/shiny/${String(s.dex).padStart(3,'0')}.png`:s.sprite;
+ const statLabels=[['hp','HP'],['attack','Attack'],['defense','Defense'],['specialAttack','Sp. Atk'],['specialDefense','Sp. Def'],['speed','Speed']];
+ const baseStats=s.baseStats||{},statTotal=statLabels.reduce((n,[key])=>n+Number(baseStats[key]||0),0);
+ const stats=statLabels.map(([key,label])=>`<div class="dex-stat-row"><span>${label}</span><b>${baseStats[key]??'—'}</b><i><em style="width:${Math.min(100,(Number(baseStats[key]||0)/180)*100)}%"></em></i></div>`).join('');
+ const rangeFor=(base,level,nature=1,isHP=false)=>{const calc=(iv,ev)=>{const raw=Math.floor(((2*Number(base||0)+iv+Math.floor(ev/4))*level)/100);return isHP?raw+level+10:Math.floor((raw+5)*nature)};return `${calc(0,0)}–${calc(31,252)}`};
+ const maxStatRows=statLabels.map(([key,label])=>{const isHP=key==='hp',b=baseStats[key]||0;return `<tr><th>${label}</th>${[50,100].map(level=>isHP?`<td colspan="3">${rangeFor(b,level,1,true)}</td>`:[0.9,1,1.1].map(n=>`<td>${rangeFor(b,level,n,false)}</td>`).join('')).join('')}</tr>`}).join('');
+ const genderBlock=d.genderType==='genderless'?'<div class="dex-gender-toggle"><span class="dex-toggle is-active">Genderless</span></div>':d.genderType==='male'||d.genderType==='female'?`<div class="dex-gender-toggle"><span class="dex-toggle is-active">${d.genderType==='male'?'Male only':'Female only'}</span></div>`:`<div class="dex-gender-toggle"><button type="button" class="dex-toggle ${gender==='Male'?'is-active':''}" data-dex-gender="Male">♂ Male ${d.malePercent??'—'}%</button><button type="button" class="dex-toggle ${gender==='Female'?'is-active':''}" data-dex-gender="Female">♀ Female ${d.femalePercent??'—'}%</button></div><div class="dex-gender-meter"><i style="width:${Number(d.malePercent||0)}%"></i><i style="width:${Number(d.femalePercent||0)}%"></i></div>`;
+ const evolutionPaths=evolutionPathsForSpecies(s),evolutionRootsList=[...new Map(evolutionRoots(s).map(root=>[root.dex,root])).values()];
+ const branchedFamily=evolutionRootsList.some(root=>evolutionFamilyHasBranches(root));
+ const evolutionHTML=branchedFamily?`<div class="dex-evolution-tree dex-evolution-tree-branched">${evolutionRootsList.map(root=>renderEvolutionFamilyNode(root,s,'Base form')).join('')}</div>`:evolutionPaths.length?`<div class="dex-evolution-tree">${evolutionPaths.map((path,pathIndex)=>`<div class="dex-evolution-path" aria-label="Evolution path ${pathIndex+1}">${path.map((entry,index)=>`${index?'<i aria-hidden="true">→</i>':''}${evolutionSpeciesNode(entry.species,entry.species.name,entry.species.dex===s.dex?'CURRENT SPECIES':'EVOLUTION',entry.method,entry.species.dex===s.dex)}`).join('')}</div>`).join('')}</div>`:'<p class="dex-muted">No evolution family is listed in the FireRed data.</p>';
+ const held=d.heldItems||{};const heldText=[held.common&&`Common: ${formatItem(held.common)}`,held.rare&&`Rare: ${formatItem(held.rare)}`].filter(Boolean).join(' · ')||'No wild-held item listed';
+ const locations=d.locations||[];
+ const facts=[['Height',d.heightM!=null?`${d.heightM.toFixed(1)} m`:'—'],['Weight',d.weightKg!=null?`${d.weightKg.toFixed(1)} kg`:'—'],['Capture rate',s.catchRate??'—'],['Base EXP',s.expYield??'—'],['Base friendship',d.friendship??s.friendship??'—'],['Egg cycles',d.eggCycles??'—'],['Egg steps',d.eggSteps?.toLocaleString?.()??'—'],['Growth rate',d.growthRate||s.growthRate||'—'],['Egg groups',(d.eggGroups||[]).join(' / ')||'Undiscovered'],['Body color',d.bodyColor||'—'],['EV yield',Object.entries(d.evYield||{}).map(([key,value])=>`${key} +${value}`).join(', ')||'—'],['Wild held items',heldText]].map(([k,v])=>`<div class="dex-fact"><small>${esc(k)}</small><b>${esc(v)}</b></div>`).join('');
+ const abilities=(s.abilities||[]).map(a=>`<span class="dex-ability-chip">${esc(a)}</span>`).join('')||'<span class="dex-muted">No ability data</span>';
+ const ownerHTML=owners.length?owners.map(n=>`<div class="dex-owner"><span class="mini-portrait">${esc(initials(n.name))}</span><div><b>${esc(n.name)}</b><small>${esc(n.occupation)} · ${esc(n.home)}</small></div></div>`).join(''):'<p class="dex-muted">No current residents or trainers are carrying this species.</p>';
+ const jumpNav=`<nav class="dex-section-nav" role="tablist" aria-label="Pokédex sections"><button type="button" role="tab" aria-selected="true" class="is-active" data-dex-jump="overview">Overview</button><button type="button" role="tab" aria-selected="false" data-dex-jump="stats">Stats</button><button type="button" role="tab" aria-selected="false" data-dex-jump="evolution">Evolution</button><button type="button" role="tab" aria-selected="false" data-dex-jump="matchups">Type matchups</button><button type="button" role="tab" aria-selected="false" data-dex-jump="locations">Locations</button><button type="button" role="tab" aria-selected="false" data-dex-jump="people">People</button><button type="button" role="tab" aria-selected="false" data-dex-jump="moves">Moves</button></nav>`;
+ const html=`<div class="dex-entry">
+  <section class="dex-hero-card">
+   <div class="dex-art-frame" style="--dex-art-bg:${typePalette[s.dex%typePalette.length]}"><img id="dex-main-sprite" src="${esc(spritePath)}" alt="${esc(gender)} ${shiny?'Shiny ':''}${esc(s.name)}" onerror="this.onerror=null;this.src='${esc(s.sprite||'')}';" /></div>
+   <div class="dex-hero-info"><div class="dex-numberline"><span>National No. <b>${dexNum(national)}</b></span>${kanto?`<span>Kanto No. <b>${dexNum(kanto)}</b></span>`:''}<span>FireRed / LeafGreen</span></div>
+    <h2>${esc(s.name)}</h2><p>${esc(d.category||'Pokémon')}</p>
+    <div class="dex-type-chips">${(s.types||[]).map(t=>dexTypeLabel(t)).join('')}</div>
+    <div class="dex-appearance-controls"><div><small>APPEARANCE</small><div class="dex-gender-toggle"><button type="button" class="dex-toggle ${!shiny?'is-active':''}" data-dex-shiny="0">Normal</button><button type="button" class="dex-toggle ${shiny?'is-active':''}" data-dex-shiny="1">✦ Shiny</button></div></div><div><small>GENDER</small>${genderBlock}</div></div>
+    <p class="dex-sprite-note">FireRed / Generation III uses the same sprite art for male and female of a species; the gender selector shows the sex selected, while shiny uses the original FireRed palette. Species with distinct sex forms are separate entries where the game defines them.</p>
+   </div>
+  </section>
+  ${jumpNav}
+  <div class="dex-main-grid">
+   <section class="dex-panel" data-dex-section="overview"><header><h3>Pokédex data</h3><span>SPECIES PROFILE</span></header><p class="dex-description">${esc(d.description||'No FireRed Pokédex description is available.')}</p><div class="dex-facts-grid">${facts}</div><div class="dex-subhead">Abilities</div><div class="dex-ability-list">${abilities}</div></section>
+   <section class="dex-panel" data-dex-section="stats" hidden><header><h3>Base stats</h3><span>TOTAL ${statTotal}</span></header><div class="dex-stats">${stats}</div><details class="dex-maxstats-group"><summary>Maximum stat ranges · Levels 50 &amp; 100</summary><div class="dex-table-wrap"><table class="dex-move-table dex-maxstats-table"><thead><tr><th rowspan="2">Stat</th><th colspan="3">Level 50</th><th colspan="3">Level 100</th></tr><tr><th>Hindering</th><th>Neutral</th><th>Beneficial</th><th>Hindering</th><th>Neutral</th><th>Beneficial</th></tr></thead><tbody>${maxStatRows}</tbody></table></div><p class="dex-muted">Ranges use Generation III stat formulas, minimum 0 IV / 0 EV to maximum 31 IV / 252 EV. HP is unaffected by nature.</p></details><div class="dex-subhead">Effort values earned</div><div class="dex-ev-list">${Object.entries(d.evYield||{}).map(([key,value])=>`<span>${esc(key)} <b>+${value}</b></span>`).join('')||'<span>None</span>'}</div></section>
+   <section class="dex-panel" data-dex-section="evolution" hidden><header><h3>Evolution</h3><span>FIRE RED DATA</span></header>${evolutionHTML}</section>
+   <section class="dex-panel" data-dex-section="matchups" hidden><header><h3>Type matchups</h3><span>GENERATION III</span></header>${dexEffectiveness(d)}</section>
+   <section class="dex-panel" data-dex-section="locations" hidden><header><h3>Locations</h3><span>WILD ENCOUNTERS</span></header>${locations.length?`<div class="dex-location-list">${locations.map(x=>`<span>${esc(x)}</span>`).join('')}</div>`:'<p class="dex-muted">No wild encounter location is listed for this species in FireRed data (it may be a gift, starter, evolution, trade, or event Pokémon).</p>'}</section>
+   <section class="dex-panel" data-dex-section="people" hidden><header><h3>Known in this living world</h3><span>${owners.length} TRAINERS / RESIDENTS</span></header><div class="dex-owner-list">${ownerHTML}</div></section>
+  </div>
+  <section class="dex-panel dex-moves-panel" data-dex-section="moves" hidden><header><h3>Moves learned in Pokémon FireRed / LeafGreen</h3><span>GEN III MOVE DATA</span></header><p class="dex-muted">Select a move name to open its FireRed move entry. Power, accuracy, PP, type, battle category and secondary-effect chance come from the original FireRed move tables.</p>
+   <div id="dex-move-inspector" class="dex-move-inspector" hidden></div>
+   ${dexMoveTable('Level-up moves',d.levelUpMoves||[],'level')}
+   ${dexMoveTable('TM / HM moves',d.tmhmMoves||[],'machine')}
+   ${dexMoveTable('Move tutor moves',d.tutorMoves||[],'tutor')}
+   ${dexMoveTable('Egg moves',d.eggMoves||[],'egg')}
+  </section>
+ </div>`;
+ openModal(`Pokédex · ${esc(s.name)} · #${dexNum(national)}`,html,`<button type="button" class="btn btn-light" data-close-modal>Close entry</button><button type="button" class="btn btn-dark" data-add-species="${s.dex}">Give to selected resident</button>`,'dex-modal');
+ const modal=document.querySelector('.dex-modal');if(modal){modal.dataset.dex=String(s.dex);modal.dataset.dexShiny=shiny?'1':'0';modal.dataset.dexGender=gender;}
+}
+function openOllamaSettings(){openModal('Local intelligence · Ollama',`<p style="font-size:11px;color:#7f897e;line-height:1.6;margin-top:0">Give residents optional local conversations and reflective memories. The simulator connects to Ollama on this computer; their profile and saved memories stay in this browser.</p><div class="form-group"><label>Local model</label><select id="ollama-model" class="form-control"><option value="">${ollamaModels.length?'Choose a model…':'No models found'}</option>${ollamaModels.map(m=>`<option value="${esc(m)}" ${state.aiModel===m?'selected':''}>${esc(m)}</option>`).join('')}</select></div><div class="ollama-box"><div class="ollama-status"><i class="${ollamaModels.length?'ok':''}"></i>${ollamaModels.length?`${ollamaModels.length} local model${ollamaModels.length===1?'':'s'} available`:'Could not reach localhost:11434'}</div><button type="button" class="btn btn-light btn-sm" data-modal-action="refresh-ollama" style="margin-top:11px">Check again</button></div><div class="modal-section"><h3>How this works</h3><p style="font-size:10px;color:#849084;line-height:1.6;margin:0">Enable a resident in their profile, then open <b>Ask</b> to start a conversation. Their personality and recent memories shape each reply. Nothing is sent to a cloud service.</p></div>` ,`<button class="btn btn-light" data-close-modal>Close</button><button class="btn btn-dark" data-save-ollama>Save settings</button>`)}
+function openWorldSettings(){openModal('World settings',`<div class="form-group"><label>World name</label><input id="world-name" class="form-control" value="${esc(state.worldName)}" /></div><div class="form-group"><label>Starting simulation day</label><input id="world-day" class="form-control" type="number" min="1" value="${state.day}" /></div><div class="ollama-box"><div class="ollama-status"><i class="${emulator.connected?'ok':''}"></i>${emulator.connected?`Live mGBA signal · ${esc(emulator.title||'Game Boy Advance')}`:'mGBA Lua link is optional. See README for setup.'}</div><p style="font-size:10px;color:#879184;line-height:1.5;margin:9px 0 0">The life simulation runs independently at real time. When connected, the game link reports the active ROM and frame count.</p></div>`,`<button class="btn btn-light" data-close-modal>Cancel</button><button class="btn btn-dark" data-save-world>Save changes</button>`)}
+
+function parseHeldItemLines(text){
+ const map=new Map();
+ for(const line of String(text||'').split(/\r?\n/)){const at=line.indexOf(':');if(at<0)continue;const species=line.slice(0,at).trim().toLowerCase(),item=line.slice(at+1).trim();if(species)map.set(species,/^(none|no item|)$/i.test(item)?'':item);}
+ return map;
+}
+function parsePcPokemonInput(text,ownerId,previous=[]){
+ return String(text||'').split(/[\n,]/).map(x=>x.trim()).filter(Boolean).slice(0,100).map((entry,index)=>{
+  const match=entry.match(/^(.*?)(?:\s+lv\.?\s*(\d+))?$/i),species=String(match?.[1]||entry).trim(),level=Math.max(1,Math.min(100,Number(match?.[2])||5));
+  const old=previous.find(p=>speciesKey(p.species||p.name)===speciesKey(species));
+  return old?{...old,species,level}:{...makeSimulatedPokemonData(`${ownerId}-pc`,species,index,level),species,level,heldItem:'',moves:defaultMovesForSpecies(species,level)};
+ });
+}
+async function handleModalSubmit(e){e.preventDefault();const form=e.target;if(form.id==='new-person-form'){const fd=new FormData(form),home=String(fd.get('home')),name=String(fd.get('name')||'New resident').trim(),team=listField(fd.get('team')).slice(0,6),personId=`user-${Date.now()}`,person={id:personId,trainerId:profileTrainerId(personId),money:2500,pcPokemon:[],name,age:clamp(fd.get('age'),1,120),occupation:String(fd.get('occupation')||'Resident').trim(),home,workLocation:home,currentLocation:home,family:String(fd.get('family')||'Independent').trim(),familyRole:'relative',currentMap:TOWN_MAPS[home]?.mapId||'PalletTown',mapPosition:null,traits:listField(fd.get('traits')),personality:'Curious',isTrainer:team.length>0||/trainer|gym|elite|leader/i.test(String(fd.get('occupation'))),team,teamLevels:team.map(()=>5),teamMoves:team.map(name=>defaultMovesForSpecies(name,5)),teamUserEdited:team.length>0,teamSource:team.length?'User-created party':'',badges:listField(fd.get('badges')).map(x=>badges.find(b=>b.toLowerCase()===x.toLowerCase())).filter(Boolean),items:listField(fd.get('items')),stats:{energy:75,mood:72,social:55,skill:40},memories:[`Arrived in ${home} on Day ${state.day}.`],ai:false};person.teamPokemon=teamPokemonDataFor(person,person.team,person.teamLevels,[],false);state.npcs.unshift(person);state.selectedId=person.id;closeModal();navigate('people');persist();toast(`${person.name} joined the world.`)}if(form.id==='edit-form'){const fd=new FormData(form),n=state.npcs.find(x=>x.id===form.dataset.personId);if(!n)return;n.name=String(fd.get('name')||n.name).trim();n.age=clamp(fd.get('age'),1,120);n.occupation=String(fd.get('occupation')||'Resident').trim();n.money=Math.max(0,Math.floor(Number(fd.get('money'))||0));n.trainerId=n.trainerId||profileTrainerId(n.id);n.pcPokemon=parsePcPokemonInput(fd.get('pcPokemon'),n.id,n.pcPokemon||[]);n.home=fd.get('home');n.workLocation=n.home;n.currentLocation=n.home;if(!n.source?.map){n.currentMap=TOWN_MAPS[n.home]?.mapId||n.currentMap;n.mapPosition=null}n.family=String(fd.get('family')||'Independent').trim();n.familyRole=String(fd.get('familyRole')||'relative').trim();n.traits=listField(fd.get('traits'));n.personality=n.traits[0]||'Curious';const previousTeam=n.team||[],previousLevels=n.teamLevels||[],previousMoves=n.teamMoves||[],previousPokemon=n.teamPokemon||[],usedPrevious=new Set();n.team=listField(fd.get('team')).slice(0,6);n.teamUserEdited=true;n.teamLevels=n.team.map(name=>{const i=previousTeam.findIndex((p,index)=>p.toLowerCase()===name.toLowerCase()&&!usedPrevious.has(index));if(i>=0){usedPrevious.add(i);return previousLevels[i]||5}return 5});n.teamPokemon=n.team.map((name,index)=>{const i=previousTeam.findIndex((p,oldIndex)=>p.toLowerCase()===name.toLowerCase()&&oldIndex===index);const fallback=previousTeam.findIndex((p,oldIndex)=>p.toLowerCase()===name.toLowerCase()&&!usedPrevious.has(oldIndex));const oldIndex=i>=0?i:fallback;if(oldIndex>=0&&previousPokemon[oldIndex])return {...clonePokemonData(previousPokemon[oldIndex]),species:name,level:n.teamLevels[index]};return makeSimulatedPokemonData(n.id,name,index,n.teamLevels[index])});const heldItemRows=parseHeldItemLines(fd.get('teamHeldItems'));n.teamPokemon=n.teamPokemon.map((record,index)=>{const key=String(n.team[index]||'').toLowerCase();return {...record,heldItem:heldItemRows.has(key)?heldItemRows.get(key):(record.heldItem||'')}});const moveRows=new Map(String(fd.get('teamMoves')||'').split(/\r?\n/).map(line=>{const split=line.indexOf(':');if(split<0)return null;const key=line.slice(0,split).trim().toLowerCase(),moves=line.slice(split+1).split(',').map(x=>x.trim()).filter(Boolean).slice(0,4);return key? [key,moves]:null;}).filter(Boolean));n.teamMoves=n.team.map(name=>{const row=moveRows.get(name.toLowerCase());if(row)return [...row];const i=previousTeam.indexOf(name);return i>=0&&previousMoves[i]?.length?[...previousMoves[i]]:defaultMovesForSpecies(name,n.teamLevels[n.team.indexOf(name)]||5)});n.teamSource='User-edited party';n.teamNote='Party edited by the world owner.';n.badges=listField(fd.get('badges')).map(x=>badges.find(b=>b.toLowerCase()===x.toLowerCase())).filter(Boolean);n.badgesEdited=true;n.items=listField(fd.get('items'));n.isTrainer=n.team.length>0||n.badges.length>0||/trainer|gym|elite|leader/i.test(n.occupation);n.stats.mood=clamp(fd.get('mood'),0,100);n.stats.energy=clamp(fd.get('energy'),0,100);n.ai=fd.get('ai')==='on';state.selectedId=n.id;closeModal();render();persist();toast(`${n.name}'s profile updated.`)}
+ if(form.id==='memory-form'){const n=state.npcs.find(x=>x.id===form.dataset.personId);if(n){n.memories.push(formDataText(form,'memory'));n.memories=n.memories.slice(-24);addFeed('✎',`<strong>${esc(n.name)}</strong> added a new memory to their journal.`);closeModal();render();persist();toast('Memory saved to this world.')}}
+ if(form.id==='ask-form')await askResident(form);
+}
+function formDataText(form,key){return new FormData(form).get(key).toString().trim()}
+function listField(value){return String(value||'').split(',').map(x=>x.trim()).filter(Boolean)}
+function clamp(value,min,max){const n=Number(value);return Number.isFinite(n)?Math.max(min,Math.min(max,n)):min}
+function closeModal(){document.querySelector('#modal-root').innerHTML=''}
+function addFeed(icon,text){state.feed.unshift({time:state.minute,icon,text});state.feed=state.feed.slice(0,40)}
+function toast(message){const item=document.createElement('div');item.className='toast';item.textContent=message;document.querySelector('#toast-root').append(item);setTimeout(()=>item.remove(),3000)}
+
+function startClock(){clearInterval(eventTimer);eventTimer=setInterval(()=>{if(!state?.running)return;const before=state.minute;state.minute+=state.speed;if(state.minute>=1440){state.day++;state.minute%=1440;addFeed('☼',`<strong>Day ${state.day}</strong> begins across Kanto. The routines start again.`)}if(Math.floor(before/15)!==Math.floor(state.minute/15))advanceWorld();renderClock();if(Math.floor(before/60)!==Math.floor(state.minute/60)){if(currentView==='overview'||currentView==='town')render();queuePersist()}},1000)}
+function advanceWorld(){
+ const busyHour=Math.floor(state.minute/60)>=9&&Math.floor(state.minute/60)<17,moveCount=busyHour?5:3;
+ let hourlyEvent=false;
+ for(let i=0;i<moveCount;i++){
+  const n=state.npcs[(state.seed+state.day*47+state.minute*13+i*29)%state.npcs.length];if(!n)continue;
+  let next;
+  if(Math.floor(state.minute/60)<6||Math.floor(state.minute/60)>=22)next=n.home;
+  else if(busyHour&&n.occupation!=='Trainer')next=n.workLocation;
+  else if(n.isTrainer&&Math.floor(state.minute/60)>=15)next=choose(towns,hash(n.id+state.minute+state.day));
+  else next=choose(towns,hash(n.name+state.minute+n.family));
+  if(next!==n.currentLocation&&hash(n.id+state.minute)%4===0){
+   n.currentLocation=next;
+   if(hash(n.id+state.minute)%3===0){n.stats.social=Math.min(100,n.stats.social+1);n.stats.energy=Math.max(8,n.stats.energy-1)}
+  }
+ }
+ if(currentView==='town'){wanderWorldMapResidents();updateWorldMapSpritePositions()}
+ const resident=state.npcs[(state.seed+state.day*31+state.minute*11)%state.npcs.length];
+ if(resident&&state.minute%60===0){
+  hourlyEvent=true;const activity=actionFor(resident);
+  if(resident.stats.energy<18){resident.stats.energy=Math.min(100,resident.stats.energy+15);resident.memories.push(`${formatClock(state.minute)} · Took a breather at home.`)}
+  else{resident.stats.energy=Math.max(5,resident.stats.energy-3);resident.stats.mood=clamp(resident.stats.mood+(hash(resident.id+state.minute)%7)-3,5,100)}
+  resident.memories=resident.memories.slice(-24);addFeed(resident.isTrainer?'✳':'♧',`<strong>${esc(resident.name)}</strong> is ${activity.toLowerCase()} in ${esc(resident.currentLocation)}.`)
+ }
+ state.feed=state.feed.slice(0,40);
+ if(currentView==='overview'||currentView==='people'||(currentView==='town'&&hourlyEvent))render();
+ queuePersist();
+}
+
+function renderClock(){document.querySelector('#footer-clock').textContent=`DAY ${String(state.day).padStart(2,'0')} · ${formatClock(state.minute)}`;const crumb=document.querySelector('#crumb-current');if(currentView==='overview')crumb.textContent=`DAY ${String(state.day).padStart(2,'0')} · ${formatClock(state.minute).toUpperCase()}`;else if(currentView==='town')crumb.textContent=`${(catalog.worldMaps?.[sceneMapName()]?.displayName||state.selectedTown).toUpperCase()} · OVERWORLD`}
+function persist(){try{localStorage.setItem('pallet-world-v2',JSON.stringify(state))}catch{toast('Browser storage is full. Export your world to keep a backup.')}}
+function queuePersist(){clearTimeout(saveTimer);saveTimer=setTimeout(persist,1100)}
+function exportWorld(){const blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`pallet-world-day-${state.day}.json`;a.click();URL.revokeObjectURL(url);toast('World export saved.')}
+function importWorld(e){const file=e.target.files?.[0];if(!file)return;const reader=new FileReader();reader.onload=()=>{try{const data=JSON.parse(String(reader.result));if(!Array.isArray(data.npcs)||!data.npcs.length)throw new Error('This is not a Pallet world export.');const byId=canonicalActorById(catalog);state={...makeWorld(catalog),...data,npcs:data.npcs.map(n=>{const hydrated=hydrateSavedNpc(n,byId);return {...hydrated,currentMap:hydrated.currentMap||TOWN_MAPS[hydrated.home]?.mapId||'',mapPosition:hydrated.mapPosition||null};})};persist();render();toast('World imported.')}catch(err){toast(err.message||'Could not read that world file.')}};reader.readAsText(file);e.target.value=''}
+
+function connectEmulator(){if(!('EventSource'in window))return;try{const es=new EventSource(apiPath('/api/live'));es.addEventListener('emulator',e=>{try{emulator=JSON.parse(e.data);updateEmulator();}catch{}});es.onerror=()=>{if(emulator.lastAt&&Date.now()-emulator.lastAt>5000){emulator.connected=false;updateEmulator()}}}catch{}}
+function updateEmulator(){const fresh=emulator.connected&&Date.now()-emulator.lastAt<5000;document.querySelector('#emu-light').classList.toggle('connected',fresh);document.querySelector('#emu-state').textContent=fresh?'FIRERED CONNECTED':'SIMULATION ONLY';document.querySelector('#emu-substate').textContent=fresh?`${emulator.code||'GBA'} · frame ${Number(emulator.frame||0).toLocaleString()}`:'mGBA link not detected';const chip=document.querySelector('#emulator-chip');chip.classList.toggle('emulator-live',fresh);document.querySelector('#emulator-chip-text').textContent=fresh?'ROM LIVE · mGBA':'SIM RUNNING';}
+
+async function checkOllama(notify){try{const r=await fetch(apiPath('/api/ollama/models'));if(!r.ok)throw new Error();const data=await r.json();ollamaModels=(data.models||[]).map(m=>typeof m==='string'?m:m.name).filter(Boolean);if(!state.aiModel&&ollamaModels.length)state.aiModel=ollamaModels[0];if(notify)toast(ollamaModels.length?`${ollamaModels.length} Ollama model(s) available.`:'Ollama is not running or has no models.');const select=document.querySelector('#ollama-model');if(select)select.innerHTML=`<option value="">Choose a model…</option>${ollamaModels.map(m=>`<option value="${esc(m)}" ${state.aiModel===m?'selected':''}>${esc(m)}</option>`).join('')}`;const status=document.querySelector('.ollama-status');if(status){status.innerHTML=`<i class="${ollamaModels.length?'ok':''}"></i>${ollamaModels.length?`${ollamaModels.length} local model${ollamaModels.length===1?'':'s'} available`:'Could not reach localhost:11434'}`;document.querySelectorAll('#modal-root button[type="submit"]').forEach(b=>{if(b.form?.id==='ask-form')b.disabled=!ollamaModels.length})}}catch{ollamaModels=[];if(notify)toast('Could not reach the local Ollama service. Start Ollama and check again.')}}
+async function askResident(form){const n=state.npcs.find(x=>x.id===form.dataset.personId);const prompt=formDataText(form,'prompt'),out=document.querySelector('#ai-response');const submit=document.querySelector('#modal-root button[type="submit"][form="ask-form"]');if(!n||!prompt)return;if(!ollamaModels.length){toast('Ollama is not connected.');return}submit.disabled=true;submit.textContent='Thinking…';out.innerHTML='<div class="memory-entry">Listening to the resident…</div>';try{const r=await fetch(apiPath('/api/ollama/chat'),{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({model:state.aiModel||ollamaModels[0],npc:{name:n.name,age:n.age,occupation:n.occupation,home:n.home,traits:n.traits,team:n.team,family:n.family,memories:(n.memories||[]).slice(-8)},prompt})});const data=await r.json();if(!r.ok)throw new Error(data.error||'Ollama did not respond.');const reply=data.reply||'…';out.textContent=reply;n.memories.push(`Conversation · ${prompt} → ${reply.slice(0,220)}`);n.memories=n.memories.slice(-24);addFeed('✳',`<strong>${esc(n.name)}</strong> shared a thought in a conversation.`);persist()}catch(e){out.textContent=e.message;toast(e.message)}finally{submit.disabled=false;submit.textContent='✳ Ask resident'}}
+
+function handleModalSubmitButtons(e){/* reserved */}
+document.querySelector('#modal-root').addEventListener('click',e=>{if(e.target.closest('[data-save-ollama]')){const model=document.querySelector('#ollama-model')?.value;if(model)state.aiModel=model;persist();closeModal();toast('Ollama settings saved.')}if(e.target.closest('[data-save-world]')){state.worldName=document.querySelector('#world-name').value.trim()||'Kanto, after the credits';state.day=clamp(document.querySelector('#world-day').value,1,99999);closeModal();persist();render();toast('World settings saved.')}if(e.target.closest('[data-add-species]')){const dex=Number(e.target.closest('[data-add-species]').dataset.addSpecies),s=catalog.species.find(x=>x.dex===dex),n=selectedNPC();if(s&&n){n.team=n.team||[];if(!n.team.includes(s.name)){n.team.push(s.name);n.teamLevels=n.teamLevels||[];n.teamMoves=n.teamMoves||[];n.teamPokemon=n.teamPokemon||[];n.teamLevels.push(5);n.teamMoves.push(defaultMovesForSpecies(s.name,5));n.teamPokemon.push(makeSimulatedPokemonData(n.id,s.name,n.team.length-1,5));}n.teamUserEdited=true;n.teamSource='User-edited party';n.teamNote='Pokémon added from the Pokédex.';n.isTrainer=true;closeModal();render();persist();toast(`${s.name} joined ${n.name}'s party.`)}}});
+
