@@ -88,7 +88,7 @@ const SPRITE_FRAMES = {"agatha":[16,32,48,32],"balding_man":[16,32,160,32],"beau
 const spriteFrame = avatar => {
  const key=String(avatar||'').split('/').pop().replace(/\.png$/i,'').toLowerCase();
  const source=String(avatar||'').replace(/\\/g,'/');
- const isEmeraldObjectSheet=/(?:^|\\/)pokeemerald\\/graphics\\/object_events\\/pics\\//i.test(source);
+ const isEmeraldObjectSheet=/(?:^|\/)pokeemerald\/graphics\/object_events\/pics\//i.test(source);
  return SPRITE_FRAMES[key]||(isEmeraldObjectSheet?[16,32,160,32]:undefined);
 };
 const EMERALD_OBJECT_GRAPHIC_PATHS={
