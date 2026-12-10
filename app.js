@@ -220,7 +220,6 @@ const HOENN_MAP_PINS = [
  {name:'Mossdeep City',mapName:'MossdeepCity',x:24,y:5,w:2,h:1},{name:'Sootopolis City',mapName:'SootopolisCity',x:21,y:7},
  {name:'Pacifidlog Town',mapName:'PacifidlogTown',x:17,y:10},{name:'Ever Grande City',mapName:'EverGrandeCity',x:27,y:8,w:1,h:2},
  {name:'Battle Frontier',mapName:'BattleFrontier_OutsideWest',x:22,y:12},
- {name:'Birth Island',mapName:'BirthIsland_Exterior',x:29,y:1,event:true},
 ];
 
 const EVENT_ISLAND_REGIONS={faraway:{name:'Faraway Island',district:'Faraway Island',mapName:'FarawayIsland_Entrance',caption:'FARAWAY ISLAND · EVENT REGION'},birth:{name:'Birth Island',district:'Birth Island',mapName:'BirthIsland_Exterior',caption:'BIRTH ISLAND · EVENT REGION'},navel:{name:'Navel Rock',district:'Navel Rock',mapName:'NavelRock_Exterior',caption:'NAVEL ROCK · EVENT REGION'}};
