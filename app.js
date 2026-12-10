@@ -1,47 +1,37 @@
 const catalogPromise = (async () => {
   let data;
-  if (window.PALLET_DATA) {
-    data = window.PALLET_DATA;
-  } else {
+  if (window.PALLET_DATA) data = window.PALLET_DATA;
+  else {
     const [catalog, fireRedActors] = await Promise.all([
       fetch('./data/catalog.json').then(r => { if (!r.ok) throw new Error('The FireRed catalogue could not be loaded.'); return r.json(); }),
       fetch('./data/fire-red-actors.json').then(r => { if (!r.ok) throw new Error('The FireRed NPC data could not be loaded.'); return r.json(); })
     ]);
     data = { ...catalog, fireRedActors };
   }
-  if (window.PALLET_POKEDEX) {
-    data.species = (data.species || []).map(species => ({ ...species, pokedex: window.PALLET_POKEDEX[String(species.dex)] || {} }));
-  }
-  const townOverworld = data.townOverworld || window.PALLET_TOWN_OVERWORLD || (location.protocol === 'file:'
-    ? {}
-    : await fetch('./data/town-overworld.json').then(r => {
-        if (!r.ok) throw new Error('The original FireRed town maps could not be loaded.');
-        return r.json();
-      }));
-  Object.values(townOverworld).forEach(map => {
-    map.walkableSet = new Set((map.walkable || []).map(([x, y]) => `${x},${y}`));
-  });
+  const emeraldActors = window.PALLET_EMERALD_ACTORS || { actors: [] };
+  const emeraldPlaceBundle = window.PALLET_EMERALD_PLACES || { places: [] };
+  const emeraldPlaces = Array.isArray(emeraldPlaceBundle) ? emeraldPlaceBundle : (emeraldPlaceBundle.places || []);
+  if (window.PALLET_POKEDEX) data.species = (data.species || []).map(species => ({ ...species, pokedex: window.PALLET_POKEDEX[String(species.dex)] || {} }));
+  const townOverworld = data.townOverworld || window.PALLET_TOWN_OVERWORLD || (location.protocol === 'file:' ? {} : await fetch('./data/town-overworld.json').then(r => {
+    if (!r.ok) throw new Error('The original FireRed town maps could not be loaded.');
+    return r.json();
+  }));
+  Object.values(townOverworld).forEach(map => map.walkableSet = new Set((map.walkable || []).map(cell => cell[0] + ',' + cell[1])));
   const worldBundle = window.PALLET_WORLD_MAPS || { maps: {}, layouts: {}, routeMapKeys: {} };
   Object.values(worldBundle.layouts || {}).forEach(layout => {
     const walkableSet = new Set(), walkableCells = [];
     const expandRuns = runs => {
       const set = new Set();
-      for (const [y, x0, x1] of runs || []) for (let x = x0; x <= x1; x++) set.add(`${x},${y}`);
+      for (const [y, x0, x1] of runs || []) for (let x = x0; x <= x1; x++) set.add(x + ',' + y);
       return set;
     };
-    for (const run of layout.walkableRuns || []) {
-      const [y, x0, x1] = run;
-      for (let x = x0; x <= x1; x++) {
-        walkableSet.add(`${x},${y}`);
-        walkableCells.push([x, y]);
-      }
+    for (const [y, x0, x1] of layout.walkableRuns || []) for (let x = x0; x <= x1; x++) {
+      walkableSet.add(x + ',' + y); walkableCells.push([x, y]);
     }
-    layout.walkableSet = walkableSet;
-    layout.walkableCells = walkableCells;
-    layout.waterSet = expandRuns(layout.waterRuns);
-    layout.waterfallSet = expandRuns(layout.waterfallRuns);
+    layout.walkableSet = walkableSet; layout.walkableCells = walkableCells;
+    layout.waterSet = expandRuns(layout.waterRuns); layout.waterfallSet = expandRuns(layout.waterfallRuns);
   });
-  return { ...data, townOverworld, worldMaps: worldBundle.maps || {}, worldLayouts: worldBundle.layouts || {}, routeMapKeys: worldBundle.routeMapKeys || {} };
+  return { ...data, emeraldActors, emeraldPlaces, places: [...(data.places || []), ...emeraldPlaces], townOverworld, worldMaps: worldBundle.maps || {}, worldLayouts: worldBundle.layouts || {}, routeMapKeys: worldBundle.routeMapKeys || {} };
 })();
 
 const towns = ['Pallet Town','Viridian City','Pewter City','Cerulean City','Vermilion City','Lavender Town','Celadon City','Saffron City','Fuchsia City','Cinnabar Island','Indigo Plateau','One Island','Two Island','Three Island','Four Island','Five Island','Six Island','Seven Island'];
@@ -146,6 +136,21 @@ function calculateGen3Stats(species,level,record){
   return stats;
 }
 function gen3ValueSummary(values){const labels={hp:'HP',attack:'Atk',defense:'Def',specialAttack:'SpA',specialDefense:'SpD',speed:'Spe'};return GEN3_STAT_KEYS.map(key=>`${labels[key]} ${Number(values?.[key])||0}`).join(' · ')}
+
+
+const hoennBadges = ['Stone','Knuckle','Dynamo','Heat','Balance','Feather','Mind','Rain'];
+const HOENN_TOWNS = ['Littleroot Town','Oldale Town','Petalburg City','Rustboro City','Dewford Town','Slateport City','Mauville City','Verdanturf Town','Fallarbor Town','Lavaridge Town','Fortree City','Lilycove City','Mossdeep City','Sootopolis City','Pacifidlog Town','Ever Grande City','Battle Frontier'];
+const HOENN_MAP_PINS = [
+ {name:'Littleroot Town',mapName:'LittlerootTown',x:4,y:11},{name:'Oldale Town',mapName:'OldaleTown',x:4,y:9},
+ {name:'Petalburg City',mapName:'PetalburgCity',x:1,y:9},{name:'Rustboro City',mapName:'RustboroCity',x:0,y:5,w:1,h:2},
+ {name:'Dewford Town',mapName:'DewfordTown',x:2,y:14},{name:'Slateport City',mapName:'SlateportCity',x:8,y:10,w:1,h:2},
+ {name:'Mauville City',mapName:'MauvilleCity',x:8,y:6,w:2,h:1},{name:'Verdanturf Town',mapName:'VerdanturfTown',x:4,y:6},
+ {name:'Fallarbor Town',mapName:'FallarborTown',x:3,y:0},{name:'Lavaridge Town',mapName:'LavaridgeTown',x:5,y:3},
+ {name:'Fortree City',mapName:'FortreeCity',x:12,y:0},{name:'Lilycove City',mapName:'LilycoveCity',x:18,y:3,w:2,h:1},
+ {name:'Mossdeep City',mapName:'MossdeepCity',x:24,y:5,w:2,h:1},{name:'Sootopolis City',mapName:'SootopolisCity',x:21,y:7},
+ {name:'Pacifidlog Town',mapName:'PacifidlogTown',x:17,y:10},{name:'Ever Grande City',mapName:'EverGrandeCity',x:27,y:8,w:1,h:2},
+ {name:'Battle Frontier',mapName:'BattleFrontier_OutsideWest',x:22,y:12}
+];
 
 const canonicalActorById = catalog => new Map((catalog.fireRedActors?.actors || []).map(actor => [String(actor.id), actor]));
 function profileTrainerId(id){return `FRNPC-${hash(String(id||'custom')).toString(36).toUpperCase().padStart(7,'0')}`;}
@@ -263,10 +268,37 @@ function hydrateSavedNpc(n, canonicalById) {
  result.teamPokemon=teamPokemonDataFor(result,result.team,result.teamLevels,n.teamPokemon,keepSaved);
  return result;
 }
+function resolveEmeraldTrainerFront(actor){
+ const name=String(actor?.name||'').split(' · ')[0].trim().toLowerCase();
+ const named={roxanne:'leader_roxanne.png',brawly:'leader_brawly.png',wattson:'leader_wattson.png',flannery:'leader_flannery.png',norman:'leader_norman.png',winona:'leader_winona.png',tate:'leader_tate_and_liza.png',liza:'leader_tate_and_liza.png',juan:'leader_juan.png',sidney:'elite_four_sidney.png',phoebe:'elite_four_phoebe.png',glacia:'elite_four_glacia.png',drake:'elite_four_drake.png',wallace:'champion_wallace.png',steven:'steven.png',archie:'aqua_leader_archie.png',maxie:'magma_leader_maxie.png',wally:'wally.png',brendan:'brendan.png',may:'may.png'};
+ if(/prof\.?\s*birch/.test(name))return '';
+ return named[name]?'assets/sprites/emerald-trainers/'+named[name]:'';
+}
+function canonicalEmeraldActorProfile(actor){
+ const source={...(actor.source||{})},team=[...(actor.team||[])];
+ const teamLevels=team.map((_,i)=>Number(actor.teamLevels?.[i])||5);
+ const teamMoves=team.map((name,i)=>actor.teamMoves?.[i]?.length?[...actor.teamMoves[i]]:defaultMovesForSpecies(name,teamLevels[i]));
+ const shortName=String(actor.name||'').split(' · ')[0].trim().toLowerCase(),role=String(actor.occupation||'');
+ const nonBattle=/prof\.?\s*birch|mom|mr\.?\s*briney|nurse|clerk|aide|scott|devon employee/i.test(shortName+' '+role);
+ const isTrainer=!nonBattle&&(source.trainerType==='TRAINER_TYPE_NORMAL'||/gym leader|elite four|champion|rival|cooltrainer|cool trainer|pokémon trainer|pokemon trainer|team aqua|team magma/i.test(role)||Boolean(actor.isTrainer));
+ const npc={...actor,game:'emerald',region:'Hoenn',source,homeRegion:'hoenn',workRegion:'hoenn',currentRegion:'hoenn',
+  trainerId:actor.trainerId||('EMNPC-'+hash(String(actor.id)).toString(36).toUpperCase().padStart(7,'0')),
+  money:Number.isFinite(Number(actor.money))?Math.max(0,Math.floor(Number(actor.money))):initialNpcMoney(actor),
+  isTrainer,team,teamLevels,teamMoves,pcPokemon:Array.isArray(actor.pcPokemon)?actor.pcPokemon:[],
+  teamSource:team.length?'Original Pokémon Emerald party':'',teamNote:team.length?'Hoenn party data linked from pret/pokeemerald.':'',
+  badges:[...(actor.badges||[])],badgesEdited:false,items:[...(actor.items||[])],traits:[...(actor.traits||[])],
+  memories:[...(actor.memories||[])],stats:{energy:70,mood:70,social:65,skill:55,...(actor.stats||{})},
+  currentMap:actor.currentMap||source.map||'',mapPosition:null,isWalking:false,facingDirection:'south'};
+ npc.teamPokemon=teamPokemonDataFor(npc,team,teamLevels,actor.teamPokemon||[],false);
+ npc.trainerFrontPic=isTrainer?resolveEmeraldTrainerFront(npc):'';
+ return npc;
+}
+
 function makeWorld(catalog) {
- const cast=catalog.fireRedActors.actors.map(actor=>canonicalActorProfile(actor));
- const oak=cast.find(n=>n.name==='Professor Oak')||cast[0],rand=hash('firered-world-seed-001');
- return {version:4,worldName:'Kanto, after the credits',day:1,minute:10*60+18,speed:1,running:true,selectedTown:'Pallet Town',selectedMap:'',overviewRegion:'kanto',selectedId:oak?.id||'',aiModel:'',aiEnabled:false,seed:rand,npcs:cast,feed:[{time:10*60+15,icon:'✦',text:`The simulation begins with <strong>${cast.length.toLocaleString()} FireRed map actors</strong>.`},{time:10*60+12,icon:'⌖',text:'The original map placements and sprite sheets are loaded into the living world.'},{time:10*60+5,icon:'♧',text:'Simulation traits and daily routines begin alongside the game data.'}]};
+ const fireRedCast=(catalog.fireRedActors?.actors||[]).map(actor=>canonicalActorProfile(actor));
+ const emeraldCast=(catalog.emeraldActors?.actors||[]).map(actor=>canonicalEmeraldActorProfile(actor));
+ const cast=[...fireRedCast,...emeraldCast],oak=fireRedCast.find(n=>n.name==='Professor Oak')||fireRedCast[0],rand=hash('firered-emerald-world-seed-001');
+ return {version:5,worldName:'Kanto & Hoenn, after the credits',day:1,minute:10*60+18,speed:1,running:true,selectedTown:'Pallet Town',selectedMap:'',selectedHoennMap:'LittlerootTown',overviewRegion:'kanto',selectedId:oak?.id||'',aiModel:'',aiEnabled:false,seed:rand,removedNpcIds:[],npcs:cast,feed:[{time:10*60+15,icon:'✦',text:'The simulation begins with <strong>'+cast.length.toLocaleString()+' residents</strong> from FireRed and Emerald.'},{time:10*60+12,icon:'⌖',text:'Kanto, the Sevii Islands and Hoenn are available in the regional atlas.'},{time:10*60+5,icon:'♧',text:'Original map placements, trainers, Pokémon parties and sprites are linked to both games.'}]};
 }
 function canonicalTown(name){const exact=towns.find(x=>x.toLowerCase()===String(name).toLowerCase());if(exact)return exact; if(/^Route \d+/i.test(name))return 'Viridian City'; return name;}
 function townForMap(mapId){const id=String(mapId||'').toLowerCase();return Object.entries(TOWN_MAPS).find(([,map])=>id===map.mapId.toLowerCase()||id.startsWith(`${map.mapId.toLowerCase()}_`))?.[0]||'';}
@@ -276,14 +308,19 @@ function loadState(catalog){
   if(raw){
    const value=JSON.parse(raw);
    if(Array.isArray(value.npcs)){
-    const base=makeWorld(catalog);
-    const byId=canonicalActorById(catalog);
-    const loaded={...base,...value,npcs:value.npcs.map(n=>{const hydrated=hydrateSavedNpc(n,byId);return {...hydrated,currentMap:hydrated.currentMap||TOWN_MAPS[hydrated.home]?.mapId||'',mapPosition:hydrated.mapPosition||null};})};
-    if(!['kanto','sevii123','sevii45','sevii67'].includes(loaded.overviewRegion))loaded.overviewRegion='kanto';
+    const base=makeWorld(catalog),byId=canonicalActorById(catalog);
+    const saved=value.npcs.map(n=>{
+     const hydrated=hydrateSavedNpc(n,byId),game=String(hydrated.game||hydrated.source?.game||'firered').toLowerCase();
+     return {...hydrated,currentRegion:hydrated.currentRegion||(game.includes('emerald')?'hoenn':'kanto'),homeRegion:hydrated.homeRegion||(game.includes('emerald')?'hoenn':'kanto'),workRegion:hydrated.workRegion||(game.includes('emerald')?'hoenn':'kanto'),currentMap:hydrated.currentMap||TOWN_MAPS[hydrated.home]?.mapId||hydrated.source?.map||'',mapPosition:hydrated.mapPosition||null};
+    });
+    const savedIds=new Set(saved.map(n=>String(n.id))),removed=new Set(value.removedNpcIds||[]);
+    const missing=base.npcs.filter(n=>n.game==='emerald'&&!savedIds.has(String(n.id))&&!removed.has(String(n.id)));
+    const loaded={...base,...value,npcs:[...saved,...missing],removedNpcIds:[...removed]};
+    if(!['kanto','sevii123','sevii45','sevii67','hoenn'].includes(loaded.overviewRegion))loaded.overviewRegion='kanto';
     return loaded;
    }
   }
- }catch{}
+ }catch(error){console.warn('Could not restore Pallet save.',error)}
  return makeWorld(catalog);
 }
 
