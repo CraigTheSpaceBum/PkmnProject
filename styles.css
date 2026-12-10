@@ -430,3 +430,260 @@ button.dex-evolution-node:hover,button.dex-evolution-node:focus-visible{border-c
 .held-item-display{display:inline-flex;align-items:center;gap:7px;min-width:0}
 .held-item-display b{font-weight:650}
 @media(max-width:560px){.dex-evolution-family-children{width:100%;padding-left:9px}.dex-evolution-family-child{grid-template-columns:14px minmax(0,1fr)}.dex-evolution-tree-branched .dex-evolution-node{max-width:none}}
+
+
+/* Centered, blurred full-profile dialog, matching the companion profile layout. */
+.modal-backdrop:has(.npc-profile-modal) {
+  justify-content: center;
+  align-items: center;
+  padding: clamp(10px, 2vw, 26px);
+  background: rgba(10, 18, 14, 0.72);
+  backdrop-filter: blur(9px) saturate(0.78);
+  -webkit-backdrop-filter: blur(9px) saturate(0.78);
+}
+
+.modal.npc-profile-modal {
+  display: flex;
+  flex-direction: column;
+  width: min(1120px, calc(100vw - 40px));
+  height: min(92vh, 960px);
+  max-height: 92vh;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.62);
+  border-radius: 18px;
+  box-shadow: 0 26px 100px rgba(5, 14, 10, 0.58);
+  animation: npc-profile-pop 0.2s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+
+@keyframes npc-profile-pop {
+  from { opacity: 0; transform: translateY(12px) scale(0.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+.npc-profile-modal .modal-header {
+  flex: none;
+  min-height: 62px;
+  height: auto;
+  padding: 13px 22px;
+}
+
+.npc-profile-modal .modal-body {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: clamp(14px, 2vw, 24px);
+}
+
+.npc-profile-modal .modal-actions {
+  position: relative;
+  bottom: auto;
+  flex: none;
+}
+
+.npc-profile-content {
+  display: grid;
+  gap: 14px;
+}
+
+.npc-profile-overview,
+.npc-profile-section {
+  min-width: 0;
+  padding: 16px;
+}
+
+.npc-profile-hero {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+}
+
+.npc-profile-summary {
+  align-items: center;
+  gap: 17px;
+  min-width: 0;
+}
+
+.npc-profile-trainer {
+  width: 88px;
+  height: 96px;
+  border-radius: 12px;
+}
+
+.npc-profile-kickers {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.npc-profile-game-chip {
+  display: inline-flex;
+  align-items: center;
+  border-radius: 6px;
+  background: #14211e;
+  color: #d5ed77;
+  padding: 4px 7px;
+  font: 700 8px var(--mono);
+  letter-spacing: 0.35px;
+}
+
+.npc-profile-name h3 {
+  margin: 6px 0 3px;
+  font-size: 24px;
+  line-height: 1.15;
+  color: #1f2b26;
+}
+
+.npc-profile-name p {
+  margin: 0;
+  font-size: 11px;
+  color: #647366;
+}
+
+.npc-profile-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(94px, 1fr));
+  gap: 7px;
+  flex: 0 0 238px;
+  margin: 0;
+}
+
+.npc-profile-actions button {
+  flex: initial;
+  min-height: 34px;
+}
+
+.npc-profile-actions button:last-child {
+  margin-left: 0;
+}
+
+.npc-profile-facts {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.npc-profile-fact {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  padding: 9px 11px;
+  border: 1px solid #eaebe3;
+  border-radius: 9px;
+  background: #f4f3ed;
+}
+
+.npc-profile-fact small {
+  color: #929b8c;
+  font: 8px var(--mono);
+  letter-spacing: 0.35px;
+}
+
+.npc-profile-fact strong {
+  overflow-wrap: anywhere;
+  color: #314136;
+  font-size: 10px;
+  font-weight: 650;
+  line-height: 1.4;
+}
+
+.npc-profile-top-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(300px, 0.8fr);
+  gap: 14px;
+}
+
+.npc-profile-top-grid > .npc-profile-section {
+  margin: 0;
+}
+
+.npc-profile-top-grid .npc-character-grid {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.npc-profile-top-grid .npc-character-box {
+  min-width: 0;
+}
+
+.npc-profile-wellbeing-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 13px 16px;
+}
+
+.npc-profile-wellbeing-grid .stat-line {
+  display: grid;
+  grid-template-columns: 55px minmax(30px, 1fr) 22px;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  margin: 0;
+}
+
+.npc-profile-wellbeing-grid .stat-line > span:first-child {
+  width: auto;
+}
+
+@media (max-width: 760px) {
+  .modal-backdrop:has(.npc-profile-modal) {
+    padding: 8px;
+  }
+
+  .modal.npc-profile-modal {
+    width: calc(100vw - 16px);
+    height: 96vh;
+    max-height: 96vh;
+    border-radius: 13px;
+  }
+
+  .npc-profile-modal .modal-header {
+    padding: 12px 14px;
+  }
+
+  .npc-profile-modal .modal-body {
+    padding: 12px;
+  }
+
+  .npc-profile-hero {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .npc-profile-actions {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+    flex: none;
+  }
+
+  .npc-profile-facts {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .npc-profile-top-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (max-width: 480px) {
+  .npc-profile-summary {
+    align-items: flex-start;
+    gap: 11px;
+  }
+
+  .npc-profile-trainer {
+    width: 70px;
+    height: 80px;
+  }
+
+  .npc-profile-name h3 {
+    font-size: 20px;
+  }
+
+  .npc-profile-top-grid .npc-character-grid,
+  .npc-profile-wellbeing-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

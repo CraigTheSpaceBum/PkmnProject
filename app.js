@@ -662,7 +662,74 @@ function openPersonProfile(id){
  const sourceRows=[['NPC trainer ID',profileId],['FireRed battle trainer ID',source.trainerId||'No original battle ID'],['Game',source.game||'Pokémon FireRed'],['Map',source.map||npc.currentMap||'Custom profile'],['Map ID',source.mapId||'—'],['Event / local ID',source.localId||'—'],['Sprite graphic',source.graphicsId||'Custom sprite'],['Tile position',Number.isFinite(Number(source.x))?`${source.x}, ${source.y} · elevation ${source.elevation??'—'}`:'Not specified'],['Movement',source.movementType||'Simulation routine'],['Movement range',source.movementRangeX!=null?`${source.movementRangeX} × ${source.movementRangeY??0} tiles`:'Not specified'],['Event script',source.script||'—'],['Event flag',source.flag||'—']];
  const statRows=Object.entries({Energy:npc.stats?.energy??0,Mood:npc.stats?.mood??0,Social:npc.stats?.social??0,Skill:npc.stats?.skill??0}).map(([label,value])=>`<div class="stat-line"><span>${label}</span><span class="meter"><span style="width:${Math.max(0,Math.min(100,Number(value)||0))}%"></span></span><em>${Number(value)||0}</em></div>`).join('');
  const memories=(npc.memories||[]).slice(-5).reverse();
- const body=`<div class="npc-profile-content"><section class="npc-profile-overview"><div class="npc-profile-summary">${trainerBattlePortrait(npc)}<div class="npc-profile-name"><div class="eyebrow">${isTrainer?'FIRERED TRAINER / BATTLE EVENT':'FIRERED RESIDENT / MAP CHARACTER'} · AGE ${npc.age??'—'}</div><h3>${esc(npc.name)}</h3><p>${esc(npc.occupation||'Resident')} · ${esc(actionFor(npc))}</p></div></div><div class="npc-location-chips"><span>${esc(npc.home||source.region||'Unknown home')}</span><span>Currently: ${esc(npc.currentLocation||mapTitle)}</span><span>Map: ${esc(mapTitle)}</span><span class="npc-money-chip">₽ ${Math.max(0,Number(npc.money)||0).toLocaleString('en-CA')} Poké Dollars</span>${npc.family?`<span>Family: ${esc(npc.family)} · ${esc(npc.familyRole||'member')}</span>`:''}</div><div class="npc-profile-actions"><button class="btn btn-dark btn-sm" data-action="edit-person" data-id="${esc(npc.id)}">Edit profile</button><button class="btn btn-light btn-sm" data-action="ask-npc" data-id="${esc(npc.id)}">✳ Ask</button><button class="btn btn-light btn-sm" data-action="add-memory" data-id="${esc(npc.id)}">+ Memory</button><button class="btn btn-light btn-sm" data-action="remove-person" data-id="${esc(npc.id)}">Remove</button></div></section><section class="npc-profile-section"><div class="npc-profile-section-head"><h4>Profile & personality</h4><span>${esc(npc.personality||npc.traits?.[0]||'')}</span></div><div class="npc-character-grid"><div class="npc-character-box"><small>Personality traits</small><div class="chip-row">${(npc.traits||[]).map(t=>`<span class="soft-chip">${esc(t)}</span>`).join('')||'<span class="npc-muted">No traits recorded</span>'}</div></div><div class="npc-character-box"><small>Routine & locations</small><p>Home: ${esc(npc.home||'—')}<br>Work: ${esc(npc.workLocation||'—')}<br>Current: ${esc(npc.currentLocation||mapTitle)}</p></div></div></section><section class="npc-profile-section"><div class="npc-profile-section-head"><h4>Wellbeing</h4><span>SIMULATION STATUS</span></div>${statRows}</section><section class="npc-profile-section"><div class="npc-profile-section-head"><h4>Pokémon party</h4><span>${npc.team?.length||0} ON RECORD</span></div>${renderNpcPokemon(npc)}${renderNpcPcStorage(npc)}</section><section class="npc-profile-section"><div class="npc-profile-section-head"><h4>Trainer record & inventory</h4><span>${npc.badges?.length||0} BADGES</span></div><div class="npc-character-grid"><div class="npc-character-box"><small>Trainer class / encounter</small><p>${esc(source.trainerType|| (isTrainer?'Trainer profile':'Resident profile'))}<br>Unique NPC trainer ID: ${esc(profileId)}<br>${source.trainerId?`FireRed battle ID: ${esc(source.trainerId)}`:'No original FireRed battle ID'}<br>Money: ₽ ${Math.max(0,Number(npc.money)||0).toLocaleString('en-CA')}<br>${source.trainerSightOrBerryTreeId?`Sight range / event: ${esc(source.trainerSightOrBerryTreeId)}`:''}</p></div><div class="npc-character-box"><small>Badges</small>${badgeRowHTML(npc.badges||[])}<div class="chip-row" style="margin-top:8px">${(npc.badges||[]).map(b=>`<span class="soft-chip">${esc(b)}</span>`).join('')||'<span class="npc-muted">No badges recorded</span>'}</div></div><div class="npc-character-box"><small>Carried items</small><div class="chip-row">${(npc.items||[]).map(item=>`<span class="soft-chip">${esc(item)}</span>`).join('')||'<span class="npc-muted">No items recorded</span>'}</div></div></div></section><section class="npc-profile-section"><div class="npc-profile-section-head"><h4>Original FireRed event data</h4><span>${source.game||'CUSTOM'}</span></div><div class="npc-source-grid">${sourceRows.map(([label,value])=>`<div class="npc-source-item"><small>${esc(label)}</small><b>${esc(value)}</b></div>`).join('')}</div></section><section class="npc-profile-section"><div class="npc-profile-section-head"><h4>Recent memories</h4><button class="btn btn-light btn-sm" data-action="add-memory" data-id="${esc(npc.id)}">+ Add</button></div>${memories.length?memories.map(m=>`<div class="memory-entry">${esc(m)}</div>`).join(''):'<div class="compact-empty">No memories recorded yet.</div>'}</section></div>`;
+
+ const gameKey = String(npc.game || source.game || 'firered').toLowerCase();
+ const gameLabel = gameKey.includes('emerald') ? 'POKÉMON EMERALD · HOENN' : 'POKÉMON FIRERED · KANTO';
+ const familyDetails = npc.family ? (esc(npc.family) + ' · ' + esc(npc.familyRole || 'member')) : 'Not assigned';
+ const profileMoney = '₽ ' + Math.max(0,Number(npc.money)||0).toLocaleString('en-CA');
+ const overviewFacts = [
+  ['HOME', npc.home || source.region || 'Unknown home'],
+  ['WORK', npc.workLocation || 'Not assigned'],
+  ['CURRENT LOCATION', npc.currentLocation || mapTitle],
+  ['WALLET', profileMoney]
+ ].map(([label,value])=>'<div class="npc-profile-fact"><small>'+esc(label)+'</small><strong>'+esc(value)+'</strong></div>').join('');
+ const traitChips = (npc.traits || []).map(trait=>'<span class="soft-chip">'+esc(trait)+'</span>').join('') || '<span class="npc-muted">No traits recorded</span>';
+ const body=`<div class="npc-profile-content">
+  <section class="npc-profile-overview">
+   <div class="npc-profile-hero">
+    <div class="npc-profile-summary">
+     ${trainerBattlePortrait(npc)}
+     <div class="npc-profile-name">
+      <div class="npc-profile-kickers"><span class="npc-profile-game-chip">${gameLabel}</span><span class="eyebrow">${isTrainer?'TRAINER / BATTLE EVENT':'RESIDENT / MAP CHARACTER'} · AGE ${npc.age??'—'}</span></div>
+      <h3>${esc(npc.name)}</h3>
+      <p>${esc(npc.occupation||'Resident')} · ${esc(actionFor(npc))}</p>
+     </div>
+    </div>
+    <div class="npc-profile-actions">
+     <button class="btn btn-dark btn-sm" data-action="edit-person" data-id="${esc(npc.id)}">Edit profile</button>
+     <button class="btn btn-light btn-sm" data-action="ask-npc" data-id="${esc(npc.id)}">✳ Ask</button>
+     <button class="btn btn-light btn-sm" data-action="add-memory" data-id="${esc(npc.id)}">+ Memory</button>
+     <button class="btn btn-light btn-sm" data-action="remove-person" data-id="${esc(npc.id)}">Remove</button>
+    </div>
+   </div>
+   <div class="npc-profile-facts">${overviewFacts}</div>
+  </section>
+  <div class="npc-profile-top-grid">
+   <section class="npc-profile-section">
+    <div class="npc-profile-section-head"><h4>Personality & connections</h4><span>RESIDENT PROFILE</span></div>
+    <div class="npc-character-grid">
+     <div class="npc-character-box"><small>Personality</small><p>${esc(npc.personality||npc.traits?.[0]||'Not yet defined')}</p><div class="chip-row" style="margin-top:9px">${traitChips}</div></div>
+     <div class="npc-character-box"><small>Family & relationships</small><p>${familyDetails}</p><p style="margin-top:7px">${npc.family?'Assigned household':'No family group has been assigned.'}</p></div>
+    </div>
+   </section>
+   <section class="npc-profile-section npc-profile-wellbeing">
+    <div class="npc-profile-section-head"><h4>Wellbeing</h4><span>SIMULATION STATUS</span></div>
+    <div class="npc-profile-wellbeing-grid">${statRows}</div>
+   </section>
+  </div>
+  <section class="npc-profile-section">
+   <div class="npc-profile-section-head"><h4>Pokémon party</h4><span>${npc.team?.length||0} ON RECORD</span></div>
+   ${renderNpcPokemon(npc)}
+   ${renderNpcPcStorage(npc)}
+  </section>
+  <section class="npc-profile-section">
+   <div class="npc-profile-section-head"><h4>Trainer record & inventory</h4><span>${npc.badges?.length||0} BADGES</span></div>
+   <div class="npc-character-grid">
+    <div class="npc-character-box"><small>Trainer class / encounter</small><p>${esc(source.trainerType|| (isTrainer?'Trainer profile':'Resident profile'))}<br>Unique NPC trainer ID: ${esc(profileId)}<br>${source.trainerId ? 'FireRed battle ID: ' + esc(source.trainerId) : 'No original FireRed battle ID'}<br>Money: ${profileMoney}<br>${source.trainerSightOrBerryTreeId ? 'Sight range / event: ' + esc(source.trainerSightOrBerryTreeId) : ''}</p></div>
+    <div class="npc-character-box"><small>Badges</small>${badgeRowHTML(npc.badges||[])}<div class="chip-row" style="margin-top:8px">${(npc.badges||[]).map(b=>'<span class="soft-chip">'+esc(b)+'</span>').join('')||'<span class="npc-muted">No badges recorded</span>'}</div></div>
+    <div class="npc-character-box"><small>Carried items</small><div class="chip-row">${(npc.items||[]).map(item=>'<span class="soft-chip">'+esc(item)+'</span>').join('')||'<span class="npc-muted">No items recorded</span>'}</div></div>
+   </div>
+  </section>
+  <section class="npc-profile-section">
+   <div class="npc-profile-section-head"><h4>Original game event data</h4><span>${esc(source.game||'CUSTOM')}</span></div>
+   <div class="npc-source-grid">${sourceRows.map(([label,value])=>'<div class="npc-source-item"><small>'+esc(label)+'</small><b>'+esc(value)+'</b></div>').join('')}</div>
+  </section>
+  <section class="npc-profile-section">
+   <div class="npc-profile-section-head"><h4>Recent memories</h4><button class="btn btn-light btn-sm" data-action="add-memory" data-id="${esc(npc.id)}">+ Add</button></div>
+   ${memories.length?memories.map(m=>'<div class="memory-entry">'+esc(m)+'</div>').join(''):'<div class="compact-empty">No memories recorded yet.</div>'}
+  </section>
+ </div>`;
+
  openModal(esc(npc.name),body,'<button class="btn btn-dark" data-close-modal>Done</button>','npc-profile-modal');
 }
 
