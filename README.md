@@ -53,3 +53,10 @@ The current emulator bridge is read-only. It confirms the running game and frame
 - `data/emerald-data.js` bundles the `pret/pokeemerald` NPC and place snapshots so the browser preview can load Emerald data without a server.
 - `assets/maps/hoenn.svg` is the regional Hoenn atlas; Emerald residents and trainer portraits are stored under `assets/sprites/emerald-people/` and `assets/sprites/emerald-trainers/`.
 - NPCs keep their source-game/event identity while `currentRegion` tracks their current region. Open a full profile and use **Travel to Kanto / Hoenn** to move a person between regions.
+
+
+## National Pokédex and HeartGold Generations sprites
+
+The Pokédex now loads all **1,025 National Pokédex species** from `data/heartgold-pokedex.js`. Species and form artwork are served directly from the bundled `hg-engine-HeartGold-Generations-Full-Version/data/graphics/sprites/` assets and its generated `pokegra.mk` sprite manifest. The browser dataset includes 146 alternate forms with matching bundled sprites, including 48 Mega Evolution / Primal form entries, and supports female-specific artwork where present.
+
+The HeartGold decompilation supplies the sprite/form assets and species source context. The expanded browser-facing stats, types, abilities, growth, egg groups, evolution links and flavor text are normalized from the public [PokeAPI v2 CSV dataset](https://github.com/PokeAPI/pokeapi/tree/master/data/v2/csv); original FireRed Pokédex details and Gen III base stats are retained for the original species where available. Detailed move learnsets remain FireRed-only in this browser snapshot; later-generation learnset tables have not been extracted into the web catalogue.
