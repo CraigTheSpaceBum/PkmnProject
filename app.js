@@ -82,6 +82,8 @@ const EMERALD_OBJECT_GRAPHIC_PATHS={
 };
 function emeraldObjectSpritePath(graphicsId){
  const key=String(graphicsId||'').replace(/^OBJ_EVENT_GFX_/i,'').toUpperCase();if(!key)return '';
+ const miscObjects=new Set(['BIRCHS_BAG','MR_BRINEYS_BOAT','SUBMARINE_SHADOW','TRUCK']);
+ if(miscObjects.has(key))return 'pokeemerald/graphics/object_events/pics/misc/'+key.toLowerCase()+'.png';
  if(['AZUMARILL','AZURILL','POOCHYENA','VIGOROTH_CARRYING_BOX','VIGOROTH_FACING_AWAY','ZIGZAGOON_1','ZIGZAGOON_2'].includes(key)){
   const file=key.replace(/_(CARRYING_BOX|FACING_AWAY|1|2)$/,'').toLowerCase()+'.png';
   return 'pokeemerald/graphics/object_events/pics/pokemon/'+file;
@@ -92,7 +94,13 @@ function npcSprite(npc){
  const avatar=String(npc?.avatar||'');
  if(avatar.startsWith('assets/sprites/emerald-people/')&&avatar.endsWith('.png'))return avatar;
  if(String(npc?.game||npc?.source?.game||'').toLowerCase().includes('emerald')){
-  const original=emeraldObjectSpritePath(npc?.source?.graphicsId);if(original)return original;
+  const graphicKey=String(npc?.source?.graphicsId||'').replace(/^OBJ_EVENT_GFX_/i,'').toUpperCase();
+  if(graphicKey==='VAR_0'||graphicKey==='VAR_3'){
+   const identity=(String(npc?.name||'')+' '+String(npc?.occupation||'')).toLowerCase();
+   const rivalFile=/may|female|girl/.test(identity)?'ruby_sapphire_may':'ruby_sapphire_brendan';
+   return 'pokeemerald/graphics/object_events/pics/people/'+rivalFile+'/walking.png';
+  }
+  const original=emeraldObjectSpritePath(graphicKey);if(original)return original;
  }
  let avatarKey=avatar.split('/').pop().replace(/\.png$/i,'').toLowerCase();
  if(!SPRITE_FRAMES[avatarKey]){
@@ -718,7 +726,7 @@ function emeraldTrainerBattlePic(npc){
   [/POKEMANIAC|MANIAC/,'pokemaniac.png'],[/BREEDER.*F|BREEDER.*WOMAN/,'pokemon_breeder_f.png'],[/BREEDER/,'pokemon_breeder_m.png'],
   [/RANGER.*F|WOMAN_2/,'pokemon_ranger_f.png'],[/RANGER/,'pokemon_ranger_m.png'],[/PSYCHIC_F/,'psychic_f.png'],[/PSYCHIC/,'psychic_m.png'],
   [/RICH_BOY|RICH BOY/,'rich_boy.png'],[/RUIN_MANIAC|RUIN MANIAC/,'ruin_maniac.png'],[/SAILOR/,'sailor.png'],
-  [/SCHOOL_KID_F/,'school_kid_f.png'],[/SCHOOL_KID/,'school_kid_m.png'],[/SCIENTIST/,'scientist_1.png'],
+  [/SCHOOL_KID_F/,'school_kid_f.png'],[/SCHOOL_KID/,'school_kid_m.png'],[/SCIENTIST/,'cooltrainer_m.png'],
   [/SIS_AND_BRO|SIS AND BRO/,'sis_and_bro.png'],[/SR_AND_JR|SR AND JR/,'sr_and_jr.png'],[/SWIMMER_F|SWIMMER F/,'swimmer_f.png'],
   [/SWIMMER_M|SWIMMER/,'swimmer_m.png'],[/TUBER_F|TUBER F/,'tuber_f.png'],[/TUBER/,'tuber_m.png'],[/TWINS|TWIN/,'twins.png'],
   [/YOUNG_COUPLE|YOUNG COUPLE/,'young_couple.png'],[/YOUNGSTER/,'youngster.png']
