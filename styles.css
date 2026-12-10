@@ -713,3 +713,26 @@ button.dex-evolution-node:hover,button.dex-evolution-node:focus-visible{border-c
 .world-overworld-static-character{display:block;max-width:100%;max-height:100%;object-fit:contain;image-rendering:pixelated;filter:drop-shadow(0 1px 1px #293b2c66)}
 .hoenn-world-panel .town-map-legend{background:#f7f7f0}
 @media(max-width:1100px){.hoenn-overworld-layout{grid-template-columns:1fr}}
+
+
+/* GBA Emerald original tilemap canvas and pixel-art character frames. */
+.hoenn-stage{position:relative;isolation:isolate}
+.hoenn-map-canvas{position:absolute;inset:0;z-index:0;display:block;width:100%;height:100%;image-rendering:pixelated;pointer-events:none}
+.hoenn-scene-npc{z-index:3}
+.hoenn-scene-portrait img{width:auto;height:100%;max-width:none;object-fit:initial;justify-self:start;image-rendering:pixelated}
+
+/* Kanto, Hoenn and Frontier awards are always present; unearned items are greyed. */
+.npc-profile-awards{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:12px}
+.npc-profile-award-group{min-width:0;border:1px solid #eaebe3;background:#fbfaf5;border-radius:9px;padding:10px}
+.npc-profile-award-title{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:9px;color:#53634f;font:700 9px var(--mono);text-transform:uppercase;letter-spacing:.25px}
+.npc-profile-award-title span{color:#9ba395}
+.badge-row.kanto-badge-row,.badge-row.hoenn-badge-row,.badge-row.frontier-badge-row{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px 5px}
+.badge-display-item{display:grid;justify-items:center;align-content:start;gap:4px;min-width:0;text-align:center}
+.badge-display-item small{font:8px var(--mono);line-height:1.25;color:#7c857c;white-space:normal;overflow-wrap:anywhere}
+.npc-profile-award-group .badge-icon{width:24px;height:24px;opacity:.28;filter:grayscale(1)}
+.npc-profile-award-group .badge-icon.earned{opacity:1;filter:none}
+.npc-profile-award-group .hoenn-badge,.npc-profile-award-group .frontier-symbol{opacity:.28;filter:grayscale(1)}
+.npc-profile-award-group .hoenn-badge.earned,.npc-profile-award-group .frontier-symbol.earned{opacity:1;filter:none}
+.frontier-symbol{width:28px;height:28px;display:grid;place-items:center;border:1px solid #aeb2a7;border-radius:6px;background:#c8cbc0;color:#6b7368;font-size:15px;font-weight:900;line-height:1}
+.frontier-symbol.earned{background:linear-gradient(145deg,#f6e2a2,#c29a3f);border-color:#94732a;color:#513c16;box-shadow:0 1px 4px #4c381d2b}
+@media(max-width:760px){.npc-profile-awards{grid-template-columns:minmax(0,1fr)}}
