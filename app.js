@@ -24,7 +24,25 @@ const catalogPromise = (async () => {
     {id:'NavelRock_Top',name:'Navel Rock · Summit',district:'Navel Rock',region:'Hoenn',game:'emerald',mapSection:'MAPSEC_NAVEL_ROCK',connections:[{direction:'entrance',targetMap:'NavelRock_Entrance'}]}
   ];
   const emeraldPlaces=[...baseEmeraldPlaces,...supplementalEmeraldPlaces.filter(extra=>!baseEmeraldPlaces.some(place=>place.id===extra.id))];
-  if (window.PALLET_POKEDEX) data.species = (data.species || []).map(species => ({ ...species, pokedex: window.PALLET_POKEDEX[String(species.dex)] || {} }));
+  if (window.PALLET_POKEDEX) data.species = (data.species || []).map(species => ({ ...species, pokedex: { ...(species.pokedex || {}), ...(window.PALLET_POKEDEX[String(species.dex)] || {}) } }));
+  const heartGoldSpecies = window.PALLET_HEARTGOLD_DEX?.species;
+  if (Array.isArray(heartGoldSpecies) && heartGoldSpecies.length) {
+    const existingByNationalDex = new Map((data.species || []).map(species => [Number(species.pokedex?.nationalDex || species.dex), species]));
+    data.species = heartGoldSpecies.map(species => {
+      const original = existingByNationalDex.get(Number(species.dex));
+      return {
+        ...species,
+        baseStats: original?.baseStats || species.baseStats,
+        types: original?.types?.length ? original.types : species.types,
+        abilities: original?.abilities?.length ? original.abilities : species.abilities,
+        catchRate: original?.catchRate ?? species.catchRate,
+        expYield: original?.expYield ?? species.expYield,
+        friendship: original?.friendship ?? species.friendship,
+        growthRate: original?.growthRate ?? species.growthRate,
+        pokedex: { ...(species.pokedex || {}), ...(original?.pokedex || {}) }
+      };
+    });
+  }
   const townOverworld = data.townOverworld || window.PALLET_TOWN_OVERWORLD || (location.protocol === 'file:' ? {} : await fetch('./data/town-overworld.json').then(r => {
     if (!r.ok) throw new Error('The original FireRed town maps could not be loaded.');
     return r.json();
@@ -768,10 +786,12 @@ function trainerBattlePic(npc){
 function trainerBattlePortrait(npc){
  if(!isBattleTrainer(npc))return face(npc,'npc-profile-portrait');
  const isEmerald=String(npc?.game||npc?.source?.game||'').toLowerCase().includes('emerald');
- const file=npc?.trainerFrontPic||trainerBattlePic(npc);if(!file)return face(npc,'npc-profile-portrait');
+ const supplied=String(npc?.trainerFrontPic||'').replace(/^pret-pokefirered\//,'pokefirered/');
+ const file=supplied||trainerBattlePic(npc);if(!file)return face(npc,'npc-profile-portrait');
  const filename=String(file).split('/').pop();
- const src=String(file).startsWith('pokeemerald/')?file:(isEmerald?'pokeemerald/graphics/trainers/front_pics/'+filename:(String(file).includes('/')?file:'pret-pokefirered/graphics/trainers/front_pics/'+file));
- return '<span class="npc-profile-portrait npc-profile-trainer"><img src="'+esc(src)+'" alt="'+esc(npc.name)+' battle trainer sprite" loading="eager" onerror="this.remove()" /></span>';
+ const src=/^(pokeemerald|pokefirered|assets)\//.test(String(file))?String(file):(isEmerald?'pokeemerald/graphics/trainers/front_pics/'+filename:'pokefirered/graphics/trainers/front_pics/'+filename);
+ const fallback=face(npc,'trainer-profile-fallback');
+ return '<span class="npc-profile-portrait npc-profile-trainer">'+fallback+'<img src="'+esc(src)+'" alt="'+esc(npc.name)+' battle trainer sprite" loading="eager" onerror="this.onerror=null;this.remove();this.parentElement.classList.add(\'portrait-fallback\')" /></span>';
 }
 function awardSet(earned=[]){return new Set((Array.isArray(earned)?earned:[]).map(normalizeAwardName))}
 function badgeRowHTML(earned=[]){
@@ -782,10 +802,10 @@ function badgeRowHTML(earned=[]){
  }).join('')+'</div>';
 }
 function hoennBadgeRowHTML(earned=[]){
- const icons={Stone:'◆',Knuckle:'✦',Dynamo:'⚡',Heat:'▲',Balance:'☯',Feather:'🪶',Mind:'★',Rain:'💧'},have=awardSet(earned);
+ const have=awardSet(earned);
  return '<div class="badge-row hoenn-badge-row">'+hoennBadges.map(b=>{
   const has=have.has(normalizeAwardName(b));
-  return '<span class="badge-display-item" title="'+b+' Badge · '+(has?'earned':'not earned')+'" aria-label="'+b+' Badge'+(has?' earned':' not earned')+'"><i class="hoenn-badge '+(has?'earned':'unearned')+'">'+icons[b]+'</i><small>'+b+'</small></span>';
+  return '<span class="badge-display-item" title="'+b+' Badge · '+(has?'earned':'not earned')+'" aria-label="'+b+' Badge'+(has?' earned':' not earned')+'"><i class="hoenn-badge '+(has?'earned':'unearned')+'"></i><small>'+b+'</small></span>';
  }).join('')+'</div>';
 }
 function frontierBadgeRowHTML(earned=[]){
@@ -804,7 +824,10 @@ function renderInspector(n){
  return `<div class="section-panel"><div class="inspector-top"><div class="resident-summary">${face(n,'portrait')}<div><div class="eyebrow">${n.isTrainer?'TRAINER':'RESIDENT'} · AGE ${n.age}</div><h3 style="margin:6px 0 0;font:650 17px var(--display)">${esc(n.name)}</h3><p style="margin:4px 0;color:#869187;font-size:10px">${esc(n.occupation)}</p></div></div><div class="chip-row" style="margin-top:13px"><span class="soft-chip">₽ ${Math.max(0,Number(n.money)||0).toLocaleString('en-CA')} Poké Dollars</span><span class="soft-chip">ID ${esc(n.trainerId||profileTrainerId(n.id))}</span>${(n.traits||[]).map(t=>`<span class="soft-chip">${esc(t)}</span>`).join('')}</div><div class="inspector-actions"><button class="btn btn-dark btn-sm" data-action="full-profile" data-id="${esc(n.id)}">Full profile ↗</button><button class="btn btn-light btn-sm" data-action="edit-person" data-id="${esc(n.id)}">Edit</button><button class="btn btn-light btn-sm" data-action="ask-npc" data-id="${esc(n.id)}">✳ Ask</button><button class="btn btn-light btn-sm" data-action="remove-person" data-id="${esc(n.id)}">Remove</button></div><div class="source-note">${esc(n.trainerId||profileTrainerId(n.id))} · ₽${Math.max(0,Number(n.money)||0).toLocaleString('en-CA')} · FIRERED SOURCE · ${esc(source.map||'Custom resident')} · ${esc(source.graphicsId||'CUSTOM SPRITE')}${Number.isFinite(Number(source.x))?` · TILE ${source.x}, ${source.y}`:''}</div></div><div class="inspector-section"><h4>Wellbeing</h4>${Object.entries({Energy:n.stats.energy,Mood:n.stats.mood,Social:n.stats.social,Skill:n.stats.skill}).map(([k,v])=>`<div class="stat-line"><span>${k}</span><span class="meter"><span style="width:${v}%"></span></span><em>${v}</em></div>`).join('')}</div><div class="inspector-section"><h4>Pokémon · ${teamCount}</h4><div class="team-list">${teamCount?n.team.map((p,i)=>`<div class="team-entry">${pokemonThumb(p,'team-entry-sprite')}<span>${esc(p)} <small>Lv. ${Number(n.teamLevels?.[i])||5} · ${esc(n.teamPokemon?.[i]?.nature||'Nature pending')}</small></span></div>`).join(''):'<span style="font-size:10px;color:#9da497">No Pokémon party is linked in the source event. Add one from Edit profile.</span>'}</div></div><div class="inspector-section"><h4>Badges · ${n.badges.length}</h4>${badgeRowHTML(n.badges||[])}<div class="chip-row" style="margin-top:8px">${n.badges.length?n.badges.map(b=>`<span class="soft-chip">${esc(b)}</span>`).join(''):'<span style="font-size:10px;color:#9da497">No badges earned</span>'}</div></div><div class="inspector-section"><h4>Carrying</h4><div class="chip-row">${n.items.map(x=>`<span class="soft-chip">${esc(x)}</span>`).join('')||'<span style="font-size:10px;color:#9da497">No items assigned</span>'}</div></div><div class="inspector-section"><h4>Recent memories</h4>${(n.memories||[]).slice(-3).reverse().map(m=>`<div class="memory-entry">${esc(m)}</div>`).join('')}<button class="btn btn-light btn-sm" style="margin-top:7px" data-action="add-memory" data-id="${esc(n.id)}">+ Add memory</button></div></div>`;
 }
 function defaultMovesForSpecies(name,level=5){const species=catalog?.species?.find(x=>x.name.toLowerCase()===String(name).toLowerCase());const moves=species?.pokedex?.levelUpMoves||[];const learned=moves.filter(m=>Number(m.level||0)<=Number(level||5)).map(m=>m.name);return (learned.length?learned:moves.slice(0,4).map(m=>m.name)).slice(-4)}
-function renderPokemon(){const q=searchTerm.toLowerCase(),list=catalog.species.filter(s=>!q||s.name.toLowerCase().includes(q)||String(s.pokedex?.nationalDex||s.dex).includes(q)||(s.types||[]).some(type=>type.toLowerCase().includes(q)));return `${header('NATIONAL DEX','Every species in the world.',`${catalog.species.length} Pokémon from the FireRed game data catalogue.`, `<div class="search-wrap"><input class="search-control" data-search placeholder="Search species or type…" value="${esc(searchTerm)}" /></div>`)}<div class="section-panel"><div class="catalog-toolbar"><span class="panel-subtitle">KANTO & NATIONAL DEX</span><span class="catalog-count">${list.length} SPECIES</span></div><div class="catalog-grid">${list.map(s=>`<div class="catalog-card pokemon-card" data-action="species-card" data-dex="${s.dex}"><div class="catalog-art pokemon-art" style="background:${typePalette[s.dex%typePalette.length]}">${s.sprite?`<img src="${esc(s.sprite)}" alt="" loading="lazy" />`:`<span>${String(s.dex).padStart(3,'0')}</span>`}</div><div><strong>${esc(s.name)}</strong><small class="pokemon-card-types">#${String(s.pokedex?.nationalDex||s.dex).padStart(3,'0')} ${(s.types||[]).map(type=>dexTypeLabel(type,'micro')).join(' ')||'FireRed'}</small></div></div>`).join('')}</div></div>`}
+function renderPokemon(){
+ const q=searchTerm.toLowerCase(),list=catalog.species.filter(s=>!q||s.name.toLowerCase().includes(q)||String(s.pokedex?.nationalDex||s.dex).includes(q)||(s.types||[]).some(type=>type.toLowerCase().includes(q))||(s.abilities||[]).some(ability=>ability.toLowerCase().includes(q))||(s.forms||[]).some(form=>form.name.toLowerCase().includes(q)));
+ return `${header('NATIONAL DEX','Every species in the National Pokédex.',`${catalog.species.length.toLocaleString('en-CA')} Pokémon with HeartGold Generations sprites, expanded forms and updated species data.`, `<div class="search-wrap"><input class="search-control" data-search placeholder="Search species, type, ability or form…" value="${esc(searchTerm)}" /></div>`)}<div class="section-panel"><div class="catalog-toolbar"><span class="panel-subtitle">NATIONAL POKÉDEX · #001–#1025</span><span class="catalog-count">${list.length.toLocaleString('en-CA')} SPECIES</span></div><div class="catalog-grid">${list.map(s=>`<div class="catalog-card pokemon-card" data-action="species-card" data-dex="${s.dex}"><div class="catalog-art pokemon-art" style="background:${typePalette[s.dex%typePalette.length]}">${s.sprite?`<img src="${esc(s.sprite)}" alt="" loading="lazy" />`:`<span>${String(s.dex).padStart(3,'0')}</span>`}</div><div><strong>${esc(s.name)}</strong><small class="pokemon-card-types">#${String(s.pokedex?.nationalDex||s.dex).padStart(3,'0')} ${(s.types||[]).map(type=>dexTypeLabel(type,'micro')).join(' ')||'Type data unavailable'}</small></div></div>`).join('')}</div></div>`;
+}
 function renderPlaces(){
  const q=searchTerm.toLowerCase(),list=catalog.places.filter(p=>(placeRegion==='All'||p.region===placeRegion)&&(!q||String(p.name+' '+p.region+' '+p.id).toLowerCase().includes(q)));
  const actions='<div class="search-wrap"><input class="search-control" data-search placeholder="Search a place…" value="'+esc(searchTerm)+'" /></div><select class="select-control" data-place-region>'+['All','Kanto','Sevii Islands','Hoenn'].map(x=>'<option '+(placeRegion===x?'selected':'')+'>'+x+'</option>').join('')+'</select>';
@@ -1203,7 +1226,7 @@ function showDexMove(modal,moveName){
 function openSpecies(s,options={}){
  const d=s.pokedex||window.PALLET_POKEDEX?.[String(s.dex)]||{},owners=state.npcs.filter(n=>(n.team||[]).includes(s.name));
  const national=d.nationalDex||s.dex,kanto=national<=151?national:null,shiny=!!options.shiny,gender=options.gender||(d.genderType==='female'?'Female':'Male');
- const spritePath=shiny?`assets/sprites/pokemon/shiny/${String(s.dex).padStart(3,'0')}.png`:s.sprite;
+ const spritePath=shiny?`assets/sprites/pokemon/shiny/${String(s.dex).padStart(3,'0')}.png`:(gender==='Female'&&s.femaleSprite?s.femaleSprite:s.sprite);
  const statLabels=[['hp','HP'],['attack','Attack'],['defense','Defense'],['specialAttack','Sp. Atk'],['specialDefense','Sp. Def'],['speed','Speed']];
  const baseStats=s.baseStats||{},statTotal=statLabels.reduce((n,[key])=>n+Number(baseStats[key]||0),0);
  const stats=statLabels.map(([key,label])=>`<div class="dex-stat-row"><span>${label}</span><b>${baseStats[key]??'—'}</b><i><em style="width:${Math.min(100,(Number(baseStats[key]||0)/180)*100)}%"></em></i></div>`).join('');
@@ -1212,33 +1235,36 @@ function openSpecies(s,options={}){
  const genderBlock=d.genderType==='genderless'?'<div class="dex-gender-toggle"><span class="dex-toggle is-active">Genderless</span></div>':d.genderType==='male'||d.genderType==='female'?`<div class="dex-gender-toggle"><span class="dex-toggle is-active">${d.genderType==='male'?'Male only':'Female only'}</span></div>`:`<div class="dex-gender-toggle"><button type="button" class="dex-toggle ${gender==='Male'?'is-active':''}" data-dex-gender="Male">♂ Male ${d.malePercent??'—'}%</button><button type="button" class="dex-toggle ${gender==='Female'?'is-active':''}" data-dex-gender="Female">♀ Female ${d.femalePercent??'—'}%</button></div><div class="dex-gender-meter"><i style="width:${Number(d.malePercent||0)}%"></i><i style="width:${Number(d.femalePercent||0)}%"></i></div>`;
  const evolutionPaths=evolutionPathsForSpecies(s),evolutionRootsList=[...new Map(evolutionRoots(s).map(root=>[root.dex,root])).values()];
  const branchedFamily=evolutionRootsList.some(root=>evolutionFamilyHasBranches(root));
- const evolutionHTML=branchedFamily?`<div class="dex-evolution-tree dex-evolution-tree-branched">${evolutionRootsList.map(root=>renderEvolutionFamilyNode(root,s,'Base form')).join('')}</div>`:evolutionPaths.length?`<div class="dex-evolution-tree">${evolutionPaths.map((path,pathIndex)=>`<div class="dex-evolution-path" aria-label="Evolution path ${pathIndex+1}">${path.map((entry,index)=>`${index?'<i aria-hidden="true">→</i>':''}${evolutionSpeciesNode(entry.species,entry.species.name,entry.species.dex===s.dex?'CURRENT SPECIES':'EVOLUTION',entry.method,entry.species.dex===s.dex)}`).join('')}</div>`).join('')}</div>`:'<p class="dex-muted">No evolution family is listed in the FireRed data.</p>';
+ const evolutionHTML=branchedFamily?`<div class="dex-evolution-tree dex-evolution-tree-branched">${evolutionRootsList.map(root=>renderEvolutionFamilyNode(root,s,'Base form')).join('')}</div>`:evolutionPaths.length?`<div class="dex-evolution-tree">${evolutionPaths.map((path,pathIndex)=>`<div class="dex-evolution-path" aria-label="Evolution path ${pathIndex+1}">${path.map((entry,index)=>`${index?'<i aria-hidden="true">→</i>':''}${evolutionSpeciesNode(entry.species,entry.species.name,entry.species.dex===s.dex?'CURRENT SPECIES':'EVOLUTION',entry.method,entry.species.dex===s.dex)}`).join('')}</div>`).join('')}</div>`:'<p class="dex-muted">No evolution family is listed in the National Pokédex data.</p>';
  const held=d.heldItems||{};const heldText=[held.common&&`Common: ${formatItem(held.common)}`,held.rare&&`Rare: ${formatItem(held.rare)}`].filter(Boolean).join(' · ')||'No wild-held item listed';
  const locations=d.locations||[];
  const facts=[['Height',d.heightM!=null?`${d.heightM.toFixed(1)} m`:'—'],['Weight',d.weightKg!=null?`${d.weightKg.toFixed(1)} kg`:'—'],['Capture rate',s.catchRate??'—'],['Base EXP',s.expYield??'—'],['Base friendship',d.friendship??s.friendship??'—'],['Egg cycles',d.eggCycles??'—'],['Egg steps',d.eggSteps?.toLocaleString?.()??'—'],['Growth rate',d.growthRate||s.growthRate||'—'],['Egg groups',(d.eggGroups||[]).join(' / ')||'Undiscovered'],['Body color',d.bodyColor||'—'],['EV yield',Object.entries(d.evYield||{}).map(([key,value])=>`${key} +${value}`).join(', ')||'—'],['Wild held items',heldText]].map(([k,v])=>`<div class="dex-fact"><small>${esc(k)}</small><b>${esc(v)}</b></div>`).join('');
  const abilities=(s.abilities||[]).map(a=>`<span class="dex-ability-chip">${esc(a)}</span>`).join('')||'<span class="dex-muted">No ability data</span>';
+ const forms=(s.forms||[]).filter(form=>form.sprite);
+ const formsHTML=forms.length?`<div class="dex-subhead">Alternate forms &amp; Mega Evolutions</div><div class="dex-form-grid">${forms.map(form=>{const total=Object.values(form.baseStats||{}).reduce((sum,value)=>sum+Number(value||0),0),kind=form.isMega?'MEGA EVOLUTION':form.isPrimal?'PRIMAL REVERSION':form.isRegional?'REGIONAL FORM':'ALTERNATE FORM';return `<article class="dex-form-card"><img src="${esc(form.sprite)}" alt="${esc(form.name)}" loading="lazy" /><div><small>${kind}</small><b>${esc(form.name)}</b><span>${(form.types||[]).map(type=>dexTypeLabel(type,'micro')).join(' ')}</span><em>Base stat total · ${total||'—'}</em></div></article>`;}).join('')}</div>`:'';
+
  const ownerHTML=owners.length?owners.map(n=>`<div class="dex-owner"><span class="mini-portrait">${esc(initials(n.name))}</span><div><b>${esc(n.name)}</b><small>${esc(n.occupation)} · ${esc(n.home)}</small></div></div>`).join(''):'<p class="dex-muted">No current residents or trainers are carrying this species.</p>';
  const jumpNav=`<nav class="dex-section-nav" role="tablist" aria-label="Pokédex sections"><button type="button" role="tab" aria-selected="true" class="is-active" data-dex-jump="overview">Overview</button><button type="button" role="tab" aria-selected="false" data-dex-jump="stats">Stats</button><button type="button" role="tab" aria-selected="false" data-dex-jump="evolution">Evolution</button><button type="button" role="tab" aria-selected="false" data-dex-jump="matchups">Type matchups</button><button type="button" role="tab" aria-selected="false" data-dex-jump="locations">Locations</button><button type="button" role="tab" aria-selected="false" data-dex-jump="people">People</button><button type="button" role="tab" aria-selected="false" data-dex-jump="moves">Moves</button></nav>`;
  const html=`<div class="dex-entry">
   <section class="dex-hero-card">
    <div class="dex-art-frame" style="--dex-art-bg:${typePalette[s.dex%typePalette.length]}"><img id="dex-main-sprite" src="${esc(spritePath)}" alt="${esc(gender)} ${shiny?'Shiny ':''}${esc(s.name)}" onerror="this.onerror=null;this.src='${esc(s.sprite||'')}';" /></div>
-   <div class="dex-hero-info"><div class="dex-numberline"><span>National No. <b>${dexNum(national)}</b></span>${kanto?`<span>Kanto No. <b>${dexNum(kanto)}</b></span>`:''}<span>FireRed / LeafGreen</span></div>
+   <div class="dex-hero-info"><div class="dex-numberline"><span>National No. <b>${dexNum(national)}</b></span>${kanto?`<span>Kanto No. <b>${dexNum(kanto)}</b></span>`:''}<span>HeartGold Generations</span></div>
     <h2>${esc(s.name)}</h2><p>${esc(d.category||'Pokémon')}</p>
     <div class="dex-type-chips">${(s.types||[]).map(t=>dexTypeLabel(t)).join('')}</div>
     <div class="dex-appearance-controls"><div><small>APPEARANCE</small><div class="dex-gender-toggle"><button type="button" class="dex-toggle ${!shiny?'is-active':''}" data-dex-shiny="0">Normal</button><button type="button" class="dex-toggle ${shiny?'is-active':''}" data-dex-shiny="1">✦ Shiny</button></div></div><div><small>GENDER</small>${genderBlock}</div></div>
-    <p class="dex-sprite-note">FireRed / Generation III uses the same sprite art for male and female of a species; the gender selector shows the sex selected, while shiny uses the original FireRed palette. Species with distinct sex forms are separate entries where the game defines them.</p>
+    <p class="dex-sprite-note">Species and form sprites are sourced from the bundled HeartGold Generations decompilation. Gender-specific artwork is shown when the source includes it; shiny artwork falls back to the normal sprite when a shiny asset is not bundled.</p>
    </div>
   </section>
   ${jumpNav}
   <div class="dex-main-grid">
-   <section class="dex-panel" data-dex-section="overview"><header><h3>Pokédex data</h3><span>SPECIES PROFILE</span></header><p class="dex-description">${esc(d.description||'No FireRed Pokédex description is available.')}</p><div class="dex-facts-grid">${facts}</div><div class="dex-subhead">Abilities</div><div class="dex-ability-list">${abilities}</div></section>
+   <section class="dex-panel" data-dex-section="overview"><header><h3>Pokédex data</h3><span>SPECIES PROFILE</span></header><p class="dex-description">${esc(d.description||'No Pokédex description is available.')}</p><div class="dex-facts-grid">${facts}</div><div class="dex-subhead">Abilities</div><div class="dex-ability-list">${abilities}</div>${formsHTML}</section>
    <section class="dex-panel" data-dex-section="stats" hidden><header><h3>Base stats</h3><span>TOTAL ${statTotal}</span></header><div class="dex-stats">${stats}</div><details class="dex-maxstats-group"><summary>Maximum stat ranges · Levels 50 &amp; 100</summary><div class="dex-table-wrap"><table class="dex-move-table dex-maxstats-table"><thead><tr><th rowspan="2">Stat</th><th colspan="3">Level 50</th><th colspan="3">Level 100</th></tr><tr><th>Hindering</th><th>Neutral</th><th>Beneficial</th><th>Hindering</th><th>Neutral</th><th>Beneficial</th></tr></thead><tbody>${maxStatRows}</tbody></table></div><p class="dex-muted">Ranges use Generation III stat formulas, minimum 0 IV / 0 EV to maximum 31 IV / 252 EV. HP is unaffected by nature.</p></details><div class="dex-subhead">Effort values earned</div><div class="dex-ev-list">${Object.entries(d.evYield||{}).map(([key,value])=>`<span>${esc(key)} <b>+${value}</b></span>`).join('')||'<span>None</span>'}</div></section>
-   <section class="dex-panel" data-dex-section="evolution" hidden><header><h3>Evolution</h3><span>FIRE RED DATA</span></header>${evolutionHTML}</section>
+   <section class="dex-panel" data-dex-section="evolution" hidden><header><h3>Evolution</h3><span>NATIONAL DEX</span></header>${evolutionHTML}</section>
    <section class="dex-panel" data-dex-section="matchups" hidden><header><h3>Type matchups</h3><span>GENERATION III</span></header>${dexEffectiveness(d)}</section>
    <section class="dex-panel" data-dex-section="locations" hidden><header><h3>Locations</h3><span>WILD ENCOUNTERS</span></header>${locations.length?`<div class="dex-location-list">${locations.map(x=>`<span>${esc(x)}</span>`).join('')}</div>`:'<p class="dex-muted">No wild encounter location is listed for this species in FireRed data (it may be a gift, starter, evolution, trade, or event Pokémon).</p>'}</section>
    <section class="dex-panel" data-dex-section="people" hidden><header><h3>Known in this living world</h3><span>${owners.length} TRAINERS / RESIDENTS</span></header><div class="dex-owner-list">${ownerHTML}</div></section>
   </div>
-  <section class="dex-panel dex-moves-panel" data-dex-section="moves" hidden><header><h3>Moves learned in Pokémon FireRed / LeafGreen</h3><span>GEN III MOVE DATA</span></header><p class="dex-muted">Select a move name to open its FireRed move entry. Power, accuracy, PP, type, battle category and secondary-effect chance come from the original FireRed move tables.</p>
+  <section class="dex-panel dex-moves-panel" data-dex-section="moves" hidden><header><h3>Move learnsets</h3><span>AVAILABLE SOURCE DATA</span></header><p class="dex-muted">Detailed FireRed move tables are available for the original Kanto species. The expanded National Pokédex includes species, stats, types, abilities, evolutions and bundled forms; later-generation move learnsets are not part of this extracted browser dataset.</p>
    <div id="dex-move-inspector" class="dex-move-inspector" hidden></div>
    ${dexMoveTable('Level-up moves',d.levelUpMoves||[],'level')}
    ${dexMoveTable('TM / HM moves',d.tmhmMoves||[],'machine')}
