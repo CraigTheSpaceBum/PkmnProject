@@ -677,8 +677,21 @@ function trainerBattlePortrait(npc){
 }
 function badgeRowHTML(earned=[]){return '<div class="badge-row">'+badges.map(b=>'<span class="badge-icon '+(earned.includes(b)?'earned':'')+'" title="'+b+' Badge" aria-label="'+b+' Badge'+(earned.includes(b)?' earned':' not earned')+'"></span>').join('')+'</div>'}
 function hoennBadgeRowHTML(earned=[]){
- const icons={Stone:'◆',Knuckle:'✦',Dynamo:'⚡',Heat:'▲',Balance:'◉',Feather:'✧',Mind:'★',Rain:'◆'};
- return '<div class="badge-row hoenn-badge-row">'+hoennBadges.map(b=>'<span class="hoenn-badge '+(earned.includes(b)?'earned':'')+'" title="'+b+' Badge" aria-label="'+b+' Badge'+(earned.includes(b)?' earned':' not earned')+'">'+icons[b]+'</span>').join('')+'</div>';
+ const meta={
+  Stone:{color:'#7c8680',border:'#4d5550',icon:'◆',city:'Rustboro Gym'},
+  Knuckle:{color:'#2c6eb5',border:'#174377',icon:'✦',city:'Dewford Gym'},
+  Dynamo:{color:'#e5b81a',border:'#9e7b0a',icon:'⚡',city:'Mauville Gym'},
+  Heat:{color:'#d94726',border:'#94260e',icon:'▲',city:'Lavaridge Gym'},
+  Balance:{color:'#dd7b22',border:'#8b4509',icon:'☯',city:'Petalburg Gym'},
+  Feather:{color:'#3fb2a8',border:'#196f67',icon:'🪶',city:'Fortree Gym'},
+  Mind:{color:'#d44686',border:'#8c1f51',icon:'★',city:'Mossdeep Gym'},
+  Rain:{color:'#2664b3',border:'#113b73',icon:'💧',city:'Sootopolis Gym'}
+ };
+ return '<div class="badge-row hoenn-badge-row">'+hoennBadges.map(b=>{
+  const m=meta[b],has=earned.map(x=>String(x).replace(/\\s+badge$/i,'').toLowerCase()).includes(b.toLowerCase());
+  const style=has?'background:'+m.color+';color:#fff;border-color:'+m.border+';opacity:1;filter:none;':'background:#ddded4;color:#7c857c;border-color:#c5c7bb;opacity:.35;filter:grayscale(80%);';
+  return '<span class="hoenn-badge" style="'+style+'" title="'+b+' Badge · '+m.city+'" aria-label="'+b+' Badge'+(has?' earned':' not earned')+'">'+m.icon+'</span>';
+ }).join('')+'</div>';
 }
 
 function renderInspector(n){
