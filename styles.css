@@ -52,15 +52,15 @@
 .species-stat em{display:block;height:100%;background:#9daf70;border-radius:5px}
 .species-meta{margin:7px 0 0;color:#8b9587;font-size:9px;line-height:1.5}
 .badge-icon{width:16px;height:16px;clip-path:none;background-color:transparent;background-image:url('assets/sprites/badges.png');background-repeat:no-repeat;background-size:800% 100%;opacity:.24}
-.badge-row .badge-icon:nth-child(1){background-position:0 0}
-.badge-row .badge-icon:nth-child(2){background-position:-16px 0}
-.badge-row .badge-icon:nth-child(3){background-position:-32px 0}
-.badge-row .badge-icon:nth-child(4){background-position:-48px 0}
-.badge-row .badge-icon:nth-child(5){background-position:-64px 0}
-.badge-row .badge-icon:nth-child(6){background-position:-80px 0}
-.badge-row .badge-icon:nth-child(7){background-position:-96px 0}
-.badge-row .badge-icon:nth-child(8){background-position:-112px 0}
-.badge-icon.earned{opacity:1;background-color:transparent}
+
+
+
+
+
+
+
+
+.badge-icon.earned{opacity:1;background-color:transparent}.kanto-badge-row .badge-display-item:nth-child(1) .badge-icon{background-position:0.0000% 0}.kanto-badge-row .badge-display-item:nth-child(2) .badge-icon{background-position:14.2857% 0}.kanto-badge-row .badge-display-item:nth-child(3) .badge-icon{background-position:28.5714% 0}.kanto-badge-row .badge-display-item:nth-child(4) .badge-icon{background-position:42.8571% 0}.kanto-badge-row .badge-display-item:nth-child(5) .badge-icon{background-position:57.1429% 0}.kanto-badge-row .badge-display-item:nth-child(6) .badge-icon{background-position:71.4286% 0}.kanto-badge-row .badge-display-item:nth-child(7) .badge-icon{background-position:85.7143% 0}.kanto-badge-row .badge-display-item:nth-child(8) .badge-icon{background-position:100.0000% 0}
 
 /* Clean, edge-to-edge regional map with aligned town markers. */
 .world-panel{background:transparent;border:0;border-radius:14px;box-shadow:none;overflow:hidden;min-height:0}
