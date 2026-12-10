@@ -739,3 +739,8 @@ button.dex-evolution-node:hover,button.dex-evolution-node:focus-visible{border-c
 
 /* National Pokédex cards and HeartGold form gallery. */
 .dex-form-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(145px,1fr));gap:9px;margin-top:10px}.dex-form-card{display:flex;align-items:center;gap:9px;min-width:0;border:1px solid #e3e6da;border-radius:9px;background:#fffef9;padding:8px}.dex-form-card img{width:54px;height:54px;object-fit:contain;image-rendering:pixelated;flex:none}.dex-form-card div{min-width:0;display:grid;gap:3px}.dex-form-card small{font:8px var(--mono);color:#82916b}.dex-form-card b{font:600 10px var(--display);color:#405044;overflow-wrap:anywhere}.dex-form-card span{font-size:9px;color:#788678}.dex-form-card em{font:8px var(--mono);color:#9ba196;font-style:normal}
+
+/* Battle Frontier medal sprites are seven 16×16 frames stacked vertically in the Emerald decomp. */
+.frontier-symbol{width:18px;height:18px;display:inline-block;border:0;border-radius:0;background-image:url('pokeemerald/graphics/frontier_pass/medals.png');background-repeat:no-repeat;background-size:100% 700%;opacity:.28;filter:grayscale(1);font-size:0;line-height:0}
+.frontier-symbol.tower{background-position:0 0%}.frontier-symbol.dome{background-position:0 16.6667%}.frontier-symbol.palace{background-position:0 33.3333%}.frontier-symbol.arena{background-position:0 50%}.frontier-symbol.factory{background-position:0 66.6667%}.frontier-symbol.pike{background-position:0 83.3333%}.frontier-symbol.pyramid{background-position:0 100%}
+.frontier-symbol.earned{opacity:1;filter:none}.frontier-symbol.unearned{opacity:.28;filter:grayscale(1)}
