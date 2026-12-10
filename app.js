@@ -813,7 +813,7 @@ function frontierBadgeRowHTML(earned=[]){
  return '<div class="badge-row frontier-badge-row">'+FRONTIER_SYMBOLS.map(symbol=>{
   const aliases=[symbol.name,'Battle '+symbol.name,'Battle Frontier '+symbol.name,symbol.key];
   const has=aliases.some(alias=>have.has(normalizeAwardName(alias)));
-  return '<span class="badge-display-item" title="'+symbol.name+' · '+symbol.facility+' · '+(has?'earned':'not earned')+'" aria-label="'+symbol.name+' '+(has?'earned':'not earned')+'"><i class="frontier-symbol '+(has?'earned':'unearned')+'">'+symbol.icon+'</i><small>'+symbol.name.replace(' Symbol','')+'</small></span>';
+  return '<span class="badge-display-item" title="'+symbol.name+' · '+symbol.facility+' · '+(has?'earned':'not earned')+'" aria-label="'+symbol.name+' '+(has?'earned':'not earned')+'"><i class="frontier-symbol '+symbol.key+' '+(has?'earned':'unearned')+'"></i><small>'+symbol.name.replace(' Symbol','')+'</small></span>';
  }).join('')+'</div>';
 }
 
