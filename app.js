@@ -1605,8 +1605,8 @@ function renderHoennScene(){
  if(!composite){const failed=hoennCompositeLayoutCache.has(mapId);return '<div class="world-map-experience hoenn-map-experience"><div class="connected-map-loading"><strong>'+(failed?'Emerald map could not be assembled':'Connecting the Hoenn overworld…')+'</strong><small>'+(failed?'Return to the regional overview and try another map.':'Loading original Emerald town and route connections')+'</small><button class="world-map-overview-btn" data-action="back-overview">← Regional overview</button></div></div>';}
  const places=catalog.emeraldPlaces||[],sectionPlaces=places.filter(p=>p.mapSection===place?.mapSection);
  const outdoor=sectionPlaces.find(p=>HOENN_OUTDOOR_MAPS.has(p.id))||sectionPlaces.find(p=>!p.id.includes('_'))||sectionPlaces[0]||place;
- const isInterior=!['MAP_TYPE_TOWN','MAP_TYPE_CITY','MAP_TYPE_ROUTE'].includes(String(map.map_type||''))&&!HOENN_OUTDOOR_MAPS.has(mapId);
  const selectedRecord=composite.maps.find(record=>record.id===mapId)||composite.maps[0],map=selectedRecord.map;
+ const isInterior=!['MAP_TYPE_TOWN','MAP_TYPE_CITY','MAP_TYPE_ROUTE'].includes(String(map.map_type||''))&&!HOENN_OUTDOOR_MAPS.has(mapId);
  const residents=state.npcs.filter(n=>n.source?.map===mapId).sort((a,b)=>String(a.id).localeCompare(String(b.id))),selected=residents.find(n=>n.id===state.selectedId)||residents[0];
  const residentList=residents.length?residents.map(n=>'<button class="town-resident-row '+(n.id===state.selectedId?'selected':'')+'" data-action="inspect-person" data-id="'+esc(n.id)+'">'+face(n,'mini-portrait')+'<span><strong>'+esc(n.name)+'</strong><small>'+esc(n.occupation)+' · '+esc(n.source?.graphicsId||'Emerald resident')+'</small></span><i>↗</i></button>').join(''):'<div class="empty-state">No Emerald actors are recorded on this map.</div>';
  const mapConnections=(map.connections||[]).map(connection=>{
