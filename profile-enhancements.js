@@ -159,17 +159,6 @@
   modalRoot.addEventListener('click',event=>{
    const button=event.target.closest('[data-action]');if(!button)return;
    const action=button.dataset.action;
-   if(action==='toggle-party-shiny'){
-    const npc=state.npcs.find(person=>String(person.id)===String(button.dataset.id)),index=Number(button.dataset.pokemonIndex);
-    if(!npc||!npc.team?.[index])return;
-    npc.teamPokemon=npc.teamPokemon||[];
-    const name=npc.team[index],record=npc.teamPokemon[index]||makeSimulatedPokemonData(npc.id,name,index,npc.teamLevels?.[index]||5);
-    record.shiny=!!button.checked;npc.teamPokemon[index]=record;
-    const art=button.closest('.npc-pokemon-card')?.querySelector('.npc-party-art');
-    if(art)art.innerHTML=spriteForParty(name,record,'npc-party-sprite');
-    persist();toast(name+(record.shiny?' is now marked shiny.':' is no longer marked shiny.'));
-    event.stopImmediatePropagation();return;
-   }
    if(action==='manage-pokemon-ribbons'){
     event.preventDefault();event.stopImmediatePropagation();
     openRibbonManager(button.dataset.id,Number(button.dataset.pokemonIndex));return;
@@ -178,6 +167,19 @@
     event.preventDefault();event.stopImmediatePropagation();
     openRibbonOwners(button.dataset.id,button.dataset.ribbonId);return;
    }
+  },true);
+  modalRoot.addEventListener('change',event=>{
+   const input=event.target;
+   if(!input.matches('input[data-action="toggle-party-shiny"]'))return;
+   const npc=state.npcs.find(person=>String(person.id)===String(input.dataset.id)),index=Number(input.dataset.pokemonIndex);
+   if(!npc||!npc.team?.[index])return;
+   npc.teamPokemon=npc.teamPokemon||[];
+   const name=npc.team[index],record=npc.teamPokemon[index]||makeSimulatedPokemonData(npc.id,name,index,npc.teamLevels?.[index]||5);
+   record.shiny=!!input.checked;npc.teamPokemon[index]=record;
+   const art=input.closest('.npc-pokemon-card')?.querySelector('.npc-party-art');
+   if(art)art.innerHTML=spriteForParty(name,record,'npc-party-sprite');
+   persist();toast(name+(record.shiny?' is now marked shiny.':' is no longer marked shiny.'));
+   event.stopImmediatePropagation();
   },true);
   modalRoot.addEventListener('submit',event=>{
    const form=event.target;
