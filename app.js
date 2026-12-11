@@ -762,7 +762,7 @@ function applyNpcSpritePose(el,npc,avatar=npcOverworldSprite(npc)){
 }
 function renderSceneNpc(npc,pos,layout){
  const avatar=npcOverworldSprite(npc),frame=spriteFrame(avatar,npc)||[16,32,160,32],tile=32;
- npc.facingDirection=npc.facingDirection||'south';npc.isWalking=false;
+ npc.facingDirection=npc.facingDirection||fireRedInitialFacing(npc,'south');npc.isWalking=false;
  const width=frame[0]*2,height=frame[1]*2,sheetW=frame[2]/frame[0]*100;
  return '<button class="world-overworld-npc" type="button" data-action="inspect-person" data-id="'+esc(npc.id)+'" aria-label="Open '+esc(npc.name)+' profile" title="'+esc(npc.name)+' · '+esc(npc.occupation)+'" data-facing="'+esc(npc.facingDirection)+'" style="left:'+((pos.x+.5)*tile)+'px;top:'+((pos.y+1)*tile)+'px;width:'+width+'px;height:'+height+'px;z-index:'+(10+pos.y)+';--sprite:url(\''+esc(avatar)+'\');--sheet-w:'+sheetW+'%;'+npcSpritePoseVars(npc,avatar)+'"><i class="world-overworld-character" aria-hidden="true"></i></button>';
 }
@@ -893,7 +893,7 @@ function updateHoennNpcSpritePositions(){
 }
 function wanderHoennResidents(){
  if(currentView!=='hoenn'||!state.running)return;
- const stage=root.querySelector('.hoenn-stage[data-hoenn-map]');if(!stage)return;
+ const stage=root.querySelector('.hoenn-stage[data-hoenn-map]'),canvas=stage?.querySelector('.hoenn-map-canvas');if(!stage||canvas?.dataset.tilemapReady!=='true')return;
  const mapId=stage.dataset.hoennMap,width=Number(stage.dataset.mapWidth)||Math.round(parseFloat(stage.style.width)/32)||24,height=Number(stage.dataset.mapHeight)||Math.round(parseFloat(stage.style.height)/32)||18;
  const residents=state.npcs.filter(n=>(n.currentMap||n.source?.map)===mapId&&n.source?.map===mapId).sort((a,b)=>String(a.id).localeCompare(String(b.id))),occupied=new Set();
  residents.forEach(n=>{const p=hoennMapPosition(n,mapId,width,height,occupied);occupied.add(p.x+','+p.y)});
@@ -1272,6 +1272,7 @@ async function setupHoennTileMap(){
    }).join('');
   }
   canvas.dataset.tilemapReady='true';delete canvas.dataset.tilemapError;
+  if(!preview&&currentView==='hoenn')updateHoennNpcSpritePositions();
  }catch(error){canvas.dataset.tilemapError=String(error?.message||error);console.warn('Hoenn map tile load failed',id,error)}
 }
 function renderHoennScene(){
@@ -1286,7 +1287,8 @@ function renderHoennScene(){
  let maxX=23,maxY=17;residents.forEach(n=>{maxX=Math.max(maxX,Number(n.source?.x)||0);maxY=Math.max(maxY,Number(n.source?.y)||0)});
  const width=Math.min(160,Math.max(24,maxX+5)),height=Math.min(160,Math.max(18,maxY+5)),tile=32;
  const marks=residents.map(n=>{
-  const x=Number(n.source?.x),y=Number(n.source?.y);
+  const saved=n.mapPosition?.map===mapId?n.mapPosition:null;
+  const x=Number(saved?.x??n.source?.x),y=Number(saved?.y??n.source?.y);
   if(!Number.isInteger(x)||!Number.isInteger(y))return '';
   return renderSceneNpc(n,{x,y},null);
  }).join('');
