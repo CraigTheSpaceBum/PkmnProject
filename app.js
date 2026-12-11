@@ -1209,8 +1209,10 @@ function getHoennTile(ts,id,pal,transparentZero=false){
  }
  c.putImageData(data,0,0);hoennRenderedTileCache.set(key,tile);return tile;
 }
-function drawHoennTile(ctx,ts,descriptor,x,y,transparentZero=false){
- const id=descriptor&1023;if(id>=(ts.tileColumns||16)*(ts.tileRows||32))return;
+function drawHoennTile(ctx,primary,secondary,descriptor,x,y,transparentZero=false){
+ // Metatile tile IDs address one shared 0x400-tile VRAM range: primary 0–511, secondary 512–1023.
+ const globalTileId=descriptor&1023,ts=globalTileId>=512?secondary:primary,id=globalTileId>=512?globalTileId-512:globalTileId;
+ if(id>=(ts.tileColumns||16)*(ts.tileRows||32))return;
  const tile=getHoennTile(ts,id,(descriptor>>>12)&15,transparentZero),h=!!(descriptor&1024),v=!!(descriptor&2048);
  if(!h&&!v){ctx.drawImage(tile,x,y);return}
  ctx.save();ctx.translate(x+(h?8:0),y+(v?8:0));ctx.scale(h?-1:1,v?-1:1);ctx.drawImage(tile,0,0);ctx.restore();
@@ -1247,8 +1249,8 @@ async function setupHoennTileMap(){
    if(offset+16>ts.meta.byteLength)continue;
    const x=(cell%width)*16,y=Math.floor(cell/width)*16;
    for(let part=0;part<4;part++){
-    drawHoennTile(ctx,ts,ts.meta.getUint16(offset+part*2,true),x+(part%2)*8,y+Math.floor(part/2)*8);
-    drawHoennTile(ctx,ts,ts.meta.getUint16(offset+(part+4)*2,true),x+(part%2)*8,y+Math.floor(part/2)*8,true);
+    drawHoennTile(ctx,primary,secondary,ts.meta.getUint16(offset+part*2,true),x+(part%2)*8,y+Math.floor(part/2)*8);
+    drawHoennTile(ctx,primary,secondary,ts.meta.getUint16(offset+(part+4)*2,true),x+(part%2)*8,y+Math.floor(part/2)*8,true);
    }
   }
   const objectLayer=stage.querySelector('.hoenn-map-object-layer');
