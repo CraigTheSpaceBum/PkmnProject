@@ -1192,3 +1192,41 @@ button.dex-evolution-node:hover,button.dex-evolution-node:focus-visible{border-c
 .pokemon-catalog-grid{grid-template-columns:repeat(auto-fill,minmax(210px,1fr))}
 @media(max-width:560px){.pokemon-catalog-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:420px){.pokemon-catalog-grid{grid-template-columns:minmax(0,1fr)}}
+
+
+/* 2026-12-11: hover-driven People & Trainers mini profile and sortable columns. */
+.people-sort-button{display:flex;align-items:center;justify-content:space-between;gap:7px;width:100%;padding:0;border:0;background:transparent;color:inherit;font:inherit;letter-spacing:inherit;text-align:left;text-transform:uppercase;white-space:nowrap;cursor:pointer}
+.people-sort-button span{color:#a8b39b;font:10px var(--mono);line-height:1}
+.people-sort-button.active{color:#5f7549}.people-sort-button.active span{color:#718e4f}.people-sort-button:hover{color:#526b3f}
+.people-list .person-row.is-previewed{background:#edf1e4;box-shadow:inset 3px 0 #9eb26a}
+.person-inspector .people-mini-profile{overflow:hidden;background:#faf9f4}
+.people-mini-hero{padding:12px 14px 13px;background:linear-gradient(180deg,#edf1e5 0%,#faf9f4 100%);border-bottom:1px solid #e7e9df;text-align:center}
+.people-mini-overworld-stage{position:relative;display:grid;place-items:center;width:100%;height:224px;margin:0 auto 10px;overflow:hidden;border:1px solid #e2e7d9;border-radius:10px;background:radial-gradient(ellipse at 50% 82%,#dce6ce 0%,#e9eee1 48%,#f4f5ed 100%)}
+.people-mini-overworld-stage:before{content:'';position:absolute;left:50%;bottom:12px;width:100px;height:13px;transform:translateX(-50%);border-radius:50%;background:#82966a25;filter:blur(3px)}
+.people-mini-overworld-portrait{position:relative;z-index:1;display:block;width:112px;height:208px;overflow:visible;border-radius:0;background:transparent!important;image-rendering:pixelated}
+.people-mini-overworld-portrait .sprite-frame{display:block;width:100%;height:100%;background-position:0 0;background-repeat:no-repeat}
+.people-mini-overworld-portrait img{display:block;width:auto;height:100%;max-width:100%;object-fit:contain;image-rendering:pixelated}
+.people-mini-title .eyebrow{justify-content:center;font-size:8px;letter-spacing:1px}.people-mini-title .eyebrow:before{display:none}
+.people-mini-title h3{margin:5px 0 2px;color:#314136;font:700 19px var(--display);letter-spacing:-.5px}.people-mini-title p{margin:0;color:#788678;font-size:10px}
+.people-mini-facts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;padding:11px 13px;border-bottom:1px solid #ebebe3}
+.people-mini-facts>div{display:grid;gap:4px;min-width:0;padding:7px 8px;border:1px solid #e8eadf;border-radius:7px;background:#fffef9}
+.people-mini-facts small{color:#9ba393;font:7px var(--mono);letter-spacing:.45px}.people-mini-facts b{color:#53634f;font-size:9px;line-height:1.35;overflow-wrap:anywhere}
+.people-mini-actions{padding:0 12px 10px;gap:5px}.people-mini-actions .btn{padding:6px 8px;font-size:9px}
+.people-mini-team-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.people-mini-team-card{display:grid;justify-items:center;align-content:start;gap:3px;min-width:0;padding:7px 3px;border:1px solid #e8eadf;border-radius:8px;background:#fffef9;text-align:center}
+.people-mini-pokemon-sprite{display:block;width:38px;height:38px;background-image:var(--people-mini-pokemon-sheet);background-repeat:no-repeat;background-position:left center;background-size:800% 100%;image-rendering:pixelated}
+.people-mini-team-card b{max-width:100%;color:#4e604e;font-size:8px;line-height:1.2;overflow-wrap:anywhere}.people-mini-team-card small{color:#9aa392;font:7px var(--mono)}
+.people-mini-pokemon-fallback{display:grid;place-items:center;width:38px;height:38px;border-radius:8px;background:#e9ede2;color:#8a9a78;font-size:19px}
+.people-mini-empty{grid-column:1/-1;padding:10px;border:1px dashed #dfe4d7;border-radius:8px;color:#9aa392;font-size:9px;text-align:center}
+.people-mini-award-grid{display:grid;gap:8px}.people-mini-award{display:grid;gap:5px;padding:8px;border:1px solid #e8eadf;border-radius:8px;background:#fffef9}
+.people-mini-award>b{color:#91a083;font:7px var(--mono);letter-spacing:.55px}.people-mini-award .badge-row{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
+.people-mini-award .badge-icon,.people-mini-award .hoenn-badge,.people-mini-award .frontier-symbol{display:inline-block;width:21px;height:21px;flex:none}
+.people-mini-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.people-mini-stat{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:6px;min-width:0}.people-mini-stat small{color:#899486;font:7px var(--mono)}
+.people-mini-stat .meter{width:auto;min-width:18px}.people-mini-stat>b{color:#6b7d5d;font:8px var(--mono)}
+.npc-ribbon-grid{max-height:252px;overflow-y:auto;overscroll-behavior:contain;scrollbar-gutter:stable;padding:2px 5px 4px 0;align-content:start;scrollbar-width:thin;scrollbar-color:#9baa81 #edf0e7}
+.npc-ribbon-grid::-webkit-scrollbar{width:8px}.npc-ribbon-grid::-webkit-scrollbar-track{border-radius:8px;background:#edf0e7}
+.npc-ribbon-grid::-webkit-scrollbar-thumb{border:2px solid #edf0e7;border-radius:8px;background:#9baa81}
+.npc-party-sprite.is-spritesheet{object-fit:cover!important;object-position:left center!important}
+@media(max-width:1180px){.people-layout .list-head .people-sort-button:nth-child(3){display:none}}
+@media(max-width:560px){.people-layout .list-head .people-sort-button:nth-child(2){display:none}}

@@ -513,7 +513,7 @@ function loadState(catalog){
  return makeWorld(catalog);
 }
 
-let catalog, state, currentView='overview', peopleFilter='All', peopleRegion='All', searchTerm='', placeRegion='All', speciesRegion='All', emulator={connected:false,title:'',code:'',frame:0,lastAt:0}, eventTimer, saveTimer, renderTimer, ollamaModels=[];
+let catalog, state, currentView='overview', peopleFilter='All', peopleRegion='All', peopleSort='name', peopleSortDirection='asc', hoveredPersonId=null, searchTerm='', placeRegion='All', speciesRegion='All', emulator={connected:false,title:'',code:'',frame:0,lastAt:0}, eventTimer, saveTimer, renderTimer, ollamaModels=[];
 const root=document.querySelector('#view');
 
 catalogPromise.then(data=>{catalog=data;state=loadState(catalog);document.querySelector('#nav-people-count').textContent=String(state.npcs.length);document.querySelector('#nav-place-count').textContent=String(catalog.places.length);wire();render();startClock();connectEmulator();checkOllama(false);}).catch(error=>{root.innerHTML=`<div class="empty-state">${esc(error.message)}</div>`});
@@ -525,6 +525,8 @@ function wire(){
   document.querySelector('#ollama-open').addEventListener('click',openOllamaSettings);
   document.querySelector('#settings-open').addEventListener('click',openWorldSettings);
   root.addEventListener('click',handleClick);
+  root.addEventListener('pointerover',handlePeoplePointerOver);
+  root.addEventListener('focusin',handlePeoplePointerOver);
   root.addEventListener('keydown',handleActionKeydown);
   root.addEventListener('animationend',e=>{
     if(e.animationName!=='firered-npc-walk')return;
@@ -539,7 +541,7 @@ function wire(){
   document.querySelector('#modal-root').addEventListener('submit',handleModalSubmit);
 }
 function setActiveNavigation(){const active=(currentView==='town'||currentView==='hoenn')?'overview':currentView;document.querySelectorAll('[data-view]').forEach(x=>x.classList.toggle('active',x.dataset.view===active));}
-function navigate(view){if(!navViews.includes(view))return;currentView=view;searchTerm='';setActiveNavigation();document.querySelector('#crumb-current').textContent=viewLabels[view];render()}
+function navigate(view){if(!navViews.includes(view))return;if(view!=='people')hoveredPersonId=null;currentView=view;searchTerm='';setActiveNavigation();document.querySelector('#crumb-current').textContent=viewLabels[view];render()}
 function mapForTown(town){return TOWN_MAPS[town]?.mapId||''}
 function openTownOverworld(town){const mapName=mapForTown(town);if(!mapName)return;state.selectedTown=town;openMapScene(mapName)}
 function openMapScene(mapName,spawnTile=null,preserveReturn=false){
@@ -824,15 +826,81 @@ function renderNowCard(npc){const quote=memoryFor(npc);return `<div class="panel
 function memoryFor(npc){return npc.memories?.at(-1)||`${npc.name} is enjoying the day in ${npc.currentLocation}.`}
 function actionFor(npc){const h=Math.floor(state.minute/60);if(h<6||h>=22)return 'Resting at home';if(h>=9&&h<17&&npc.workLocation===npc.currentLocation)return 'At work';if(npc.isTrainer&&h>=15&&h<19)return 'Training with their team';return choose(['Catching up with a neighbor','Taking the scenic route','Running an errand','Looking after a Pokémon'],hash(npc.id+state.day+Math.floor(state.minute/30)))}
 function renderFeed(){return `<div class="panel feed-panel"><div class="panel-header"><div class="panel-title">World journal</div><div class="live-label"><span></span>LIVE FEED</div></div><div class="feed-list">${state.feed.slice(0,5).map(e=>`<div class="feed-item"><div class="feed-time">${formatClock(e.time)}</div><div class="feed-copy"><span class="feed-icon">${esc(e.icon||'·')}</span>${e.text}</div></div>`).join('')}</div></div>`}
+
+function peopleMiniPokemonSprite(name){
+ const map=window.PALLET_HEARTGOLD_OVERWORLD_GFX||{},raw=speciesKey(name);
+ let gfx=map[raw];
+ if(!Number.isInteger(gfx)){
+  const base=raw.replace(/^(alolan|galarian|hisuian|paldean)/,'').replace(/(alolan|galarian|hisuian|paldean|mega|gigantamax|gmax|totem|blaze|aqua|combat|white|black|origin|bloodmoon)$/,'');
+  gfx=map[base];
+ }
+ if(Number.isInteger(gfx)){
+  const src='hg-engine-HeartGold-Generations-Full-Version/data/graphics/overworlds/'+String(gfx).padStart(4,'0')+'.png';
+  return '<span class="people-mini-pokemon-sprite" role="img" aria-label="'+esc(name)+'" title="'+esc(name)+'" style="--people-mini-pokemon-sheet:url(\''+src+'\')"></span>';
+ }
+ return '<span class="people-mini-pokemon-fallback" role="img" aria-label="'+esc(name)+'" title="'+esc(name)+'">◒</span>';
+}
+function renderPeopleMiniProfile(n){
+ if(!n)return '<div class="section-panel empty-state">Hover over a person or trainer to preview their profile.</div>';
+ const stats=n.stats||{},region=String(n.currentRegion||(n.game==='emerald'?'hoenn':'kanto')).toUpperCase();
+ const location=n.currentLocation||n.home||n.region||'Unknown',team=Array.isArray(n.team)?n.team:[];
+ const teamHtml=team.length?team.slice(0,6).map((pokemon,i)=>{
+  const name=typeof pokemon==='string'?pokemon:(pokemon?.species||pokemon?.name||'Unknown Pokémon');
+  const level=Number(n.teamLevels?.[i]||n.teamPokemon?.[i]?.level)||5;
+  return '<div class="people-mini-team-card">'+peopleMiniPokemonSprite(name)+'<b>'+esc(name)+'</b><small>Lv. '+level+'</small></div>';
+ }).join(''):'<div class="people-mini-empty">No Pokémon are assigned to this trainer.</div>';
+ const awards=[
+  ['KANTO BADGES',badgeRowHTML(n.badges||[])],
+  ['HOENN BADGES',hoennBadgeRowHTML(n.badges||[])],
+  ['BATTLE FRONTIER',frontierBadgeRowHTML(n.badges||[])]
+ ].map(([label,html])=>'<div class="people-mini-award"><b>'+label+'</b>'+html+'</div>').join('');
+ const wellness=[['ENERGY',stats.energy],['MOOD',stats.mood],['SOCIAL',stats.social],['SKILL',stats.skill]].map(([label,value])=>{
+  const score=Math.max(0,Math.min(100,Number(value)||0));
+  return '<div class="people-mini-stat"><small>'+label+'</small><span class="meter"><span style="width:'+score+'%"></span></span><b>'+score+'</b></div>';
+ }).join('');
+ const source=n.source||{};
+ return '<div class="section-panel people-mini-profile">'+
+  '<div class="people-mini-hero">'+
+   '<div class="people-mini-overworld-stage">'+face(n,'people-mini-overworld-portrait')+'</div>'+
+   '<div class="people-mini-title"><div class="eyebrow">'+(n.isTrainer?'TRAINER':'RESIDENT')+' · '+region+'</div><h3>'+esc(n.name)+'</h3><p>'+esc(n.occupation||'Resident')+'</p></div>'+
+  '</div>'+
+  '<div class="people-mini-facts">'+
+   '<div><small>CURRENT LOCATION</small><b>'+esc(location)+'</b></div>'+
+   '<div><small>FAMILY / GROUP</small><b>'+esc(n.family||'Unassigned')+'</b></div>'+
+   '<div><small>TRAINER ID</small><b>'+esc(n.trainerId||profileTrainerId(n.id))+'</b></div>'+
+   '<div><small>PARTY</small><b>'+team.length+' / 6 Pokémon</b></div>'+
+  '</div>'+
+  '<div class="inspector-actions people-mini-actions"><button class="btn btn-dark btn-sm" data-action="full-profile" data-id="'+esc(n.id)+'">Full profile ↗</button><button class="btn btn-light btn-sm" data-action="edit-person" data-id="'+esc(n.id)+'">Edit</button><button class="btn btn-light btn-sm" data-action="ask-npc" data-id="'+esc(n.id)+'">✳ Ask</button><button class="btn btn-light btn-sm" data-action="remove-person" data-id="'+esc(n.id)+'">Remove</button></div>'+
+  '<div class="inspector-section"><h4>Pokémon party · '+team.length+'</h4><div class="people-mini-team-grid">'+teamHtml+'</div></div>'+
+  '<div class="inspector-section"><h4>Regional badges & symbols</h4><div class="people-mini-award-grid">'+awards+'</div></div>'+
+  '<div class="inspector-section"><h4>Wellbeing</h4><div class="people-mini-stats">'+wellness+'</div></div>'+
+  '<div class="source-note">'+esc(source.map||source.mapSection||'World data')+' · '+esc(source.graphicsId||'Overworld portrait')+'</div>'+
+ '</div>';
+}
+function peopleSortHeader(label,field){
+ const active=peopleSort===field,indicator=active?(peopleSortDirection==='asc'?'↑':'↓'):'↕';
+ return '<button type="button" class="people-sort-button '+(active?'active':'')+'" data-people-sort="'+field+'" aria-label="Sort by '+label+'" aria-sort="'+(active?(peopleSortDirection==='asc'?'ascending':'descending'):'none')+'">'+label+' <span>'+indicator+'</span></button>';
+}
+function handlePeoplePointerOver(e){
+ const row=e.target?.closest?.('.people-list .person-row');
+ if(!row||!root.contains(row)||row.contains(e.relatedTarget))return;
+ const id=String(row.dataset.id||'');
+ if(!id||id===String(hoveredPersonId||''))return;
+ hoveredPersonId=id;
+ root.querySelectorAll('.people-list .person-row.is-previewed').forEach(item=>item.classList.remove('is-previewed'));
+ row.classList.add('is-previewed');
+ const npc=state.npcs.find(person=>String(person.id)===id),inspector=root.querySelector('.person-inspector');
+ if(npc&&inspector)inspector.innerHTML=renderPeopleMiniProfile(npc);
+}
 function renderPeople(){
- const rows=filteredPeople(),selected=selectedNPC();
+ const rows=filteredPeople(),hovered=rows.find(n=>String(n.id)===String(hoveredPersonId)),selected=hovered||selectedNPC();
  const action='<div class="search-wrap"><input class="search-control" data-search placeholder="Find a resident, trainer, Pokémon or town…" value="'+esc(searchTerm)+'" /></div><select class="select-control" data-people-region aria-label="Filter current region">'+['All','Kanto','Hoenn'].map(x=>'<option '+(peopleRegion===x?'selected':'')+'>'+x+'</option>').join('')+'</select><select class="select-control" data-people-filter>'+['All','Residents','Trainers','Working','Resting'].map(x=>'<option '+(peopleFilter===x?'selected':'')+'>'+x+'</option>').join('')+'</select><button class="btn btn-dark btn-sm" data-action="new-person">+ Add person</button>';
  const residents=state.npcs.filter(n=>!n.isTrainer).length,trainers=state.npcs.filter(n=>n.isTrainer).length,emerald=state.npcs.filter(n=>n.game==='emerald').length;
- return header('KANTO & HOENN PEOPLE','Two regions. One living world.',state.npcs.length.toLocaleString()+' profiles · '+(state.npcs.length-emerald)+' FireRed · '+emerald+' Emerald · '+residents+' residents · '+trainers+' trainers.',action)+'<div class="people-layout"><div class="section-panel"><div class="list-head"><span>Person</span><span>Occupation</span><span>Current location</span><span>Mood</span><span>Team</span></div><div class="people-list">'+(rows.length?rows.map(n=>'<button class="person-row '+(state.selectedId===n.id?'selected':'')+'" data-action="select-person" data-id="'+esc(n.id)+'" type="button"><span class="person-name">'+face(n,'mini-portrait')+'<span><strong>'+esc(n.name)+'</strong><small>'+(n.isTrainer?'Trainer':'Resident')+' · '+String(n.currentRegion||'kanto').toUpperCase()+' · '+esc(n.family||'Unassigned')+'</small></span></span><span class="person-cell">'+esc(n.occupation)+'</span><span class="person-cell">'+esc(n.currentLocation||n.home||n.region||'Unknown')+'</span><span class="mood-cell"><span class="meter"><span style="width:'+(Number(n.stats?.mood)||0)+'%"></span></span>'+(Number(n.stats?.mood)||0)+'</span><span class="person-cell">'+(n.team?.length?'<span class="team-orb">◒</span> '+n.team.length:'—')+'</span></button>').join(''):'<div class="empty-state">No people match this search.</div>')+'</div><div class="panel-header"><span class="panel-subtitle">SHOWING '+rows.length+' OF '+state.npcs.length+'</span><span class="panel-subtitle">FIRERED + EMERALD SOURCE DATA</span></div></div><div class="person-inspector">'+renderInspector(selected)+'</div></div>';
+ return header('KANTO & HOENN PEOPLE','Two regions. One living world.',state.npcs.length.toLocaleString()+' profiles · '+(state.npcs.length-emerald)+' FireRed · '+emerald+' Emerald · '+residents+' residents · '+trainers+' trainers.',action)+'<div class="people-layout"><div class="section-panel"><div class="list-head"><span>Person</span>'+peopleSortHeader('Occupation','occupation')+peopleSortHeader('Current location','location')+'<span>Mood</span>'+peopleSortHeader('Team','team')+'</div><div class="people-list">'+(rows.length?rows.map(n=>'<button class="person-row '+(state.selectedId===n.id?'selected ':'')+(String(hoveredPersonId)===String(n.id)?'is-previewed':'')+'" data-action="select-person" data-id="'+esc(n.id)+'" type="button"><span class="person-name">'+face(n,'mini-portrait')+'<span><strong>'+esc(n.name)+'</strong><small>'+(n.isTrainer?'Trainer':'Resident')+' · '+String(n.currentRegion||'kanto').toUpperCase()+' · '+esc(n.family||'Unassigned')+'</small></span></span><span class="person-cell">'+esc(n.occupation)+'</span><span class="person-cell">'+esc(n.currentLocation||n.home||n.region||'Unknown')+'</span><span class="mood-cell"><span class="meter"><span style="width:'+(Number(n.stats?.mood)||0)+'%"></span></span>'+(Number(n.stats?.mood)||0)+'</span><span class="person-cell">'+(n.team?.length?'<span class="team-orb">◒</span> '+n.team.length:'—')+'</span></button>').join(''):'<div class="empty-state">No people match this search.</div>')+'</div><div class="panel-header"><span class="panel-subtitle">SHOWING '+rows.length+' OF '+state.npcs.length+'</span><span class="panel-subtitle">FIRERED + EMERALD SOURCE DATA</span></div></div><div class="person-inspector">'+renderPeopleMiniProfile(selected)+'</div></div>';
 }
 function filteredPeople(){
  const q=searchTerm.trim().toLowerCase();
- return state.npcs.filter(n=>{
+ const filtered=state.npcs.filter(n=>{
   const source=n.source||{},currentRegion=n.currentRegion||(n.game==='emerald'?'hoenn':'kanto');
   const haystack=[n.name,n.occupation,n.home,n.currentLocation,n.workLocation,source.region,source.map,source.mapSection,source.trainerId,...(n.traits||[]),...(n.team||[]),...(source.trainerParty||[]).map(p=>p.species)].join(' ').toLowerCase();
   if(q&&!haystack.includes(q))return false;
@@ -842,7 +910,17 @@ function filteredPeople(){
   if(peopleFilter==='Working'&&actionFor(n)!=='At work')return false;
   if(peopleFilter==='Resting'&&!actionFor(n).includes('Resting'))return false;
   return true;
- }).sort((a,b)=>a.name.localeCompare(b.name));
+ });
+ const value=n=>{
+  if(peopleSort==='occupation')return String(n.occupation||'');
+  if(peopleSort==='location')return String(n.currentLocation||n.home||n.region||'');
+  if(peopleSort==='team')return Number(n.team?.length)||0;
+  return String(n.name||'');
+ };
+ return filtered.sort((a,b)=>{
+  const av=value(a),bv=value(b),comparison=typeof av==='number'?av-bv:av.localeCompare(bv,undefined,{sensitivity:'base'});
+  return (peopleSortDirection==='desc'?-comparison:comparison)||String(a.name||'').localeCompare(String(b.name||''));
+ });
 }
 
 const TRAINER_SPECIAL_FRONT_PICS={
@@ -1328,6 +1406,16 @@ function handleChange(e){
  if(e.target.matches('[data-place-region]')){placeRegion=e.target.value;render();return}
 }
 function handleClick(e){
+ const sortButton=e.target.closest('[data-people-sort]');
+ if(sortButton){
+  const field=sortButton.dataset.peopleSort;
+  if(field){
+   if(peopleSort===field)peopleSortDirection=peopleSortDirection==='asc'?'desc':'asc';
+   else{peopleSort=field;peopleSortDirection='asc'}
+   hoveredPersonId=null;render();
+  }
+  return;
+ }
  const btn=e.target.closest('[data-action],[data-view]');if(!btn)return;
  if(btn.dataset.view){navigate(btn.dataset.view);return}
  const action=btn.dataset.action;
