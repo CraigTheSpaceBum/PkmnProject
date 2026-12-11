@@ -581,7 +581,7 @@ function render(){
  document.body.classList.toggle('map-experience-active',currentView==='town'||currentView==='hoenn');
  const hoennViewport=root.querySelector('.hoenn-stage-scroll');
  if(hoennViewport?.dataset.hoennMap)state.hoennMapScroll={map:hoennViewport.dataset.hoennMap,left:hoennViewport.scrollLeft,top:hoennViewport.scrollTop};
- const camera=root.querySelector('.world-map-camera');
+ const camera=root.querySelector('.world-map-camera[data-camera-kind="firered"]');
  if(camera&&camera.dataset.mapName)state.mapCameraScroll={map:camera.dataset.mapName,left:camera.scrollLeft,top:camera.scrollTop};
  document.querySelector('#nav-people-count').textContent=state.npcs.length;
  document.querySelector('#nav-place-count').textContent=catalog.places.length;
@@ -601,7 +601,7 @@ function renderWorldMapInspector(config){
    '<div class="world-map-inspector-topline"><span class="world-map-inspector-eyebrow">'+esc(config.regionLabel)+'</span><small id="world-map-clock">DAY '+String(state.day).padStart(2,'0')+' · '+formatClock(state.minute)+'</small></div>'+
    '<h1>'+esc(config.title)+' overworld</h1>'+
    '<p>'+config.description+'</p>'+
-   '<div class="world-map-inspector-meta">'+config.mapInfo+'</div>'+
+   '<div class="world-map-inspector-meta"><span>'+config.mapInfo+'</span><span class="world-map-live-label"><i></i>'+(state.running?'WORLD SIMULATION LIVE':'WORLD PAUSED')+'</span></div>'+
    '<div class="world-map-inspector-actions"><button class="world-map-overview-btn" data-action="back-overview">← Regional overview</button>'+returnControl+'</div>'+
    '<div class="world-map-simulation-controls"><div class="clock-controls">'+speedButtons+'</div><button class="btn '+(state.running?'btn-light':'btn-lime')+' btn-sm" data-action="toggle-run">'+(state.running?'Ⅱ Pause':'▶ Resume')+'</button></div>'+
    '<div class="world-map-zoom-controls"><span>MAP ZOOM</span><button type="button" data-action="map-zoom-out" aria-label="Zoom out">−</button><strong data-map-zoom-value>'+Math.round(mapZoomValue()*100)+'%</strong><button type="button" data-action="map-zoom-in" aria-label="Zoom in">+</button><button type="button" data-action="map-zoom-reset" title="Reset zoom">Reset</button></div>'+
@@ -1998,7 +1998,7 @@ function syncHoennSimulationControls(){
   button.classList.toggle('btn-light',running);button.classList.toggle('btn-lime',!running);
   button.textContent=running?'Ⅱ Pause':'▶ Resume';
  });
- root.querySelectorAll('.hoenn-overworld-layout .town-live-label').forEach(label=>{
+ root.querySelectorAll('.world-map-live-label').forEach(label=>{
   label.innerHTML='<i></i>'+(running?'WORLD SIMULATION LIVE':'WORLD PAUSED');
  });
  root.querySelectorAll('[data-action="speed"]').forEach(button=>button.classList.toggle('active',Number(button.dataset.speed)===Number(state.speed)));
