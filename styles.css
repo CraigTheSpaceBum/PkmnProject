@@ -1303,3 +1303,18 @@ button.dex-evolution-node:hover,button.dex-evolution-node:focus-visible{border-c
  box-shadow:none!important;
 }
 
+
+
+/* People & Trainers: preserve transparent NPC sprite pixels in list portraits. */
+.people-list .mini-portrait,
+.people-list .mini-portrait .sprite-frame,
+.people-list .mini-portrait img {
+  background-color: transparent !important;
+}
+
+/* HeartGold follower sheets are 8 vertically stacked 32px frames.
+   Frame 0 faces away; frame 2 faces the viewer (down in the overworld). */
+.people-mini-pokemon-sprite {
+  background-position: center 28.5714286% !important;
+  filter: url('assets/sprites/heartgold-overworld-transparent-filter.svg?v=20261211-mini-pokemon-alpha#remove-green-background');
+}
