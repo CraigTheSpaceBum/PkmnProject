@@ -811,3 +811,32 @@ button.dex-evolution-node:hover,button.dex-evolution-node:focus-visible{border-c
   align-items:start;
   gap:6px 3px;
 }
+
+
+/* Rendering corrections: single sprite frame, fixed 3×2 party slots, and consistent eight-wide badges. */
+.pokemon-sprite-sheet{display:inline-block;width:100%;height:100%;background-image:var(--pokemon-sprite);background-repeat:no-repeat;background-position:left center;background-size:200% 100%;image-rendering:pixelated;flex:none}
+.pokemon-art .pokemon-sprite-sheet{width:58px;height:58px}
+.pokemon-catalog-sprite{width:58px;height:58px}
+.npc-party-art .pokemon-sprite-sheet{width:58px;height:58px}
+.dex-form-card .dex-form-sprite{width:54px;height:54px;flex:none}
+.dex-evolution-node .dex-evolution-sprite{width:54px;height:54px;flex:none}
+.dex-art-frame .dex-main-sprite-sheet{display:block;width:100%;height:188px;background-image:var(--pokemon-sprite);background-size:200% 100%;background-position:left center;background-repeat:no-repeat;image-rendering:pixelated}
+.dex-art-frame .dex-main-shiny-sprite{display:block;width:100%;height:188px;object-fit:contain;image-rendering:pixelated}
+.npc-pokemon-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+.npc-pokemon-grid>.npc-pokemon-card{min-width:0;height:100%}
+.npc-pokemon-empty-slot{display:grid;align-content:center;justify-items:center;gap:7px;min-height:180px;border-style:dashed;background:#f8f8f2;color:#8d9888;text-align:center}
+.npc-empty-slot-mark{width:32px;height:32px;display:grid;place-items:center;border:1px dashed #cbd2c2;border-radius:50%;color:#a0aa96;font-size:20px}
+.npc-pokemon-empty-slot strong{font-size:10px;color:#788575}
+.npc-pokemon-empty-slot small,.npc-pokemon-empty-slot span{font-size:8px;color:#a0a99a}
+.npc-profile-section .npc-profile-awards .badge-row.kanto-badge-row,.npc-profile-section .npc-profile-awards .badge-row.hoenn-badge-row,.npc-profile-section .npc-profile-awards .badge-row.frontier-badge-row,.badge-row.kanto-badge-row,.badge-row.hoenn-badge-row,.badge-row.frontier-badge-row{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));align-items:start;gap:6px 3px}
+.npc-profile-awards .badge-display-item{gap:4px}
+.npc-profile-awards .badge-display-item small{font-size:7px;line-height:1.15}
+.npc-profile-award-group .badge-icon,.npc-profile-award-group .hoenn-badge,.npc-profile-award-group .frontier-symbol{display:inline-block;width:22px;height:22px;border:0!important;border-radius:0!important;background-color:transparent!important;box-shadow:none!important;vertical-align:middle}
+.npc-profile-award-group .hoenn-badge{background-size:800% 100%}
+.npc-profile-award-group .frontier-symbol{background-size:100% 700%}
+.npc-profile-award-group .badge-icon.earned,.npc-profile-award-group .hoenn-badge.earned,.npc-profile-award-group .frontier-symbol.earned{opacity:1;filter:none}
+.npc-profile-award-group .badge-icon.unearned,.npc-profile-award-group .hoenn-badge.unearned,.npc-profile-award-group .frontier-symbol.unearned{opacity:.28;filter:grayscale(1)}
+.npc-profile-trainer{padding:3px;background:#e9eddf}
+.npc-profile-trainer img{position:relative;z-index:1;width:100%;height:100%;object-fit:contain;image-rendering:pixelated;background:transparent}
+@media(max-width:980px){.npc-pokemon-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.npc-pokemon-grid{grid-template-columns:minmax(0,1fr)}}
