@@ -1111,7 +1111,8 @@ function getHoennTile(ts,id,pal,transparentZero=false){
  for(let y=0;y<8;y++)for(let x=0;x<8;x++){
   const columns=ts.tileColumns||16,src=((Math.floor(id/columns)*8+y)*ts.sheetWidth+(id%columns)*8+x)*4,dst=(y*8+x)*4;
   if(src+3>=ts.pixels.length||!ts.pixels[src+3])continue;
-  const rawIndex=ts.pixels[src],index=rawIndex<=15?rawIndex:Math.max(0,Math.min(15,Math.round(rawIndex/17)));
+  // Emerald's 4-bit tiles.png files use a reversed grayscale PLTE: white is palette index 0 and black is index 15.
+  const rawIndex=ts.pixels[src],index=Math.max(0,Math.min(15,Math.round((255-rawIndex)/17)));
   if(transparentZero&&index===0)continue;
   const rgb=palette[index]||[rawIndex,rawIndex,rawIndex];
   data.data[dst]=rgb[0]||0;data.data[dst+1]=rgb[1]||0;data.data[dst+2]=rgb[2]||0;data.data[dst+3]=255;
