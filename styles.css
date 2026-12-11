@@ -1474,3 +1474,10 @@ body.map-experience-active .hoenn-stage-scroll{padding:0}
 .world-map-inspector [data-world-map-connections-section][hidden]{display:none}
 /* Hoenn is an island region: exposed atlas space is ocean, not Kanto's checkerboard transparency. */
 .hoenn-map-atlas{background-color:#4f6fd0!important}
+
+
+/* Sevii route markers share the same hit targets and hover affordance as Kanto routes. */
+.map-route.sevii-map-route{cursor:pointer}
+.map-route.sevii-map-route .route-label{font-size:7px;letter-spacing:.15px}
+.map-route.sevii-map-route:hover .route-halo,
+.map-route.sevii-map-route:focus-visible .route-halo{r:10;opacity:1}
