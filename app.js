@@ -590,8 +590,11 @@ function makeEmeraldSpriteTransparent(src){
    try{
     const canvas=document.createElement('canvas');canvas.width=image.naturalWidth;canvas.height=image.naturalHeight;
     const ctx=canvas.getContext('2d',{willReadFrequently:true});ctx.drawImage(image,0,0);
-    const frame=ctx.getImageData(0,0,canvas.width,canvas.height),data=frame.data;
-    const key=[data[0],data[1],data[2]];
+    const frame=ctx.getImageData(0,0,canvas.width,canvas.height),data=frame.data,edgeColors=new Map();
+    const countEdge=(x,y)=>{const i=(y*canvas.width+x)*4;if(data[i+3]===0)return;const key=data[i]+','+data[i+1]+','+data[i+2];edgeColors.set(key,(edgeColors.get(key)||0)+1)};
+    for(let x=0;x<canvas.width;x++){countEdge(x,0);if(canvas.height>1)countEdge(x,canvas.height-1)}
+    for(let y=1;y<canvas.height-1;y++){countEdge(0,y);if(canvas.width>1)countEdge(canvas.width-1,y)}
+    const key=(edgeColors.size?[...edgeColors.entries()].sort((a,b)=>b[1]-a[1])[0][0]:'0,0,0').split(',').map(Number);
     for(let i=0;i<data.length;i+=4)if(data[i]===key[0]&&data[i+1]===key[1]&&data[i+2]===key[2])data[i+3]=0;
     ctx.putImageData(frame,0,0);resolve(canvas.toDataURL('image/png'));
    }catch(error){resolve(src)}
@@ -617,6 +620,7 @@ function auditNpcOverworldSprites(){
    const avatar=String(npc?.avatar||'');
    const fallback=avatar.startsWith('assets/sprites/people/')?avatar:(String(npc?.game||npc?.source?.game||'').toLowerCase().includes('emerald')?'pokeemerald/graphics/object_events/pics/people/man_1.png':'assets/sprites/people/man.png');
    el.style.setProperty('--sprite',`url('${fallback}')`);
+   if(fallback.includes('pokeemerald/graphics/object_events/'))makeEmeraldSpriteTransparent(fallback).then(url=>{if(el.isConnected)el.style.setProperty('--sprite',`url(\"${url}\")`)});
    const fallbackFrame=spriteFrame(fallback,null)||[16,32,160,32];
    el.style.setProperty('--sheet-w',`${fallbackFrame[2]/Math.max(1,fallbackFrame[0])*100}%`);
   };
