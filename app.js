@@ -1178,10 +1178,25 @@ function renderPlaces(){
  }).join('')+'</div></div>';
 }
 
+function normalizeHoennMapKey(value){return String(value||'').replace(/^MAP_/i,'').replace(/[^a-z0-9]/gi,'').toLowerCase()}
 function resolveHoennPlace(mapRef){
- const norm=value=>String(value||'').replace(/^MAP_/i,'').replace(/[^a-z0-9]/gi,'').toLowerCase();
- const key=norm(mapRef);if(!key)return null;
- return (catalog.emeraldPlaces||[]).find(place=>norm(place.id)===key||norm(place.name)===key)||null;
+ const key=normalizeHoennMapKey(mapRef);if(!key)return null;
+ return (catalog.emeraldPlaces||[]).find(place=>normalizeHoennMapKey(place.id)===key||normalizeHoennMapKey(place.name)===key)||null;
+}
+function prettyHoennMapName(value){
+ return String(value||'').replace(/^MAP_/i,'').split('_').filter(Boolean).map(part=>/^\d+[A-Z]$/i.test(part)?part.toUpperCase():part.charAt(0).toUpperCase()+part.slice(1).toLowerCase()).join(' ');
+}
+async function ensureHoennPlace(mapRef){
+ const existing=resolveHoennPlace(mapRef);if(existing)return existing;
+ const key=normalizeHoennMapKey(mapRef);if(!key)return null;
+ const groups=await hoennMapGroupsPromise;
+ const names=Object.values(groups||{}).filter(Array.isArray).flat();
+ const mapName=names.find(name=>normalizeHoennMapKey(name)===key);if(!mapName)return null;
+ const baseId=mapName.split('_')[0],base=resolveHoennPlace(baseId),name=prettyHoennMapName(mapName);
+ const place={id:mapName,name,district:base?.district||base?.name||name,region:'Hoenn',game:'emerald',mapSection:base?.mapSection||'',connections:[]};
+ catalog.emeraldPlaces.push(place);
+ if(!catalog.places.some(item=>item.id===place.id))catalog.places.push(place);
+ return place;
 }
 function openHoennScene(mapId,arrival=null,preserveReturn=false){
  const place=resolveHoennPlace(mapId);if(!place){toast('That Emerald map is not available in the map catalogue.');return false}
@@ -1191,8 +1206,9 @@ function openHoennScene(mapId,arrival=null,preserveReturn=false){
  currentView='hoenn';searchTerm='';setActiveNavigation();
  document.querySelector('#crumb-current').textContent=place.name.toUpperCase()+' · HOENN';render();persist();return true;
 }
-function enterHoennWarp(button){
- const target=resolveHoennPlace(button.dataset.targetHoennMap);if(!target)return;
+async function enterHoennWarp(button){
+ const target=await ensureHoennPlace(button.dataset.targetHoennMap);
+ if(!target){toast('The destination map is not present in the Emerald map index.');return}
  state.hoennMapReturn={map:state.selectedHoennMap,x:Number(button.dataset.sourceX)||0,y:Number(button.dataset.sourceY)||0};
  openHoennScene(target.id,{warpIndex:Number(button.dataset.targetWarp)||0},true);
 }
@@ -1202,6 +1218,7 @@ function returnHoennWarp(){
  openHoennScene(back.map,{x:Number(back.x)||0,y:Number(back.y)||0},true);
 }
 const hoennLayoutsPromise=fetch('./pokeemerald/data/layouts/layouts.json').then(r=>{if(!r.ok)throw new Error('Emerald layouts unavailable');return r.json()});
+const hoennMapGroupsPromise=fetch('./pokeemerald/data/maps/map_groups.json').then(r=>{if(!r.ok)throw new Error('Emerald map index unavailable');return r.json()});
 const hoennMapJsonCache=new Map(),hoennTileSetCache=new Map(),hoennRenderedTileCache=new Map();
 const HOENN_OUTDOOR_MAPS=new Set(['BattleFrontier_OutsideWest','BattleFrontier_OutsideEast','FarawayIsland_Entrance','BirthIsland_Exterior','NavelRock_Exterior']);
 async function loadHoennMapJson(id){
@@ -1254,9 +1271,10 @@ function renderHoennWarpButtons(map,mapId,width,height){
  return (map.warp_events||[]).map(warp=>{
   const x=Number(warp.x),y=Number(warp.y),target=String(warp.dest_map||'');
   if(!target||!Number.isInteger(x)||!Number.isInteger(y)||x<0||y<0||x>=width||y>=height)return '';
-  const destination=resolveHoennPlace(target);if(!destination)return '';
+  if(!/^MAP_/i.test(target)||target==='MAP_DYNAMIC')return '';
+  const destination=resolveHoennPlace(target),targetId=destination?.id||target,label=destination?.name||prettyHoennMapName(target);
   const signature=x+','+y+','+target+','+warp.dest_warp_id;if(seen.has(signature))return '';seen.add(signature);
-  return '<button class="world-map-door hoenn-world-map-door" type="button" data-action="enter-hoenn-warp" data-target-hoenn-map="'+esc(destination.id)+'" data-target-warp="'+esc(warp.dest_warp_id||0)+'" data-source-x="'+x+'" data-source-y="'+y+'" style="left:'+(x*32)+'px;top:'+(y*32)+'px" aria-label="Enter '+esc(destination.name)+'" title="Enter '+esc(destination.name)+'"><span>↗</span></button>';
+  return '<button class="world-map-door hoenn-world-map-door" type="button" data-action="enter-hoenn-warp" data-target-hoenn-map="'+esc(targetId)+'" data-target-warp="'+esc(warp.dest_warp_id||0)+'" data-source-x="'+x+'" data-source-y="'+y+'" style="left:'+(x*32)+'px;top:'+(y*32)+'px" aria-label="Enter '+esc(label)+'" title="Enter '+esc(label)+'"><span>↗</span></button>';
  }).join('');
 }
 function setupHoennMapCamera(stage,mapId,map){
