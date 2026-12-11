@@ -110,7 +110,7 @@ const spriteFrame = (avatar, sourceRef=null) => {
  const graphicsKey=String(graphicsId).replace(/^OBJ_EVENT_GFX_/i,'').toUpperCase();
  const source=String(avatar||'').replace(/\\\\/g,'/');
  const sourceGame=String(sourceRef?.game||sourceRef?.source?.game||'').toLowerCase();
- const isEmeraldSource=sourceGame.includes('emerald')||source.toLowerCase().includes('/pokeemerald/');
+ const isEmeraldSource=sourceGame.includes('emerald')||source.toLowerCase().includes('pokeemerald/');
  // FireRed and Emerald reuse IDs such as LITTLE_GIRL and WOMAN_1, but the
  // games' PNG sheets can have different widths. Never cross-apply frame data.
  if(isEmeraldSource&&graphicsKey==='VAR_0')return [16,32,144,32]; // RS Brendan walking.png has 9 frames.
@@ -554,7 +554,7 @@ function mergeSavedHoennRivalProfiles(npcs,baseNpcs){
  for(const event of [...(canonical.source?.events||[]),...rivals.flatMap(npc=>npc.source?.events||[])]){
   const key=event.actorId||event.id||[event.map,event.localId,event.script,event.flag].join('|');eventMap.set(key,event);
  }
- const merged={...canonical,...primary,id:canonical.id,name:'Brendan',occupation:'Rival',game:'emerald',avatar:canonical.avatar,
+ const merged={...canonical,...primary,id:canonical.id,name:'Brendan',occupation:'Rival',game:'emerald',avatar:canonical.avatar,isTrainer:true,trainerFrontPic:'pokeemerald/graphics/trainers/front_pics/brendan_rs.png',
   source:{...(primary.source||{}),...(canonical.source||{}),events:[...eventMap.values()],eventCount:eventMap.size,
    eventIds:[...eventMap.values()].map(event=>event.actorId||event.id).filter(Boolean)},
   memories:[...new Set([...(canonical.memories||[]),...rivals.flatMap(npc=>npc.memories||[])])]};
