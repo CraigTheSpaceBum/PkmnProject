@@ -1080,7 +1080,11 @@ function openPersonProfile(id){
  const source=npc.source||{},mapName=npc.currentMap||source.map||'',mapTitle=catalog.worldMaps?.[mapName]?.displayName||source.region||npc.currentLocation||npc.home||'Unknown area';
  const isTrainer=isBattleTrainer(npc),profileId=npc.trainerId||profileTrainerId(npc.id);
  const sourceRows=[['NPC trainer ID',profileId],['Battle trainer ID',source.trainerId||'No original battle ID'],['Source game',source.game||(npc.game==='emerald'?'Pokémon Emerald':'Pokémon FireRed')],['Map',source.map||npc.currentMap||'Custom profile'],['Current region',npc.currentRegion==='hoenn'?'Hoenn':'Kanto'],['Map ID',source.mapId||'—'],['Event / local ID',source.localId||'—'],['Sprite graphic',source.graphicsId||'Custom sprite'],['Tile position',Number.isFinite(Number(source.x))?`${source.x}, ${source.y} · elevation ${source.elevation??'—'}`:'Not specified'],['Movement',source.movementType||'Simulation routine'],['Movement range',source.movementRangeX!=null?`${source.movementRangeX} × ${source.movementRangeY??0} tiles`:'Not specified'],['Event script',source.script||'—'],['Event flag',source.flag||'—']];
- const statRows=Object.entries({Energy:npc.stats?.energy??0,Mood:npc.stats?.mood??0,Social:npc.stats?.social??0,Skill:npc.stats?.skill??0}).map(([label,value])=>`<div class="stat-line"><span>${label}</span><span class="meter"><span style="width:${Math.max(0,Math.min(100,Number(value)||0))}%"></span></span><em>${Number(value)||0}</em></div>`).join('');
+ const wellbeingStats={Hunger:npc.stats?.hunger??75,Energy:npc.stats?.energy??75,Mood:npc.stats?.mood??75,Social:npc.stats?.social??65,Skill:npc.stats?.skill??60};
+ const statRows=Object.entries(wellbeingStats).map(([label,value])=>{const v=Math.max(0,Math.min(100,Number(value)||0)),tone=v>60?'good':v>30?'mid':'low',status=label==='Hunger'?(v>60?'Well-fed & satiated':v>30?'Peckish':'Hungry'):label==='Energy'?(v>60?'Wide awake & rested':v>30?'Moderate energy':'Drowsy / tired'):label==='Mood'?(v>75?'Joyful & confident':v>40?'Content':'Downcast / upset'):label==='Social'?(v>70?'Connected & outgoing':v>40?'Satisfied':'Lonely / solitary'):(v>80?'Master tactician':v>50?'Experienced':'Apprentice');return '<div class="npc-vital-card"><div class="npc-vital-top"><b>'+label+'</b><strong>'+v+'%</strong></div><div class="npc-vital-track"><i class="'+tone+'" style="width:'+v+'%"></i></div><small>'+status+'</small><button type="button" data-action="wellbeing-'+label.toLowerCase()+'" data-id="'+esc(npc.id)+'">'+({Hunger:'🍽 Feed +20',Energy:'💤 Rest +25',Mood:'✨ Cheer +15',Social:'💬 Socialize +15',Skill:'⚔ Train +10'}[label])+'</button></div>'}).join('');
+ const inventoryItems=(npc.items||[]).map((name,index)=>{const item=findItemRecord(name),icon=item?.icon||'',label=formatItem(String(item?.name||name).replace(/_/g,' '));return '<div class="npc-inventory-item"><span class="npc-inventory-icon">'+(icon?'<img src="'+esc(icon)+'" alt="" loading="lazy">':'◇')+'</span><b>'+esc(label)+'</b><button type="button" data-action="use-inventory-item" data-id="'+esc(npc.id)+'" data-index="'+index+'">Use</button></div>'}).join('');
+ const itemOptions=(catalog.items||[]).map(item=>'<option value="'+esc(item.name)+'">'+esc(formatItem(item.name))+'</option>').join('');
+ const inventoryHTML='<section class="npc-profile-section npc-profile-inventory"><div class="npc-profile-section-head"><h4>Carried bag & items</h4><span>'+(npc.items||[]).length+' ITEMS</span></div><div class="npc-inventory-grid">'+(inventoryItems||'<div class="compact-empty">No items in this NPC’s bag yet.</div>')+'</div><div class="npc-inventory-give"><select class="select-control" data-profile-item-select aria-label="Choose an item to give"><option value="">Choose an item…</option>'+itemOptions+'</select><button class="btn btn-dark btn-sm" type="button" data-action="give-inventory-item" data-id="'+esc(npc.id)+'">＋ Give item</button><button class="btn btn-light btn-sm" type="button" data-action="edit-person" data-id="'+esc(npc.id)+'">Edit bag</button></div></section>';
  const memories=(npc.memories||[]).slice(-5).reverse();
 
  const gameKey = String(npc.game || source.game || 'firered').toLowerCase();
@@ -1122,16 +1126,14 @@ function openPersonProfile(id){
      <div class="npc-character-box"><small>Family & relationships</small><p>${familyDetails}</p><p style="margin-top:7px">${npc.family?'Assigned household':'No family group has been assigned.'}</p></div>
     </div>
    </section>
-   <section class="npc-profile-section npc-profile-wellbeing">
-    <div class="npc-profile-section-head"><h4>Wellbeing</h4><span>SIMULATION STATUS</span></div>
-    <div class="npc-profile-wellbeing-grid">${statRows}</div>
-   </section>
+   <section class="npc-profile-section npc-profile-wellbeing"><div class="npc-profile-section-head"><h4>Wellbeing & vital stats</h4><span>HUNGER · ENERGY · MOOD · SOCIAL · SKILL</span></div><div class="npc-vital-grid">${statRows}</div></section>
   </div>
   <section class="npc-profile-section">
    <div class="npc-profile-section-head"><h4>Pokémon party</h4><span>${npc.team?.length||0} ON RECORD</span></div>
    ${renderNpcPokemon(npc)}
    ${renderNpcPcStorage(npc)}
   </section>
+  ${inventoryHTML}
   <section class="npc-profile-section">
    <div class="npc-profile-section-head"><h4>Trainer record & awards</h4><span>${(npc.badges||[]).length} EARNED AWARDS</span></div>
    <div class="npc-profile-awards">

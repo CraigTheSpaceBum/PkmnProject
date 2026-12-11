@@ -922,3 +922,17 @@ button.dex-evolution-node:hover,button.dex-evolution-node:focus-visible{border-c
   .npc-pokemon-grid { grid-template-columns: minmax(0, 1fr); }
   .npc-pokemon-card { height: auto !important; min-height: 0 !important; }
 }
+
+/* NPC profile wellbeing and carried inventory, aligned with the reference UI. */
+.npc-profile-wellbeing .npc-vital-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px}
+.npc-vital-card{display:flex;flex-direction:column;gap:8px;min-width:0;padding:12px;border:1px solid var(--line,#ddded4);border-radius:10px;background:var(--surface-soft,#fbfbf7)}
+.npc-vital-top{display:flex;align-items:center;justify-content:space-between;gap:6px;font-size:12px}.npc-vital-top strong{font:700 12px var(--mono);font-variant-numeric:tabular-nums}
+.npc-vital-track{height:8px;overflow:hidden;border-radius:99px;background:#eae9e1}.npc-vital-track i{display:block;height:100%;border-radius:99px}.npc-vital-track i.good{background:#10a36a}.npc-vital-track i.mid{background:#e3a32b}.npc-vital-track i.low{background:#e15a62}
+.npc-vital-card>small{min-height:26px;color:var(--muted,#7c857c);font-size:10px;line-height:1.35}.npc-vital-card>button{margin-top:auto;padding:6px 7px;border:1px solid var(--line,#ddded4);border-radius:6px;background:#fff;color:var(--ink,#14211e);font:600 9px var(--mono);cursor:pointer}
+.npc-profile-inventory .npc-inventory-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.npc-inventory-item{display:flex;align-items:center;gap:8px;min-width:0;padding:8px;border:1px solid var(--line,#ddded4);border-radius:8px;background:var(--surface-soft,#fbfbf7)}
+.npc-inventory-icon{display:grid;place-items:center;flex:0 0 28px;width:28px;height:28px;color:var(--muted,#7c857c);font-size:17px}.npc-inventory-icon img{width:24px;height:24px;object-fit:contain;image-rendering:pixelated}
+.npc-inventory-item>b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:11px}.npc-inventory-item button{padding:4px 7px;border:1px solid var(--line,#ddded4);border-radius:5px;background:#fff;font:9px var(--mono);cursor:pointer}
+.npc-inventory-give{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}.npc-inventory-give .select-control{flex:1;min-width:180px}
+@media(max-width:980px){.npc-profile-wellbeing .npc-vital-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.npc-profile-inventory .npc-inventory-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:560px){.npc-profile-wellbeing .npc-vital-grid,.npc-profile-inventory .npc-inventory-grid{grid-template-columns:1fr}}
