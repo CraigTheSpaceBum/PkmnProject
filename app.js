@@ -521,10 +521,10 @@ function applyStevenChampionRecord(npc){
  return npc;
 }
 function hoennActorIdentity(actor){return String(actor?.name||'').split(' · ')[0].trim().toLowerCase().replace(/[’']/g,'').replace(/\s+/g,' ');}
-function isGenericHoennNpcName(name){return /^(old man|old woman|man\s*\d*|woman\s*\d*|little boy|little girl|ninja boy|school kid(?: m| f)?|rich boy|rich girl|expert [mf]|pok[eé]fan [mf]|black belt|beauty|camper|picnicker|youngster|lass|bug catcher|fisherman|swimmer [mf]|tuber [mf]|aqua grunt\d*|magma grunt\d*|aqua poochyena|magma poochyena|birchs bag)$/i.test(name);}
+function isMergeableHoennIdentity(name){return new Set(['prof. birch','mom','rival mom','rival sibling','wally','wallys mom','wallys dad','norman','mr stone','briney','capt stern','scott','archie','maxie','wattson','steven stone','wallace','gabby battle6','ty battle6','tate & liza']).has(name);}
 function mergeHoennRepeatedActors(actors){
  const input=actors||[],groups=new Map();
- for(const actor of input){const identity=hoennActorIdentity(actor),avatar=String(actor.avatar||'');if(!identity||!avatar||isGenericHoennNpcName(identity))continue;const key=identity+'|'+avatar;if(!groups.has(key))groups.set(key,[]);groups.get(key).push(actor);}
+ for(const actor of input){const identity=hoennActorIdentity(actor),avatar=String(actor.avatar||'');if(!identity||!avatar||!isMergeableHoennIdentity(identity))continue;const key=identity+'|'+avatar;if(!groups.has(key))groups.set(key,[]);groups.get(key).push(actor);}
  const mergedIds=new Set(),merged=[];
  for(const group of groups.values()){
   if(group.length<2)continue;
