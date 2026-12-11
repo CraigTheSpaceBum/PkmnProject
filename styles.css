@@ -1082,3 +1082,81 @@ button.dex-evolution-node:hover,button.dex-evolution-node:focus-visible{border-c
  .npc-party-move-grid{gap:3px}.npc-party-move{padding:5px 2px;min-height:44px}.npc-party-move>b{font-size:7px}
  .npc-party-progress-row{grid-template-columns:20px minmax(24px,1fr) auto;gap:4px}.npc-party-progress-row>span{font-size:6px}
 }
+
+/* Three-column trainer record: badges, ribbon archive and trainer statistics. */
+.npc-profile-modal{width:min(1080px,98vw)}
+.npc-trainer-record-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.22fr) minmax(0,.9fr);gap:9px;margin-top:10px;align-items:start}
+.npc-trainer-record-column{min-width:0;padding:9px;border:1px solid #e7e9df;border-radius:9px;background:#fbfaf5}
+.npc-trainer-record-column-head{display:flex;justify-content:space-between;align-items:center;gap:7px;margin-bottom:8px}
+.npc-trainer-record-column-head>b{color:#53634f;font:700 8px var(--mono);letter-spacing:.3px}
+.npc-trainer-record-column-head>small{color:#9ca494;font:7px var(--mono);white-space:nowrap}
+.npc-trainer-award-column .npc-profile-awards{grid-template-columns:1fr;gap:7px;margin-top:0}
+.npc-trainer-award-column .npc-profile-award-group{padding:7px}
+.npc-trainer-award-column .badge-row.kanto-badge-row,.npc-trainer-award-column .badge-row.hoenn-badge-row,.npc-trainer-award-column .badge-row.frontier-badge-row{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px 3px}
+.npc-trainer-award-column .badge-display-item small{font-size:7px}
+.npc-trainer-award-column .npc-profile-award-title{font-size:8px}
+.npc-ribbon-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:5px}
+.npc-ribbon-tile{display:grid;justify-items:center;align-content:start;gap:2px;min-width:0;min-height:55px;padding:4px 2px;border:1px solid #e8e9e1;border-radius:7px;background:#f2f3ec;color:#687566;cursor:pointer}
+.npc-ribbon-tile svg{width:26px;height:27px;overflow:visible;opacity:.42;filter:grayscale(1)}
+.npc-ribbon-tile small{display:block;max-width:100%;font:6px/1.15 var(--mono);text-align:center;overflow-wrap:anywhere;color:#879184}
+.npc-ribbon-tile>b{font:7px var(--mono);color:#9aa294}
+.npc-ribbon-tile.has-ribbon{border-color:#d7dfc9;background:#f8faef}
+.npc-ribbon-tile.has-ribbon svg{opacity:1;filter:none}
+.npc-ribbon-tile.has-ribbon>b{color:#577443}
+.npc-ribbon-help{margin:8px 0 0;color:#929b8c;font-size:8px;line-height:1.45}
+.npc-trainer-wallet{display:grid;gap:4px;padding:9px;border:1px solid #e6e9de;border-radius:7px;background:#f5f6ef;margin-bottom:8px}
+.npc-trainer-wallet small,.npc-trainer-metric small{color:#97a08f;font:7px var(--mono);letter-spacing:.35px;text-transform:uppercase}
+.npc-trainer-wallet b{color:#405342;font:700 14px var(--mono);font-variant-numeric:tabular-nums}
+.npc-trainer-metric-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+.npc-trainer-metric{display:grid;gap:4px;min-width:0;padding:7px 6px;border:1px solid #eaebe4;border-radius:7px;background:#fffefa}
+.npc-trainer-metric b{color:#53634f;font:700 12px var(--mono);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.npc-ribbon-detail-head{display:flex;align-items:center;gap:12px;margin-bottom:12px;padding:9px;border:1px solid #e8eadf;border-radius:8px;background:#f7f8f1}
+.npc-ribbon-detail-icon{width:40px;height:40px;flex:none}
+.npc-ribbon-detail-head>div{display:grid;gap:3px}
+.npc-ribbon-detail-head b{color:#4d604a;font-size:11px}
+.npc-ribbon-detail-head small{color:#929c8d;font-size:9px}
+.npc-ribbon-owner-list{display:grid;gap:7px}
+.npc-ribbon-owner-row{display:flex;align-items:center;gap:10px;padding:8px;border:1px solid #e8eae2;border-radius:8px;background:#fffefa}
+.npc-ribbon-owner-art{display:grid;place-items:center;width:48px;height:48px;flex:none;border-radius:8px;background:#f0f2e9}
+.npc-ribbon-owner-sprite{width:44px;height:44px;object-fit:contain;image-rendering:pixelated}
+.npc-ribbon-owner-info{display:grid;gap:4px;min-width:0}
+.npc-ribbon-owner-info b{color:#465845;font-size:10px}
+.npc-ribbon-owner-info small{color:#929b8c;font:8px var(--mono)}
+.npc-ribbon-manager-note{font-size:10px;color:#7c8978;line-height:1.5;margin-top:0}
+.npc-ribbon-edit-group{margin:7px 0;border:1px solid #e7e9df;border-radius:8px;background:#fffefa;overflow:hidden}
+.npc-ribbon-edit-group>summary{display:flex;justify-content:space-between;gap:8px;padding:9px 10px;background:#f5f6ef;color:#586a52;font:600 9px var(--display);cursor:pointer;list-style:none}
+.npc-ribbon-edit-group>summary::-webkit-details-marker{display:none}
+.npc-ribbon-edit-group>summary:after{content:'＋';color:#8fa079;font:10px var(--mono)}
+.npc-ribbon-edit-group[open]>summary:after{content:'−'}
+.npc-ribbon-edit-group>summary b{margin-left:auto;color:#9aa391;font:8px var(--mono)}
+.npc-ribbon-edit-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px;padding:8px}
+.npc-ribbon-edit-item{display:flex;align-items:center;gap:6px;min-width:0;padding:5px;border:1px solid #edf0e6;border-radius:6px;color:#6d7b68;font-size:8px;cursor:pointer}
+.npc-ribbon-edit-item input{flex:none;margin:0}
+.npc-ribbon-edit-item svg{width:24px;height:25px;flex:none}
+.npc-ribbon-edit-item span{min-width:0;line-height:1.25}
+.npc-party-info-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+.npc-party-info-card-held{grid-column:1/-1}
+.npc-party-shiny-row{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:9px;padding-top:8px;border-top:1px solid #e7e9df}
+.npc-party-shiny-row>label{display:inline-flex;align-items:center;gap:7px;color:#65755c;font:700 9px var(--mono);cursor:pointer}
+.npc-party-shiny-row input{width:14px;height:14px;accent-color:#84a34e}
+.npc-party-shiny-row>button{border:1px solid #dfe5d5;border-radius:6px;background:#f1f5e8;color:#62794a;padding:5px 8px;font:700 8px var(--mono);cursor:pointer}
+.npc-gen3-block{padding:0;overflow:hidden}
+.npc-gen3-block>summary{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px;cursor:pointer;list-style:none;margin:0}
+.npc-gen3-block>summary::-webkit-details-marker{display:none}
+.npc-gen3-block>summary:after{content:'＋';color:#89a06c;font:10px var(--mono);margin-left:auto}
+.npc-gen3-block[open]>summary:after{content:'−'}
+.npc-gen3-details-body{padding:0 9px 9px}
+@media(max-width:900px){
+ .npc-trainer-record-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .npc-trainer-stats-column{grid-column:1/-1}
+ .npc-trainer-metric-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+}
+@media(max-width:600px){
+ .npc-profile-modal{width:calc(100vw - 8px)}
+ .npc-trainer-record-grid{grid-template-columns:minmax(0,1fr)}
+ .npc-trainer-stats-column{grid-column:auto}
+ .npc-trainer-metric-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .npc-ribbon-grid{grid-template-columns:repeat(6,minmax(0,1fr))}
+ .npc-party-info-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .npc-party-info-card-held{grid-column:1/-1}
+}
