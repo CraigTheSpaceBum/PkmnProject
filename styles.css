@@ -697,7 +697,7 @@ button.dex-evolution-node:hover,button.dex-evolution-node:focus-visible{border-c
 .hoenn-badge.earned{opacity:1;filter:none}
 .hoenn-overworld-layout{grid-template-columns:minmax(0,1.65fr) minmax(270px,.8fr)}
 .hoenn-world-panel{background:#dce8dd}
-.hoenn-stage-scroll{overflow:auto;max-width:100%;padding:14px;background:#dce8dd}
+.hoenn-stage-scroll{overflow:auto;max-width:100%;max-height:min(72vh,760px);padding:14px;background:#dce8dd;overscroll-behavior:contain;scroll-behavior:auto}
 .hoenn-stage{position:relative;isolation:isolate;overflow:hidden;border:1px solid #c7d4c7;border-radius:10px;background-color:#dce8d7;box-shadow:inset 0 0 0 8px #e9efdf;background-image:linear-gradient(90deg,#c6d6c2 1px,transparent 1px),linear-gradient(#c6d6c2 1px,transparent 1px),radial-gradient(ellipse at 50% 45%,#e4ebd6 0%,#d9e6d4 58%,#c9dbc9 100%);background-size:32px 32px,32px 32px,100% 100%}
 .hoenn-stage.biome-forest{background-color:#cbdcc5;background-image:linear-gradient(90deg,#b8cfb5 1px,transparent 1px),linear-gradient(#b8cfb5 1px,transparent 1px),radial-gradient(ellipse at 40% 42%,#dce8cf 0%,#c3d8be 75%)}
 .hoenn-stage.biome-volcanic{background-color:#e2d5c8;background-image:linear-gradient(90deg,#d4b9a5 1px,transparent 1px),linear-gradient(#d4b9a5 1px,transparent 1px),radial-gradient(ellipse at 50% 45%,#f1e4d4 0%,#dcc4b1 75%)}
@@ -758,6 +758,9 @@ button.dex-evolution-node:hover,button.dex-evolution-node:focus-visible{border-c
 .event-region-map-info strong{color:#354b3d;font:650 15px var(--display)}
 .event-region-map-info .hoenn-map-dimensions{color:#899587;font:8px var(--mono)}
 .hoenn-map-object-layer{position:absolute;inset:0;z-index:2;pointer-events:none}
+.hoenn-world-door-layer{position:absolute;inset:0;z-index:1000;pointer-events:none}
+.hoenn-world-map-door{z-index:1001}
+.hoenn-world-map-door:hover,.hoenn-world-map-door:focus-visible{opacity:1;outline:0}
 .hoenn-map-object{position:absolute;display:block;z-index:2;transform:translate(-50%,-100%);pointer-events:none;image-rendering:pixelated}
 .hoenn-map-object .world-overworld-character{width:100%;height:100%;background-position:0 0;background-size:var(--sheet-w) 100%;background-repeat:no-repeat;image-rendering:pixelated}
 .hoenn-scene-portrait{width:auto;height:auto;display:grid;place-items:center;overflow:visible;border-radius:0;background:transparent;box-shadow:none}
