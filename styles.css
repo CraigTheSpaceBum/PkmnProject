@@ -1186,3 +1186,9 @@ button.dex-evolution-node:hover,button.dex-evolution-node:focus-visible{border-c
 }
 /* Keep the ribbon archive compact: show four rows, scroll for the rest. */
 .npc-ribbon-grid{max-height:240px;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;align-content:start;padding:2px 4px 2px 0;scrollbar-width:thin;scrollbar-color:#c7cfb8 transparent}
+
+
+/* Keep the enlarged Pokédex cards within a readable grid at every breakpoint. */
+.catalog-grid:has(.pokemon-card){grid-template-columns:repeat(auto-fill,minmax(210px,1fr))}
+@media(max-width:560px){.catalog-grid:has(.pokemon-card){grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:420px){.catalog-grid:has(.pokemon-card){grid-template-columns:minmax(0,1fr)}}
