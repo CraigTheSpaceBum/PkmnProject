@@ -159,12 +159,12 @@ const pokemonSpriteMarkup = (sprite, name, className='pokemon-thumb') => sprite
 const POKEAPI_SPRITE_ROOT = 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon';
 function dexSpriteMarkup(sprite, name, dex, className='pokemon-catalog-sprite') {
  const number = Number(dex);
+ const primaryFallback = Number.isFinite(number) && number > 0 ? POKEAPI_SPRITE_ROOT + '/' + number + '.png' : '';
+ // Iron Moth's supplied decomp artwork is incorrect, so use its verified National Dex sprite.
+ const source = number === 994 ? primaryFallback : sprite;
  const fallbackSprites = Number.isFinite(number) && number > 0
-  ? [POKEAPI_SPRITE_ROOT + '/' + number + '.png']
+  ? [primaryFallback, POKEAPI_SPRITE_ROOT + '/other/home/' + number + '.png'].filter(url => url && url !== source)
   : [];
- // Iron Moth's decomp sprite is visually misidentified in the catalogue build;
- // use its verified National Dex sprite rather than perpetuating that artwork.
- const source = number === 994 ? POKEAPI_SPRITE_ROOT + '/994.png' : sprite;
  const onLoad = "this.classList.toggle('is-spritesheet',this.naturalWidth>this.naturalHeight*1.35)";
  const onError = "var list=[];try{list=JSON.parse(this.dataset.fallbacks||'[]')}catch(e){}var next=list.shift();this.dataset.fallbacks=JSON.stringify(list);if(next){this.src=next}else{this.remove();this.parentNode.classList.add('is-missing')}";
  if (!source) return '<span class="dex-sprite-frame is-missing" role="img" aria-label="' + esc(name || 'Pokémon') + ' sprite unavailable"></span>';
@@ -982,7 +982,7 @@ function renderPokemon(){
   const regional=(species.forms||[]).filter(form=>form.isRegional&&form.sprite&&!/cap/i.test(String(form.identifier||'')));
   return [card(species),...regional.map(form=>card(species,form))].join('');
  }).join('');
- return `${header('NATIONAL DEX','Every species in the National Pokédex.',`${catalog.species.length.toLocaleString('en-CA')} Pokémon with larger sprites, regional forms and expanded species data.`, `<div class="search-wrap"><input class="search-control" data-search placeholder="Search species, type, ability or form…" value="${esc(searchTerm)}" /></div>`)}<div class="section-panel"><div class="catalog-toolbar"><span class="panel-subtitle">NATIONAL POKÉDEX · #001–#1025</span><span class="catalog-count">${list.length.toLocaleString('en-CA')} SPECIES · REGIONAL FORMS INCLUDED</span></div><div class="catalog-grid">${cards}</div></div>`;
+ return `${header('NATIONAL DEX','Every species in the National Pokédex.',`${catalog.species.length.toLocaleString('en-CA')} Pokémon with larger sprites, regional forms and expanded species data.`, `<div class="search-wrap"><input class="search-control" data-search placeholder="Search species, type, ability or form…" value="${esc(searchTerm)}" /></div>`)}<div class="section-panel"><div class="catalog-toolbar"><span class="panel-subtitle">NATIONAL POKÉDEX · #001–#1025</span><span class="catalog-count">${list.length.toLocaleString('en-CA')} SPECIES · REGIONAL FORMS INCLUDED</span></div><div class="catalog-grid pokemon-catalog-grid">${cards}</div></div>`;
 }
 function renderPlaces(){
  const q=searchTerm.toLowerCase(),list=catalog.places.filter(p=>(placeRegion==='All'||p.region===placeRegion)&&(!q||String(p.name+' '+p.region+' '+p.id).toLowerCase().includes(q)));
@@ -1513,7 +1513,7 @@ function openSpecies(s,options={}){
     <h2>${esc(displayName)}</h2><p>${esc(d.category||'Pokémon')}</p>
     <div class="dex-type-chips">${displayTypes.map(t=>dexTypeLabel(t)).join('')}</div>
     <div class="dex-appearance-controls"><div><small>APPEARANCE</small><div class="dex-gender-toggle"><button type="button" class="dex-toggle ${!shiny?'is-active':''}" data-dex-shiny="0">Normal</button><button type="button" class="dex-toggle ${shiny?'is-active':''}" data-dex-shiny="1">✦ Shiny</button></div></div><div><small>GENDER</small>${genderBlock}</div></div>
-    <p class="dex-sprite-note">Species and form sprites are sourced from the bundled HeartGold Generations decompilation. Gender-specific artwork is shown when available; shiny artwork uses bundled files first and falls back to the full National Pokédex shiny sprite library.</p>
+    <p class="dex-sprite-note">Species and form sprites use the bundled HeartGold Generations decompilation with automatic recovery for missing images. Gen I and II species use their first shiny-era Crystal artwork where available; Gen III species use Emerald shiny artwork.</p>
    </div>
   </section>
   ${jumpNav}
