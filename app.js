@@ -122,8 +122,11 @@ const spriteFrame = (avatar, sourceRef=null) => {
  JUAN:'gym_leaders/juan.png',LIZA:'gym_leaders/liza.png',MAGMA_MEMBER_F:'team_magma/magma_member_f.png',MAGMA_MEMBER_M:'team_magma/magma_member_m.png',
  MAXIE:'team_magma/maxie.png',NORMAN:'gym_leaders/norman.png',PHOEBE:'elite_four/phoebe.png',ROXANNE:'gym_leaders/roxanne.png',
  SIDNEY:'elite_four/sidney.png',STEVEN:'steven.png',TATE:'gym_leaders/tate.png',WALLACE:'wallace.png',WALLY:'wally.png',
- WATTSON:'gym_leaders/wattson.png',WINONA:'gym_leaders/winona.png',RIVAL_BRENDAN_NORMAL:'ruby_sapphire_brendan/walking.png',
- RIVAL_MAY_NORMAL:'ruby_sapphire_may/walking.png',RIVAL_BRENDAN_MACH_BIKE:'brendan/mach_bike.png',
+ WATTSON:'gym_leaders/wattson.png',WINONA:'gym_leaders/winona.png',
+ ANABEL:'frontier_brains/anabel.png',TUCKER:'frontier_brains/tucker.png',SPENSER:'frontier_brains/spenser.png',
+ GRETA:'frontier_brains/greta.png',NOLAND:'frontier_brains/noland.png',LUCY:'frontier_brains/lucy.png',BRANDON:'frontier_brains/brandon.png',
+ RIVAL_BRENDAN_NORMAL:'ruby_sapphire_brendan/walking.png',RIVAL_MAY_NORMAL:'ruby_sapphire_may/walking.png',
+ BRENDAN_MACH_BIKE:'brendan/mach_bike.png',MAY_MACH_BIKE:'may/mach_bike.png',RIVAL_BRENDAN_MACH_BIKE:'brendan/mach_bike.png',
  RIVAL_MAY_MACH_BIKE:'may/mach_bike.png',RIVAL_BRENDAN_ACRO_BIKE:'brendan/acro_bike.png',RIVAL_MAY_ACRO_BIKE:'may/acro_bike.png'
 };
 function emeraldObjectSpritePath(graphicsId){
