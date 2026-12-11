@@ -110,7 +110,8 @@ const spriteFrame = (avatar, sourceRef=null) => {
  const graphicsKey=String(graphicsId).replace(/^OBJ_EVENT_GFX_/i,'').toUpperCase();
  const emeraldMeta=window.PALLET_EMERALD_SPRITE_FRAMES?.[graphicsKey];
  if(emeraldMeta){const width=Number(emeraldMeta[0])||16,height=Number(emeraldMeta[1])||32,frames=Math.max(1,Number(emeraldMeta[2])||1);return [width,height,width*frames,height];}
- if(graphicsKey==='VAR_0'||graphicsKey==='VAR_3')return [16,32,288,32];
+ if(graphicsKey==='VAR_0')return [16,32,288,32];
+ if(graphicsKey==='VAR_3')return [32,32,288,32];
  const source=String(avatar||'').replace(/\\\\/g,'/');
  const key=source.split('/').pop().replace(/\\.png$/i,'').toLowerCase();
  if(source.toLowerCase().split('/').includes('pokeemerald'))return SPRITE_FRAMES[key]||[16,32,144,32];
@@ -122,7 +123,8 @@ const spriteFrame = (avatar, sourceRef=null) => {
  MAXIE:'team_magma/maxie.png',NORMAN:'gym_leaders/norman.png',PHOEBE:'elite_four/phoebe.png',ROXANNE:'gym_leaders/roxanne.png',
  SIDNEY:'elite_four/sidney.png',STEVEN:'steven.png',TATE:'gym_leaders/tate.png',WALLACE:'wallace.png',WALLY:'wally.png',
  WATTSON:'gym_leaders/wattson.png',WINONA:'gym_leaders/winona.png',RIVAL_BRENDAN_NORMAL:'ruby_sapphire_brendan/walking.png',
- RIVAL_MAY_NORMAL:'ruby_sapphire_may/walking.png'
+ RIVAL_MAY_NORMAL:'ruby_sapphire_may/walking.png',RIVAL_BRENDAN_MACH_BIKE:'brendan/mach_bike.png',
+ RIVAL_MAY_MACH_BIKE:'may/mach_bike.png',RIVAL_BRENDAN_ACRO_BIKE:'brendan/acro_bike.png',RIVAL_MAY_ACRO_BIKE:'may/acro_bike.png'
 };
 function emeraldObjectSpritePath(graphicsId){
  const key=String(graphicsId||'').replace(/^OBJ_EVENT_GFX_/i,'').toUpperCase();if(!key)return '';
@@ -130,7 +132,7 @@ function emeraldObjectSpritePath(graphicsId){
  if(pokemonFiles[key])return 'pokeemerald/graphics/object_events/pics/pokemon/'+pokemonFiles[key];
  const miscFiles={BIRCHS_BAG:'birchs_bag.png',DEOXYS_TRIANGLE:'birth_island_stone.png',ITEM_BALL:'item_ball.png',BREAKABLE_ROCK:'breakable_rock.png',CUTTABLE_TREE:'cuttable_tree.png',MR_BRINEYS_BOAT:'mr_brineys_boat.png',SS_TIDAL:'ss_tidal.png',PUSHABLE_BOULDER:'pushable_boulder.png',SUBMARINE_SHADOW:'submarine_shadow.png',TRUCK:'truck.png',STATUE:'statue.png',FOSSIL:'fossil.png',MOVING_BOX:'moving_box.png',CABLE_CAR:'cable_car.png'};
  if(miscFiles[key])return 'pokeemerald/graphics/object_events/pics/misc/'+miscFiles[key];
- const aliases={SCIENTIST_1:'scientist_1.png',MART_EMPLOYEE:'mart_employee.png',RIVAL_BRENDAN_NORMAL:'ruby_sapphire_brendan/walking.png',RIVAL_MAY_NORMAL:'ruby_sapphire_may/walking.png',VAR_0:'ruby_sapphire_brendan/walking.png',VAR_3:'ruby_sapphire_may/walking.png',TUBER_M_SWIMMING:'tuber_m_swimming.png'};return 'pokeemerald/graphics/object_events/pics/people/'+(EMERALD_OBJECT_GRAPHIC_PATHS[key]||aliases[key]||key.toLowerCase()+'.png');
+ const aliases={SCIENTIST_1:'scientist_1.png',MART_EMPLOYEE:'mart_employee.png',RIVAL_BRENDAN_NORMAL:'ruby_sapphire_brendan/walking.png',RIVAL_MAY_NORMAL:'ruby_sapphire_may/walking.png',RIVAL_BRENDAN_MACH_BIKE:'brendan/mach_bike.png',RIVAL_MAY_MACH_BIKE:'may/mach_bike.png',RIVAL_BRENDAN_ACRO_BIKE:'brendan/acro_bike.png',RIVAL_MAY_ACRO_BIKE:'may/acro_bike.png',VAR_0:'ruby_sapphire_brendan/walking.png',VAR_3:'brendan/mach_bike.png',TUBER_M_SWIMMING:'tuber_m_swimming.png'};return 'pokeemerald/graphics/object_events/pics/people/'+(EMERALD_OBJECT_GRAPHIC_PATHS[key]||aliases[key]||key.toLowerCase()+'.png');
 }function npcSprite(npc){
  const avatar=String(npc?.avatar||'');
  if(avatar.startsWith('assets/sprites/emerald-people/')&&avatar.endsWith('.png'))return avatar;
@@ -138,8 +140,9 @@ function emeraldObjectSpritePath(graphicsId){
   const graphicKey=String(npc?.source?.graphicsId||'').replace(/^OBJ_EVENT_GFX_/i,'').toUpperCase();
   if(graphicKey==='VAR_0'||graphicKey==='VAR_3'){
    const identity=(String(npc?.name||'')+' '+String(npc?.occupation||'')).toLowerCase();
-   const rivalFile=/may|female|girl/.test(identity)?'ruby_sapphire_may':'ruby_sapphire_brendan';
-   return 'pokeemerald/graphics/object_events/pics/people/'+rivalFile+'/walking.png';
+   const isMay=/may|female|girl/.test(identity);
+   const rivalFile=graphicKey==='VAR_3'?(isMay?'may':'brendan'):(isMay?'ruby_sapphire_may':'ruby_sapphire_brendan');
+   return 'pokeemerald/graphics/object_events/pics/people/'+rivalFile+'/'+(graphicKey==='VAR_3'?'mach_bike.png':'walking.png');
   }
   const original=emeraldObjectSpritePath(graphicKey);if(original)return original;
  }
@@ -157,7 +160,9 @@ function npcOverworldSprite(npc){
   const key=String(npc?.source?.graphicsId||'').replace(/^OBJ_EVENT_GFX_/i,'').toUpperCase();
   if(key==='VAR_0'||key==='VAR_3'){
    const identity=(String(npc?.name||'')+' '+String(npc?.occupation||'')).toLowerCase();
-   return 'pokeemerald/graphics/object_events/pics/people/'+(/may|female|girl/.test(identity)?'ruby_sapphire_may':'ruby_sapphire_brendan')+'/walking.png';
+   const isMay=/may|female|girl/.test(identity);
+   const rivalFile=key==='VAR_3'?(isMay?'may':'brendan'):(isMay?'ruby_sapphire_may':'ruby_sapphire_brendan');
+   return 'pokeemerald/graphics/object_events/pics/people/'+rivalFile+'/'+(key==='VAR_3'?'mach_bike.png':'walking.png');
   }
   const original=emeraldObjectSpritePath(key);if(original)return original;
  }
