@@ -43,6 +43,26 @@ const catalogPromise = (async () => {
       };
     });
   }
+
+  // Regional front sprites already present in the HeartGold Generations decomp.
+  // Add them to their base species instead of creating duplicate National Dex entries.
+  const regionalSpriteForms = [["Rattata","Alolan","rattata_alolan",["Dark","Normal"],"Alola"],["Raticate","Alolan","raticate_alolan",["Dark","Normal"],"Alola"],["Raichu","Alolan","raichu_alolan",["Electric","Psychic"],"Alola"],["Diglett","Alolan","diglett_alolan",["Ground","Steel"],"Alola"],["Dugtrio","Alolan","dugtrio_alolan",["Ground","Steel"],"Alola"],["Meowth","Alolan","meowth_alolan",["Dark"],"Alola"],["Persian","Alolan","persian_alolan",["Dark"],"Alola"],["Geodude","Alolan","geodude_alolan",["Rock","Electric"],"Alola"],["Graveler","Alolan","graveler_alolan",["Rock","Electric"],"Alola"],["Golem","Alolan","golem_alolan",["Rock","Electric"],"Alola"],["Grimer","Alolan","grimer_alolan",["Poison","Dark"],"Alola"],["Muk","Alolan","muk_alolan",["Poison","Dark"],"Alola"],["Exeggutor","Alolan","exeggutor_alolan",["Grass","Dragon"],"Alola"],["Marowak","Alolan","marowak_alolan",["Fire","Ghost"],"Alola"],["Ninetales","Alolan","ninetales_alolan",["Ice","Fairy"],"Alola"],["Articuno","Galarian","articuno_galarian",["Psychic","Flying"],"Galar"],["Corsola","Galarian","corsola_galarian",["Ghost"],"Galar"],["Darmanitan","Galarian","darmanitan_galarian",["Ice"],"Galar"],["Darmanitan","Galarian Zen Mode","darmanitan_zen_mode_galarian",["Ice","Fire"],"Galar"],["Darumaka","Galarian","darumaka_galarian",["Ice"],"Galar"],["Farfetch'd","Galarian","farfetchd_galarian",["Fighting"],"Galar"],["Linoone","Galarian","linoone_galarian",["Dark","Normal"],"Galar"],["Meowth","Galarian","meowth_galarian",["Steel"],"Galar"],["Moltres","Galarian","moltres_galarian",["Dark","Flying"],"Galar"],["Mr. Mime","Galarian","mr_mime_galarian",["Ice","Psychic"],"Galar"],["Ponyta","Galarian","ponyta_galarian",["Psychic"],"Galar"],["Rapidash","Galarian","rapidash_galarian",["Psychic","Fairy"],"Galar"],["Arcanine","Hisuian","arcanine_hisuian",["Fire","Rock"],"Hisui"],["Avalugg","Hisuian","avalugg_hisuian",["Ice","Rock"],"Hisui"],["Braviary","Hisuian","braviary_hisuian",["Psychic","Flying"],"Hisui"],["Decidueye","Hisuian","decidueye_hisuian",["Grass","Fighting"],"Hisui"],["Electrode","Hisuian","electrode_hisuian",["Electric","Grass"],"Hisui"],["Goodra","Hisuian","goodra_hisuian",["Steel","Dragon"],"Hisui"],["Growlithe","Hisuian","growlithe_hisuian",["Fire","Rock"],"Hisui"],["Lilligant","Hisuian","lilligant_hisuian",["Grass","Fighting"],"Hisui"],["Qwilfish","Hisuian","qwilfish_hisuian",["Dark","Poison"],"Hisui"]];
+  const normalizeSpeciesName = value => String(value || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  for (const [baseName, formLabel, spriteFolder, types, region] of regionalSpriteForms) {
+    const baseSpecies = (data.species || []).find(item => normalizeSpeciesName(item.name) === normalizeSpeciesName(baseName));
+    if (!baseSpecies) continue;
+    const identifier = spriteFolder;
+    const forms = Array.isArray(baseSpecies.forms) ? baseSpecies.forms : [];
+    if (forms.some(form => form.identifier === identifier)) continue;
+    baseSpecies.forms = [...forms, {
+      identifier,
+      name: formLabel + ' ' + baseSpecies.name,
+      sprite: 'hg-engine-HeartGold-Generations-Full-Version/data/graphics/sprites/' + spriteFolder + '/male/front.png',
+      types,
+      isRegional: true,
+      region
+    }];
+  }
   const townOverworld = data.townOverworld || window.PALLET_TOWN_OVERWORLD || (location.protocol === 'file:' ? {} : await fetch('./data/town-overworld.json').then(r => {
     if (!r.ok) throw new Error('The original FireRed town maps could not be loaded.');
     return r.json();
@@ -136,6 +156,20 @@ const speciesFor = name => catalog?.species.find(s => speciesKey(s.name) === spe
 const pokemonSpriteMarkup = (sprite, name, className='pokemon-thumb') => sprite
  ? `<span class="${className} pokemon-sprite-sheet" role="img" aria-label="${esc(name||'Pokémon')}" style="--pokemon-sprite:url('${esc(sprite)}')"></span>`
  : `<span class="team-orb">${esc(String(name||'?').slice(0,1))}</span>`;
+const POKEAPI_SPRITE_ROOT = 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon';
+function dexSpriteMarkup(sprite, name, dex, className='pokemon-catalog-sprite') {
+ const number = Number(dex);
+ const fallbackSprites = Number.isFinite(number) && number > 0
+  ? [POKEAPI_SPRITE_ROOT + '/' + number + '.png']
+  : [];
+ // Iron Moth's decomp sprite is visually misidentified in the catalogue build;
+ // use its verified National Dex sprite rather than perpetuating that artwork.
+ const source = number === 994 ? POKEAPI_SPRITE_ROOT + '/994.png' : sprite;
+ const onLoad = "this.classList.toggle('is-spritesheet',this.naturalWidth>this.naturalHeight*1.35)";
+ const onError = "var list=[];try{list=JSON.parse(this.dataset.fallbacks||'[]')}catch(e){}var next=list.shift();this.dataset.fallbacks=JSON.stringify(list);if(next){this.src=next}else{this.remove();this.parentNode.classList.add('is-missing')}";
+ if (!source) return '<span class="dex-sprite-frame is-missing" role="img" aria-label="' + esc(name || 'Pokémon') + ' sprite unavailable"></span>';
+ return '<span class="dex-sprite-frame"><img class="' + esc(className) + '" src="' + esc(source) + '" data-fallbacks="' + esc(JSON.stringify(fallbackSprites)) + '" alt="' + esc(name || 'Pokémon') + '" loading="lazy" onload="' + onLoad + '" onerror="' + onError + '" /></span>';
+}
 const pokemonThumb = (name, className='pokemon-thumb') => {
  const species=speciesFor(name);
  return pokemonSpriteMarkup(species?.sprite,species?.name||name,className);
@@ -936,7 +970,19 @@ function renderInspector(n){
 function defaultMovesForSpecies(name,level=5){const species=catalog?.species?.find(x=>x.name.toLowerCase()===String(name).toLowerCase());const moves=species?.pokedex?.levelUpMoves||[];const learned=moves.filter(m=>Number(m.level||0)<=Number(level||5)).map(m=>m.name);return (learned.length?learned:moves.slice(0,4).map(m=>m.name)).slice(-4)}
 function renderPokemon(){
  const q=searchTerm.toLowerCase(),list=catalog.species.filter(s=>!q||s.name.toLowerCase().includes(q)||String(s.pokedex?.nationalDex||s.dex).includes(q)||(s.types||[]).some(type=>type.toLowerCase().includes(q))||(s.abilities||[]).some(ability=>ability.toLowerCase().includes(q))||(s.forms||[]).some(form=>form.name.toLowerCase().includes(q)));
- return `${header('NATIONAL DEX','Every species in the National Pokédex.',`${catalog.species.length.toLocaleString('en-CA')} Pokémon with HeartGold Generations sprites, expanded forms and updated species data.`, `<div class="search-wrap"><input class="search-control" data-search placeholder="Search species, type, ability or form…" value="${esc(searchTerm)}" /></div>`)}<div class="section-panel"><div class="catalog-toolbar"><span class="panel-subtitle">NATIONAL POKÉDEX · #001–#1025</span><span class="catalog-count">${list.length.toLocaleString('en-CA')} SPECIES</span></div><div class="catalog-grid">${list.map(s=>`<div class="catalog-card pokemon-card" data-action="species-card" data-dex="${s.dex}"><div class="catalog-art pokemon-art" style="background:${typePalette[s.dex%typePalette.length]}">${s.sprite?pokemonSpriteMarkup(s.sprite,s.name,'pokemon-catalog-sprite'):`<span>${String(s.dex).padStart(3,'0')}</span>`}</div><div><strong>${esc(s.name)}</strong><small class="pokemon-card-types">#${String(s.pokedex?.nationalDex||s.dex).padStart(3,'0')} ${(s.types||[]).map(type=>dexTypeLabel(type,'micro')).join(' ')||'Type data unavailable'}</small></div></div>`).join('')}</div></div>`;
+ const card=(species,form=null)=>{
+  const name=form?.name||species.name,number=species.pokedex?.nationalDex||species.dex,types=form?.types?.length?form.types:(species.types||[]),sprite=form?.sprite||species.sprite;
+  const formRegion=form?.region?String(form.region).toUpperCase()+' FORM':'';
+  return `<div class="catalog-card pokemon-card" data-action="species-card" data-dex="${species.dex}" ${form?.identifier?`data-form-identifier="${esc(form.identifier)}"`:''} title="Open ${esc(name)} Pokédex entry">
+   <div class="catalog-art pokemon-art pokemon-dex-art" style="background:${typePalette[species.dex%typePalette.length]}">${dexSpriteMarkup(sprite,name,number)}</div>
+   <div class="pokemon-card-copy"><strong>${esc(name)}</strong><div class="pokemon-card-types">${types.map(type=>dexTypeLabel(type,'micro')).join('')||'<span class="dex-type-fallback">Type data unavailable</span>'}</div><small class="pokemon-dex-number">#${String(number).padStart(3,'0')}${formRegion?' · '+formRegion:''}</small></div>
+  </div>`;
+ };
+ const cards=list.map(species=>{
+  const regional=(species.forms||[]).filter(form=>form.isRegional&&form.sprite&&!/cap/i.test(String(form.identifier||'')));
+  return [card(species),...regional.map(form=>card(species,form))].join('');
+ }).join('');
+ return `${header('NATIONAL DEX','Every species in the National Pokédex.',`${catalog.species.length.toLocaleString('en-CA')} Pokémon with larger sprites, regional forms and expanded species data.`, `<div class="search-wrap"><input class="search-control" data-search placeholder="Search species, type, ability or form…" value="${esc(searchTerm)}" /></div>`)}<div class="section-panel"><div class="catalog-toolbar"><span class="panel-subtitle">NATIONAL POKÉDEX · #001–#1025</span><span class="catalog-count">${list.length.toLocaleString('en-CA')} SPECIES · REGIONAL FORMS INCLUDED</span></div><div class="catalog-grid">${cards}</div></div>`;
 }
 function renderPlaces(){
  const q=searchTerm.toLowerCase(),list=catalog.places.filter(p=>(placeRegion==='All'||p.region===placeRegion)&&(!q||String(p.name+' '+p.region+' '+p.id).toLowerCase().includes(q)));
@@ -1319,7 +1365,7 @@ function handleClick(e){
  if(action==='select-world-map'){openMapScene(btn.dataset.map);return}
  if(action==='enter-warp'){const target=btn.dataset.targetMap,warpIndex=Number(btn.dataset.targetWarp)||0,destination=catalog.worldMaps?.[target]?.warps?.[warpIndex];if(!destination){state.mapReturn={map:sceneMapName(),x:Number(btn.dataset.sourceX)||0,y:Number(btn.dataset.sourceY)||0}}else state.mapReturn=null;openMapScene(target,destination?{x:destination.x,y:destination.y}:null,true);return}
  if(action==='return-previous-map'){const back=state.mapReturn;if(back){state.mapReturn=null;openMapScene(back.map,{x:back.x,y:back.y})}return}
- if(action==='species-card'){const species=catalog.species.find(x=>x.dex===Number(btn.dataset.dex));if(species)openSpecies(species);return}
+ if(action==='species-card'){const species=catalog.species.find(x=>x.dex===Number(btn.dataset.dex));if(species)openSpecies(species,{form:btn.dataset.formIdentifier||''});return}
 }
 function handleModalClick(e){
  if(e.target.classList.contains('modal-backdrop')||e.target.closest('[data-close-modal]')){e.preventDefault();closeModal();return}
@@ -1329,7 +1375,7 @@ function handleModalClick(e){
  if(modal&&(shinyToggle||genderToggle)){
   e.preventDefault();
   const species=catalog.species.find(x=>String(x.dex)===modal.dataset.dex);
-  if(species){const shiny=shinyToggle?shinyToggle.dataset.dexShiny==='1':modal.dataset.dexShiny==='1';const gender=genderToggle?genderToggle.dataset.dexGender:(modal.dataset.dexGender||'Male');openSpecies(species,{shiny,gender});}
+  if(species){const shiny=shinyToggle?shinyToggle.dataset.dexShiny==='1':modal.dataset.dexShiny==='1';const gender=genderToggle?genderToggle.dataset.dexGender:(modal.dataset.dexGender||'Male');openSpecies(species,{shiny,gender,form:modal.dataset.dexForm||''});}
   return;
  }
  const jump=e.target.closest('[data-dex-jump]');
@@ -1429,14 +1475,19 @@ function showDexMove(modal,moveName){
 }
 function openSpecies(s,options={}){
  const d=s.pokedex||window.PALLET_POKEDEX?.[String(s.dex)]||{},owners=state.npcs.filter(n=>(n.team||[]).includes(s.name));
+ const selectedForm=options.form?(s.forms||[]).find(form=>form.identifier===options.form):null;
+ const displayName=selectedForm?.name||s.name,displayTypes=selectedForm?.types?.length?selectedForm.types:(s.types||[]);
  const national=d.nationalDex||s.dex,kanto=national<=151?national:null,shiny=!!options.shiny,gender=options.gender||(d.genderType==='female'?'Female':'Male');
- const normalSprite=gender==='Female'&&s.femaleSprite?s.femaleSprite:s.sprite;
- const spriteDex=String(national).padStart(3,'0');
- const spritePath=shiny?`assets/sprites/pokemon/shiny/${spriteDex}.png`:normalSprite;
- const shinyFallback=shiny?`https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/${Number(national)}.png`:'';
+ const normalSprite=selectedForm?.sprite||(gender==='Female'&&s.femaleSprite?s.femaleSprite:s.sprite);
+ const generationShinySprite=national<=251
+  ? `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/versions/generation-ii/crystal/shiny/${Number(national)}.png`
+  : national<=386
+   ? `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/versions/generation-iii/emerald/shiny/${Number(national)}.png`
+   : `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/${Number(national)}.png`;
+ const shinyFallback=`https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/${Number(national)}.png`;
  const mainSpriteMarkup=shiny
-  ? `<img id="dex-main-sprite" class="dex-main-shiny-sprite" src="${esc(spritePath)}" data-shiny-fallback="${esc(shinyFallback)}" alt="Shiny ${esc(s.name)}" onerror="if(this.dataset.shinyFallback&&!this.dataset.fallbackTried){this.dataset.fallbackTried='1';this.src=this.dataset.shinyFallback}else{this.remove()}" />`
-  : pokemonSpriteMarkup(normalSprite,s.name,'dex-main-sprite-sheet');
+  ? `<img id="dex-main-sprite" class="dex-main-shiny-sprite" src="${esc(generationShinySprite)}" data-shiny-fallback="${esc(shinyFallback)}" alt="Shiny ${esc(displayName)}" onerror="if(this.dataset.shinyFallback&&!this.dataset.fallbackTried){this.dataset.fallbackTried='1';this.src=this.dataset.shinyFallback}else{this.remove()}" />`
+  : dexSpriteMarkup(normalSprite,displayName,national,'dex-main-sprite-sheet');
  const statLabels=[['hp','HP'],['attack','Attack'],['defense','Defense'],['specialAttack','Sp. Atk'],['specialDefense','Sp. Def'],['speed','Speed']];
  const baseStats=s.baseStats||{},statTotal=statLabels.reduce((n,[key])=>n+Number(baseStats[key]||0),0);
  const stats=statLabels.map(([key,label])=>`<div class="dex-stat-row"><span>${label}</span><b>${baseStats[key]??'—'}</b><i><em style="width:${Math.min(100,(Number(baseStats[key]||0)/180)*100)}%"></em></i></div>`).join('');
@@ -1459,8 +1510,8 @@ function openSpecies(s,options={}){
   <section class="dex-hero-card">
    <div class="dex-art-frame" style="--dex-art-bg:${typePalette[s.dex%typePalette.length]}">${mainSpriteMarkup}</div>
    <div class="dex-hero-info"><div class="dex-numberline"><span>National No. <b>${dexNum(national)}</b></span>${kanto?`<span>Kanto No. <b>${dexNum(kanto)}</b></span>`:''}<span>HeartGold Generations</span></div>
-    <h2>${esc(s.name)}</h2><p>${esc(d.category||'Pokémon')}</p>
-    <div class="dex-type-chips">${(s.types||[]).map(t=>dexTypeLabel(t)).join('')}</div>
+    <h2>${esc(displayName)}</h2><p>${esc(d.category||'Pokémon')}</p>
+    <div class="dex-type-chips">${displayTypes.map(t=>dexTypeLabel(t)).join('')}</div>
     <div class="dex-appearance-controls"><div><small>APPEARANCE</small><div class="dex-gender-toggle"><button type="button" class="dex-toggle ${!shiny?'is-active':''}" data-dex-shiny="0">Normal</button><button type="button" class="dex-toggle ${shiny?'is-active':''}" data-dex-shiny="1">✦ Shiny</button></div></div><div><small>GENDER</small>${genderBlock}</div></div>
     <p class="dex-sprite-note">Species and form sprites are sourced from the bundled HeartGold Generations decompilation. Gender-specific artwork is shown when available; shiny artwork uses bundled files first and falls back to the full National Pokédex shiny sprite library.</p>
    </div>
@@ -1482,8 +1533,8 @@ function openSpecies(s,options={}){
    ${dexMoveTable('Egg moves',d.eggMoves||[],'egg')}
   </section>
  </div>`;
- openModal(`Pokédex · ${esc(s.name)} · #${dexNum(national)}`,html,`<button type="button" class="btn btn-light" data-close-modal>Close entry</button><button type="button" class="btn btn-dark" data-add-species="${s.dex}">Give to selected resident</button>`,'dex-modal');
- const modal=document.querySelector('.dex-modal');if(modal){modal.dataset.dex=String(s.dex);modal.dataset.dexShiny=shiny?'1':'0';modal.dataset.dexGender=gender;}
+ openModal(`Pokédex · ${esc(displayName)} · #${dexNum(national)}`,html,`<button type="button" class="btn btn-light" data-close-modal>Close entry</button><button type="button" class="btn btn-dark" data-add-species="${s.dex}">Give to selected resident</button>`,'dex-modal');
+ const modal=document.querySelector('.dex-modal');if(modal){modal.dataset.dex=String(s.dex);modal.dataset.dexShiny=shiny?'1':'0';modal.dataset.dexGender=gender;modal.dataset.dexForm=selectedForm?.identifier||'';}
 }
 function openOllamaSettings(){openModal('Local intelligence · Ollama',`<p style="font-size:11px;color:#7f897e;line-height:1.6;margin-top:0">Give residents optional local conversations and reflective memories. The simulator connects to Ollama on this computer; their profile and saved memories stay in this browser.</p><div class="form-group"><label>Local model</label><select id="ollama-model" class="form-control"><option value="">${ollamaModels.length?'Choose a model…':'No models found'}</option>${ollamaModels.map(m=>`<option value="${esc(m)}" ${state.aiModel===m?'selected':''}>${esc(m)}</option>`).join('')}</select></div><div class="ollama-box"><div class="ollama-status"><i class="${ollamaModels.length?'ok':''}"></i>${ollamaModels.length?`${ollamaModels.length} local model${ollamaModels.length===1?'':'s'} available`:'Could not reach localhost:11434'}</div><button type="button" class="btn btn-light btn-sm" data-modal-action="refresh-ollama" style="margin-top:11px">Check again</button></div><div class="modal-section"><h3>How this works</h3><p style="font-size:10px;color:#849084;line-height:1.6;margin:0">Enable a resident in their profile, then open <b>Ask</b> to start a conversation. Their personality and recent memories shape each reply. Nothing is sent to a cloud service.</p></div>` ,`<button class="btn btn-light" data-close-modal>Close</button><button class="btn btn-dark" data-save-ollama>Save settings</button>`)}
 function openWorldSettings(){openModal('World settings',`<div class="form-group"><label>World name</label><input id="world-name" class="form-control" value="${esc(state.worldName)}" /></div><div class="form-group"><label>Starting simulation day</label><input id="world-day" class="form-control" type="number" min="1" value="${state.day}" /></div><div class="ollama-box"><div class="ollama-status"><i class="${emulator.connected?'ok':''}"></i>${emulator.connected?`Live mGBA signal · ${esc(emulator.title||'Game Boy Advance')}`:'mGBA Lua link is optional. See README for setup.'}</div><p style="font-size:10px;color:#879184;line-height:1.5;margin:9px 0 0">The life simulation runs independently at real time. When connected, the game link reports the active ROM and frame count.</p></div>`,`<button class="btn btn-light" data-close-modal>Cancel</button><button class="btn btn-dark" data-save-world>Save changes</button>`)}
