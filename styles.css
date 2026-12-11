@@ -1230,3 +1230,76 @@ button.dex-evolution-node:hover,button.dex-evolution-node:focus-visible{border-c
 .npc-party-sprite.is-spritesheet{object-fit:cover!important;object-position:left center!important}
 @media(max-width:1180px){.people-layout .list-head .people-sort-button:nth-child(3){display:none}}
 @media(max-width:560px){.people-layout .list-head .people-sort-button:nth-child(2){display:none}}
+
+/* 2026-12-11: regional map, single-frame Pokémon art, and transparent mini-profile sprites. */
+/* Keep the scrollable Kanto map camera clear instead of exposing its dark backing. */
+.world-map-camera{background:transparent;border:0;box-shadow:none}
+
+/* HeartGold follower sprites are eight 32×32 frames stacked vertically. */
+.people-mini-pokemon-sprite{
+ background-position:center top!important;
+ background-size:100% 800%!important;
+ background-repeat:no-repeat;
+}
+
+/* Render Pokédex sprite sheets from their first frame, not the midpoint of two frames. */
+.dex-sprite-frame img.is-spritesheet,
+.dex-art-frame>.dex-sprite-frame img.is-spritesheet{
+ justify-self:start!important;
+ align-self:stretch!important;
+ margin:0!important;
+ object-position:left center!important;
+}
+
+/* Full-profile party images must always show one front frame. */
+.npc-party-art{overflow:hidden}
+.npc-party-art .npc-party-sprite{
+ object-fit:cover!important;
+ object-position:left center!important;
+}
+
+/* The mini-profile portrait should preserve the source PNG alpha, including Agatha's sprite. */
+.people-mini-overworld-stage{
+ overflow:visible;
+ border:0!important;
+ background:transparent!important;
+}
+.people-mini-overworld-stage:before{display:none}
+.people-mini-overworld-portrait,
+.people-mini-overworld-portrait .sprite-frame,
+.people-mini-overworld-portrait img{
+ background-color:transparent!important;
+}
+.people-mini-overworld-portrait .sprite-frame{
+ background-position:left top;
+ background-size:var(--sheet-w) 100%;
+ background-repeat:no-repeat;
+}
+.people-mini-overworld-portrait img{
+ object-fit:contain;
+ object-position:center bottom;
+}
+
+/* Use the cleaned transparent Emerald badge strips in the People & Trainers mini profile. */
+.people-mini-award .hoenn-badge,
+.people-mini-award .hoenn-badge.earned,
+.people-mini-award .hoenn-badge.unearned{
+ background-image:url('assets/sprites/hoenn-badges-transparent.svg')!important;
+ background-repeat:no-repeat!important;
+ background-size:800% 100%!important;
+ background-color:transparent!important;
+ border:0!important;
+ box-shadow:none!important;
+}
+.people-mini-award .frontier-symbol,
+.people-mini-award .frontier-symbol.earned,
+.people-mini-award .frontier-symbol.unearned{
+ background-image:url('assets/sprites/frontier-medals-transparent.svg')!important;
+ background-repeat:no-repeat!important;
+ background-size:100% 700%!important;
+ background-color:transparent!important;
+ border:0!important;
+ border-radius:0!important;
+ box-shadow:none!important;
+}
+
