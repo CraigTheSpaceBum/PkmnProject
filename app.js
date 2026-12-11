@@ -579,6 +579,9 @@ function openMapScene(mapName,spawnTile=null,preserveReturn=false){
 function render(){
  if(!catalog||!state)return;
  document.body.classList.toggle('map-experience-active',currentView==='town'||currentView==='hoenn');
+ if((currentView==='town'||currentView==='hoenn')&&state.mapCompositeCameraVersion!=='connected-region-v1'){
+  state.mapCameraScroll=null;state.hoennMapScroll=null;state.mapZoom=1;state.mapCompositeCameraVersion='connected-region-v1';
+ }
  const hoennViewport=root.querySelector('.hoenn-stage-scroll');
  if(hoennViewport?.dataset.hoennMap)state.hoennMapScroll={map:hoennViewport.dataset.hoennMap,left:hoennViewport.scrollLeft,top:hoennViewport.scrollTop};
  const camera=root.querySelector('.world-map-camera[data-camera-kind="firered"]');
@@ -874,12 +877,12 @@ function renderSceneNpc(npc,pos,layout){
  return '<button class="world-overworld-npc" type="button" data-action="inspect-person" data-id="'+esc(npc.id)+'" aria-label="Open '+esc(npc.name)+' profile" title="'+esc(npc.name)+' · '+esc(npc.occupation)+'" data-facing="'+esc(npc.facingDirection)+'" style="left:'+((pos.x+.5)*tile)+'px;top:'+((pos.y+1)*tile)+'px;width:'+width+'px;height:'+height+'px;z-index:'+(10+pos.y)+';--sprite:url(\''+esc(avatar)+'\');--sheet-w:'+sheetW+'%;'+npcSpritePoseVars(npc,avatar)+'"><i class="world-overworld-character" aria-hidden="true"></i></button>';
 }
 
-function renderWarpButtons(map,layout){
+function renderWarpButtons(map,layout,sourceMapName=sceneMapName()){
  const seen=new Set();return (map.warps||[]).map(warp=>{
   const x=Number(warp.x),y=Number(warp.y),target=String(warp.targetMap||''),targetWarp=Number(warp.targetWarp)||0;
   if(!target||!catalog.worldMaps[target]||!Number.isInteger(x)||!Number.isInteger(y)||x<0||y<0||x>=layout.width||y>=layout.height)return '';
   const signature=`${x},${y},${target},${targetWarp}`;if(seen.has(signature))return '';seen.add(signature);
-  return `<button class="world-map-door" type="button" data-action="enter-warp" data-target-map="${esc(target)}" data-target-warp="${targetWarp}" data-source-x="${x}" data-source-y="${y}" style="left:${x*32}px;top:${y*32}px" aria-label="Enter ${esc(catalog.worldMaps[target].displayName)}" title="Enter ${esc(catalog.worldMaps[target].displayName)}"><span>↗</span></button>`;
+  return `<button class="world-map-door" type="button" data-action="enter-warp" data-target-map="${esc(target)}" data-source-map="${esc(sourceMapName)}" data-target-warp="${targetWarp}" data-source-x="${x}" data-source-y="${y}" style="left:${x*32}px;top:${y*32}px" aria-label="Enter ${esc(catalog.worldMaps[target].displayName)}" title="Enter ${esc(catalog.worldMaps[target].displayName)}"><span>↗</span></button>`;
  }).join('');
 }
 function buildFireRedConnectedLayout(rootMapName){
@@ -935,7 +938,7 @@ function renderWorldScene(){
     '<img class="world-overworld-base" src="'+esc(record.layout.base)+'" alt="" draggable="false">'+
     '<div class="world-overworld-npc-layer">'+npcMarks+'</div>'+
     '<img class="world-overworld-front" src="'+esc(record.layout.front)+'" alt="" draggable="false">'+
-    '<div class="world-overworld-door-layer">'+renderWarpButtons(record.map,record.layout)+'</div>'+
+    '<div class="world-overworld-door-layer">'+renderWarpButtons(record.map,record.layout,record.id)+'</div>'+
    '</div></div>';
  }).join('');
  const atlas='<div class="world-map-atlas" style="width:'+(composite.width*32)+'px;height:'+(composite.height*32)+'px">'+submaps+'</div>';
@@ -1371,7 +1374,7 @@ async function enterHoennWarp(button){
  try{target=await ensureHoennPlace(button.dataset.targetHoennMap)}
  catch(error){console.warn('Emerald warp destination could not be loaded',error);toast('Could not load that Emerald destination map.');return}
  if(!target){toast('The destination map is not present in the Emerald map index.');return}
- state.hoennMapReturn={map:state.selectedHoennMap,x:Number(button.dataset.sourceX)||0,y:Number(button.dataset.sourceY)||0};
+ state.hoennMapReturn={map:button.dataset.sourceHoennMap||state.selectedHoennMap,x:Number(button.dataset.sourceX)||0,y:Number(button.dataset.sourceY)||0};
  openHoennScene(target.id,{warpIndex:Number(button.dataset.targetWarp)||0},true);
 }
 function returnHoennWarp(){
@@ -1512,7 +1515,7 @@ function renderHoennWarpButtons(map,mapId,width,height){
   if(!/^MAP_/i.test(target)||target==='MAP_DYNAMIC'||target==='MAP_UNDEFINED')return '';
   const destination=resolveHoennPlace(target),targetId=destination?.id||target,label=destination?.name||prettyHoennMapName(target);
   const signature=x+','+y+','+target+','+warp.dest_warp_id;if(seen.has(signature))return '';seen.add(signature);
-  return '<button class="world-map-door hoenn-world-map-door" type="button" data-action="enter-hoenn-warp" data-target-hoenn-map="'+esc(targetId)+'" data-target-warp="'+esc(warp.dest_warp_id||0)+'" data-source-x="'+x+'" data-source-y="'+y+'" style="left:'+(x*32)+'px;top:'+(y*32)+'px" aria-label="Enter '+esc(label)+'" title="Enter '+esc(label)+'"><span>↗</span></button>';
+  return '<button class="world-map-door hoenn-world-map-door" type="button" data-action="enter-hoenn-warp" data-target-hoenn-map="'+esc(targetId)+'" data-source-hoenn-map="'+esc(mapId)+'" data-target-warp="'+esc(warp.dest_warp_id||0)+'" data-source-x="'+x+'" data-source-y="'+y+'" style="left:'+(x*32)+'px;top:'+(y*32)+'px" aria-label="Enter '+esc(label)+'" title="Enter '+esc(label)+'"><span>↗</span></button>';
  }).join('');
 }
 function setupHoennMapCamera(stage,mapId,map){
@@ -1900,7 +1903,7 @@ function handleClick(e){
  if(action==='return-hoenn-warp'){returnHoennWarp();return}
  if(action==='select-route'){const mapName=catalog.routeMapKeys?.[btn.dataset.routeNumber];if(mapName)openMapScene(mapName);return}
  if(action==='select-world-map'){openMapScene(btn.dataset.map);return}
- if(action==='enter-warp'){const target=btn.dataset.targetMap,warpIndex=Number(btn.dataset.targetWarp)||0,destination=catalog.worldMaps?.[target]?.warps?.[warpIndex];if(!destination){state.mapReturn={map:sceneMapName(),x:Number(btn.dataset.sourceX)||0,y:Number(btn.dataset.sourceY)||0}}else state.mapReturn=null;openMapScene(target,destination?{x:destination.x,y:destination.y}:null,true);return}
+ if(action==='enter-warp'){const target=btn.dataset.targetMap,sourceMap=btn.dataset.sourceMap||sceneMapName(),warpIndex=Number(btn.dataset.targetWarp)||0,destination=catalog.worldMaps?.[target]?.warps?.[warpIndex];if(!destination){state.mapReturn={map:sourceMap,x:Number(btn.dataset.sourceX)||0,y:Number(btn.dataset.sourceY)||0}}else state.mapReturn=null;openMapScene(target,destination?{x:destination.x,y:destination.y}:null,true);return}
  if(action==='return-previous-map'){const back=state.mapReturn;if(back){state.mapReturn=null;openMapScene(back.map,{x:back.x,y:back.y})}return}
  if(action==='species-card'){const species=catalog.species.find(x=>x.dex===Number(btn.dataset.dex));if(species)openSpecies(species,{form:btn.dataset.formIdentifier||''});return}
 }
