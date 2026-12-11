@@ -1084,25 +1084,77 @@ function heldItemHTML(name){
  const item=findItemRecord(name),label=formatItem(String(item?.name||name).replace(/_/g,' '));
  return `<span class="held-item-display">${item?.icon?`<img src="${esc(item.icon)}" alt="" loading="lazy" />`:'<i>◇</i>'}<b>${esc(label)}</b></span>`;
 }
+function pokemonMoveRecord(species,moveName){
+ const dex=species?.pokedex||window.PALLET_POKEDEX?.[String(species?.dex)]||{};
+ for(const list of [dex.levelUpMoves||[],dex.tmhmMoves||[],dex.tutorMoves||[],dex.eggMoves||[]]){
+  const found=(Array.isArray(list)?list:[]).find(move=>speciesKey(move?.name)===speciesKey(moveName));
+  if(found)return found;
+ }
+ return null;
+}
+function gen3ExperienceForLevel(growthRate,level){
+ const n=Math.max(1,Math.min(100,Math.floor(Number(level)||1))),cube=n*n*n,rate=String(growthRate||'Medium Fast').toLowerCase().replace(/[^a-z]/g,'');
+ if(rate==='fast')return Math.floor(4*cube/5);
+ if(rate==='slow')return Math.floor(5*cube/4);
+ if(rate==='mediumslow')return Math.max(0,Math.floor(6*cube/5-15*n*n+100*n-140));
+ if(rate==='erratic'){
+  if(n<=50)return Math.floor(cube*(100-n)/50);
+  if(n<=68)return Math.floor(cube*(150-n)/100);
+  if(n<=98)return Math.floor(cube*Math.floor((1911-10*n)/3)/500);
+  return Math.floor(cube*(160-n)/100);
+ }
+ if(rate==='fluctuating'){
+  if(n<=15)return Math.floor(cube*(Math.floor((n+1)/3)+24)/50);
+  if(n<=36)return Math.floor(cube*(n+14)/50);
+  return Math.floor(cube*(Math.floor(n/2)+32)/50);
+ }
+ return cube;
+}
+function pokemonExperienceProgress(species,record,level){
+ const growth=species?.growthRate||species?.pokedex?.growthRate||'Medium Fast',minimum=gen3ExperienceForLevel(growth,level),next=level>=100?minimum:gen3ExperienceForLevel(growth,level+1),stored=Number(record?.experience??record?.exp),current=Number.isFinite(stored)?Math.max(minimum,Math.min(next,stored)):minimum,percent=level>=100?100:(next>minimum?Math.max(0,Math.min(100,Math.round((current-minimum)/(next-minimum)*100))):0);
+ return {current,minimum,next,percent,nextLevel:level>=100?100:level+1};
+}
+function openPokemonMoveLearn(npcId,pokemonIndex){
+ const npc=state.npcs.find(person=>String(person.id)===String(npcId));if(!npc)return;
+ const sourceParty=Array.isArray(npc.source?.trainerParty)?npc.source.trainerParty:[],name=(npc.team||[])[pokemonIndex]||sourceParty[pokemonIndex]?.species;
+ if(!name){toast('That Pokémon party slot is empty.');return}
+ const species=speciesFor(name),level=Number(npc.teamLevels?.[pokemonIndex]||sourceParty[pokemonIndex]?.level||5),known=(npc.teamMoves?.[pokemonIndex]?.length?npc.teamMoves[pokemonIndex]:(sourceParty[pokemonIndex]?.moves||defaultMovesForSpecies(name,level))).map(move=>typeof move==='string'?move:move?.name||'').filter(Boolean).slice(0,4),knownKeys=new Set(known.map(speciesKey));
+ const learnable=(species?.pokedex?.levelUpMoves||[]).filter(move=>Number(move.level||0)<=level&&!knownKeys.has(speciesKey(move.name)));
+ if(!learnable.length){toast('No additional level-up moves are available for '+name+' at Lv. '+level+'.');return}
+ const options=learnable.map(move=>'<option value="'+esc(move.name)+'">'+esc(move.name)+' · Lv. '+Number(move.level||1)+' · '+esc(move.type||'Normal')+' · '+(move.pp??'—')+' PP</option>').join('');
+ const forgetControl=known.length>=4?'<div class="form-group"><label for="forget-pokemon-move">Choose a move to forget</label><select id="forget-pokemon-move" class="form-control" name="forgetIndex" required><option value="">Select a move to replace…</option>'+known.map((move,index)=>'<option value="'+index+'">'+esc(move)+'</option>').join('')+'</select><small class="form-hint">This Pokémon already knows four moves. One must be forgotten before it can learn another.</small></div>':'<p class="form-hint">This Pokémon has '+known.length+' of 4 moves. The new move will fill the next open slot.</p>';
+ const body='<form id="learn-pokemon-move-form" data-person-id="'+esc(npc.id)+'" data-pokemon-index="'+pokemonIndex+'"><div class="form-group"><label for="learn-pokemon-move">Move '+(known.length>=4?'to learn':'to add')+'</label><select id="learn-pokemon-move" class="form-control" name="move" required><option value="">Choose a level-up move…</option>'+options+'</select></div>'+forgetControl+'</form>';
+ openModal('Learn a move · '+esc(name),body,'<button class="btn btn-light" data-close-modal>Cancel</button><button class="btn btn-dark" type="submit" form="learn-pokemon-move-form">Learn move</button>');
+}
+
 function renderNpcPokemon(npc){
  const sourceParty=Array.isArray(npc.source?.trainerParty)?npc.source.trainerParty:[];
  const useSourceParty=sourceParty.length>0&&!npc.teamUserEdited;
  const party=(useSourceParty?sourceParty.map((p,i)=>({name:p.species,level:p.level,heldItem:p.heldItem||'',moves:p.moves||npc.teamMoves?.[i]||[]})):(npc.team||[]).map((name,i)=>({name,level:npc.teamLevels?.[i]||5,heldItem:npc.teamPokemon?.[i]?.heldItem||'',moves:npc.teamMoves?.[i]||[]}))).slice(0,6);
  const cards=party.map((member,index)=>{
-  const species=speciesFor(member.name),name=species?.name||String(member.name||'Unknown'),record=npc.teamPokemon?.[index]||makeSimulatedPokemonData(npc.id,name,index,member.level||5),level=Number(member.level)||Number(record.level)||5,stats=species?calculateGen3Stats(species,level,record):{},statLabels={hp:'HP',attack:'ATK',defense:'DEF',specialAttack:'SP.ATK',specialDefense:'SP.DEF',speed:'SPE'},moves=(member.moves||[]).filter(Boolean),heldItem=member.heldItem||record.heldItem||'',dexNo=species?.pokedex?.nationalDex||species?.dex;
+  const species=speciesFor(member.name),name=species?.name||String(member.name||'Unknown'),record=npc.teamPokemon?.[index]||makeSimulatedPokemonData(npc.id,name,index,member.level||5),level=Number(member.level)||Number(record.level)||5,stats=species?calculateGen3Stats(species,level,record):{},statLabels={hp:'HP',attack:'ATK',defense:'DEF',specialAttack:'SP.ATK',specialDefense:'SP.DEF',speed:'SPE'},moves=(member.moves||[]).map(move=>typeof move==='string'?move:move?.name||'').filter(Boolean).slice(0,4),heldItem=member.heldItem||record.heldItem||'';
   const nature=GEN3_NATURES.find(value=>value.toLowerCase()===String(record.nature||'Hardy').toLowerCase())||'Hardy';
-  const natureEffect=natureEffectLabel(nature),natureTooltip=natureEffect||'Neutral nature — no stat changes',ability=pokemonAbilityFor(species,record);
-  const types=(species?.types||[]).map(t=>dexTypeLabel(t,'micro')).join('')||'<span>Type data unavailable</span>';
+  const natureEffect=natureEffectLabel(nature),natureTooltip=natureEffect||'Neutral nature — no stat changes',ability=pokemonAbilityFor(species,record),types=(species?.types||[]).map(t=>dexTypeLabel(t,'micro')).join('')||'<span>Type data unavailable</span>';
   const statHtml=GEN3_STAT_KEYS.map(key=>'<span><i>'+statLabels[key]+'</i><b>'+(stats[key]??'—')+'</b></span>').join('');
-  const moveHtml=moves.length?'<div class="npc-party-moves"><small>KNOWN MOVES</small><div>'+moves.map(m=>'<span>'+esc(typeof m==='string'?m:m.name||'Move')+'</span>').join('')+'</div></div>':'';
+  const maxHp=Number(stats.hp)||0,storedHp=record.currentHp??record.currentHP??record.hp,currentHp=storedHp==null?maxHp:Math.max(0,Math.min(maxHp,Number(storedHp)||0)),hpPercent=maxHp?Math.round(currentHp/maxHp*100):0,hpTone=hpPercent>50?'healthy':hpPercent>20?'mid':'low',exp=pokemonExperienceProgress(species,record,level);
+  const progressHtml='<div class="npc-party-progress">'+
+   '<div class="npc-party-progress-row"><small>HP</small><div class="npc-party-progress-track"><i class="hp '+hpTone+'" style="width:'+hpPercent+'%"></i></div><span>'+currentHp+'/'+(maxHp||'—')+'</span></div>'+
+   '<div class="npc-party-progress-row"><small>EXP</small><div class="npc-party-progress-track"><i class="exp" style="width:'+exp.percent+'%"></i></div><span>'+exp.percent+'% · '+(level>=100?'MAX LEVEL':'Lv. '+exp.nextLevel)+'</span></div></div>';
+  const moveSlots=Array.from({length:4},(_,slot)=>{
+   const moveName=moves[slot];
+   if(!moveName)return '<div class="npc-party-move npc-party-move-empty"><b>Empty slot</b><small>—</small></div>';
+   const move=pokemonMoveRecord(species,moveName),type=String(move?.type||'unknown').toLowerCase().replace(/[^a-z0-9-]/g,''),maxPp=Number(move?.pp)||0,storedPp=record.movePp?.[moveName]??record.movePp?.[speciesKey(moveName)],currentPp=maxPp?Math.max(0,Math.min(maxPp,Number(storedPp??maxPp)||0)):0;
+   return '<div class="npc-party-move npc-move-type-'+(type||'unknown')+'" title="'+esc((move?.type||'Type data unavailable')+' type · '+(maxPp?currentPp+'/'+maxPp+' PP':'PP unavailable'))+'"><b>'+esc(moveName)+'</b><small>PP '+(maxPp?currentPp+'/'+maxPp:'—')+'</small></div>';
+  }).join('');
+  const moveHtml='<div class="npc-party-moves"><div class="npc-party-moves-head"><small>KNOWN MOVES</small><button type="button" data-action="learn-pokemon-move" data-id="'+esc(npc.id)+'" data-pokemon-index="'+index+'">＋ Learn move</button></div><div class="npc-party-move-grid">'+moveSlots+'</div></div>';
   const details=species?'<div class="npc-species-extra">Catch rate: '+(species.catchRate??'—')+' · Base EXP: '+(species.expYield??'—')+'</div>':'<div class="npc-species-extra">Species details are not present in the bundled Pokédex data.</div>';
-  return '<article class="npc-pokemon-card"><div class="npc-pokemon-card-top"><div class="npc-party-art">'+pokemonThumb(name,'npc-party-sprite')+'</div><div class="npc-party-heading"><strong>'+esc(name)+'</strong><small>'+(species?'National Pokédex #'+String(dexNo).padStart(3,'0'):'Party member')+' · Lv. '+level+'</small><div class="npc-type-chips">'+types+'</div></div></div>'+
+  return '<article class="npc-pokemon-card"><div class="npc-pokemon-card-top"><div class="npc-party-art">'+pokemonThumb(name,'npc-party-sprite')+'</div><div class="npc-party-heading"><strong>'+esc(name)+'</strong>'+progressHtml+'<div class="npc-type-chips">'+types+'</div></div></div>'+
    '<div class="npc-party-info-grid">'+
     '<div class="npc-party-info-card"><small>ABILITY</small><div class="npc-party-info-value">'+esc(ability)+'</div></div>'+
     '<div class="npc-party-info-card"><small>NATURE</small><div class="npc-party-info-value"><span class="npc-nature-value" title="'+esc(natureTooltip)+'" aria-label="'+esc(nature+' nature: '+natureTooltip)+'"><b>'+esc(nature)+'</b></span></div></div>'+
     '<div class="npc-party-info-card npc-party-info-card-held"><small>HELD ITEM</small><div class="npc-party-info-value">'+heldItemHTML(heldItem)+'</div></div>'+
    '</div>'+
-   '<div class="npc-gen3-block"><div class="npc-gen3-heading"><b>GEN III BATTLE STATS</b><small>'+(record.statSource==='FireRed trainer party data'?'ORIGINAL FIRERED TRAINER':'GEN III COMPANION')+'</small></div><div class="npc-gen3-stats">'+statHtml+'</div><div class="npc-gen3-values"><div><small>INDIVIDUAL VALUES · IVs</small><span>'+esc(gen3ValueSummary(record.ivs))+'</span></div><div><small>EFFORT VALUES · EVs</small><span>'+esc(gen3ValueSummary(record.evs))+'</span></div></div><div class="npc-gen3-footnote">Stats calculated at level '+level+' using Generation III formulas.</div></div>'+moveHtml+details+'</article>';
+   '<div class="npc-gen3-block"><div class="npc-gen3-heading"><b>GEN III BATTLE STATS</b><span class="npc-level-chip">LEVEL '+level+'</span></div><div class="npc-gen3-stats">'+statHtml+'</div><div class="npc-gen3-values"><div><small>INDIVIDUAL VALUES · IVs</small><span>'+esc(gen3ValueSummary(record.ivs))+'</span></div><div><small>EFFORT VALUES · EVs</small><span>'+esc(gen3ValueSummary(record.evs))+'</span></div></div><div class="npc-gen3-footnote">Stats calculated at level '+level+' using Generation III formulas.</div></div>'+moveHtml+details+'</article>';
  }).join('');
  const emptySlots=Array.from({length:6-party.length},(_,index)=>{const slot=party.length+index+1;return '<article class="npc-pokemon-card npc-pokemon-empty-slot" aria-label="Empty party slot '+slot+'"><div class="npc-empty-slot-mark">＋</div><strong>Empty party slot</strong><small>Slot '+slot+' of 6</small><span>Assign Pokémon from Edit profile</span></article>';}).join('');
  return '<div class="npc-pokemon-grid">'+cards+emptySlots+'</div>'+(npc.teamSource||npc.teamNote?'<div class="npc-team-source"><b>'+esc(npc.teamSource||'Party source')+'</b>'+(npc.teamNote?' · '+esc(npc.teamNote):'')+'</div>':'');
@@ -1131,10 +1183,10 @@ function openPersonProfile(id){
  const profileMoney = '₽ ' + Math.max(0,Number(npc.money)||0).toLocaleString('en-CA');
  const overviewFacts = [
   ['HOME', npc.home || source.region || 'Unknown home'],
-  ['WORK', npc.workLocation || 'Not assigned'],
   ['CURRENT LOCATION', npc.currentLocation || mapTitle],
+  ['OCCUPATION', npc.occupation || 'Not assigned'],
   ['WALLET', profileMoney]
- ].map(([label,value])=>'<div class="npc-profile-fact"><small>'+esc(label)+'</small><strong>'+esc(value)+'</strong></div>').join('');
+ ].map(([label,value])=>'<div class="npc-profile-fact"><small>'+esc(label)+'</small><strong>'+esc(value)+'</div>').join('');
  const traitChips = (npc.traits || []).map(trait=>'<span class="soft-chip">'+esc(trait)+'</span>').join('') || '<span class="npc-muted">No traits recorded</span>';
  const body=`<div class="npc-profile-content">
   <section class="npc-profile-overview">
@@ -1158,12 +1210,6 @@ function openPersonProfile(id){
   </section>
   <section class="npc-profile-section npc-profile-wellbeing"><div class="npc-profile-section-head"><h4>Wellbeing & vital stats</h4><span>HUNGER · ENERGY · MOOD · SOCIAL · SKILL</span></div><div class="npc-vital-grid">${statRows}</div></section>
   <section class="npc-profile-section">
-   <div class="npc-profile-section-head"><h4>Pokémon party</h4><span>${npc.team?.length||0} ON RECORD</span></div>
-   ${renderNpcPokemon(npc)}
-   ${renderNpcPcStorage(npc)}
-  </section>
-  ${inventoryHTML}
-  <section class="npc-profile-section">
    <div class="npc-profile-section-head"><h4>Trainer record & awards</h4><span>${awardValues(npc.badges).length} EARNED AWARDS</span></div>
    <div class="npc-profile-awards">
     <div class="npc-profile-award-group"><div class="npc-profile-award-title">Kanto Gym Badges <span>8</span></div>${badgeRowHTML(npc.badges||[])}</div>
@@ -1171,6 +1217,12 @@ function openPersonProfile(id){
     <div class="npc-profile-award-group"><div class="npc-profile-award-title">Battle Frontier Symbols <span>7</span></div>${frontierBadgeRowHTML(npc.badges||[])}</div>
    </div>
   </section>
+  <section class="npc-profile-section">
+   <div class="npc-profile-section-head"><h4>Pokémon party</h4><span>${npc.team?.length||0} ON RECORD</span></div>
+   ${renderNpcPokemon(npc)}
+   ${renderNpcPcStorage(npc)}
+  </section>
+  ${inventoryHTML}
   <div class="npc-profile-bottom-grid">
     <section class="npc-profile-section">
      <div class="npc-profile-section-head"><h4>Personality & connections</h4><span>RESIDENT PROFILE</span></div>
@@ -1215,6 +1267,7 @@ function handleClick(e){
  const btn=e.target.closest('[data-action],[data-view]');if(!btn)return;
  if(btn.dataset.view){navigate(btn.dataset.view);return}
  const action=btn.dataset.action;
+ if(action==='learn-pokemon-move'){openPokemonMoveLearn(btn.dataset.id,Number(btn.dataset.pokemonIndex));return}
  if(action==='toggle-run'){state.running=!state.running;render();persist();return}
  if(action==='speed'){state.speed=Number(btn.dataset.speed);render();persist();return}
  if(action==='select-person'||action==='inspect-person'||action==='full-profile'){openPersonProfile(btn.dataset.id);return}
@@ -1429,7 +1482,33 @@ function parsePcPokemonInput(text,ownerId,previous=[]){
   return old?{...old,species,level}:{...makeSimulatedPokemonData(`${ownerId}-pc`,species,index,level),species,level,heldItem:'',moves:defaultMovesForSpecies(species,level)};
  });
 }
-async function handleModalSubmit(e){e.preventDefault();const form=e.target;if(form.id==='new-person-form'){const fd=new FormData(form),home=String(fd.get('home')),name=String(fd.get('name')||'New resident').trim(),requestedTeam=listField(fd.get('team')),team=requestedTeam.slice(0,6),personId=`user-${Date.now()}`,person={id:personId,trainerId:profileTrainerId(personId),money:2500,pcPokemon:[],name,age:clamp(fd.get('age'),1,120),occupation:String(fd.get('occupation')||'Resident').trim(),home,workLocation:home,currentLocation:home,family:String(fd.get('family')||'Independent').trim(),familyRole:'relative',currentMap:TOWN_MAPS[home]?.mapId||'PalletTown',mapPosition:null,traits:listField(fd.get('traits')),personality:'Curious',isTrainer:team.length>0||/trainer|gym|elite|leader/i.test(String(fd.get('occupation'))),team,teamLevels:team.map(()=>5),teamMoves:team.map(name=>defaultMovesForSpecies(name,5)),teamUserEdited:team.length>0,teamSource:team.length?'User-created party':'',badges:listField(fd.get('badges')).map(resolveBadgeSelection).filter(Boolean),items:listField(fd.get('items')),stats:{energy:75,mood:72,social:55,skill:40},memories:[`Arrived in ${home} on Day ${state.day}.`],ai:false};person.pcPokemon=parsePcPokemonInput(requestedTeam.slice(6).join(', '),personId,[]);person.teamPokemon=teamPokemonDataFor(person,person.team,person.teamLevels,[],false);state.npcs.unshift(person);state.selectedId=person.id;closeModal();navigate('people');persist();toast(`${person.name} joined the world.`)}if(form.id==='edit-form'){const fd=new FormData(form),n=state.npcs.find(x=>x.id===form.dataset.personId);if(!n)return;n.name=String(fd.get('name')||n.name).trim();n.age=clamp(fd.get('age'),1,120);n.occupation=String(fd.get('occupation')||'Resident').trim();n.money=Math.max(0,Math.floor(Number(fd.get('money'))||0));n.trainerId=n.trainerId||profileTrainerId(n.id);n.pcPokemon=parsePcPokemonInput(fd.get('pcPokemon'),n.id,n.pcPokemon||[]);n.home=fd.get('home');n.workLocation=n.home;n.currentLocation=n.home;if(!n.source?.map){n.currentMap=TOWN_MAPS[n.home]?.mapId||n.currentMap;n.mapPosition=null}n.family=String(fd.get('family')||'Independent').trim();n.familyRole=String(fd.get('familyRole')||'relative').trim();n.traits=listField(fd.get('traits'));n.personality=n.traits[0]||'Curious';const previousTeam=n.team||[],previousLevels=n.teamLevels||[],previousMoves=n.teamMoves||[],previousPokemon=n.teamPokemon||[],usedPrevious=new Set();const requestedTeam=listField(fd.get('team'));n.team=requestedTeam.slice(0,6);const pcSpecies=new Set((n.pcPokemon||[]).map(p=>speciesKey(p.species||p.name)));const overflow=requestedTeam.slice(6).filter(name=>{const key=speciesKey(name);if(pcSpecies.has(key))return false;pcSpecies.add(key);return true;});n.pcPokemon=[...(n.pcPokemon||[]),...parsePcPokemonInput(overflow.join(', '),n.id,[])].filter(record=>!n.team.some(name=>speciesKey(name)===speciesKey(record.species||record.name)));n.teamUserEdited=true;n.teamLevels=n.team.map(name=>{const i=previousTeam.findIndex((p,index)=>p.toLowerCase()===name.toLowerCase()&&!usedPrevious.has(index));if(i>=0){usedPrevious.add(i);return previousLevels[i]||5}return 5});n.teamPokemon=n.team.map((name,index)=>{const i=previousTeam.findIndex((p,oldIndex)=>p.toLowerCase()===name.toLowerCase()&&oldIndex===index);const fallback=previousTeam.findIndex((p,oldIndex)=>p.toLowerCase()===name.toLowerCase()&&!usedPrevious.has(oldIndex));const oldIndex=i>=0?i:fallback;if(oldIndex>=0&&previousPokemon[oldIndex])return {...clonePokemonData(previousPokemon[oldIndex]),species:name,level:n.teamLevels[index]};return makeSimulatedPokemonData(n.id,name,index,n.teamLevels[index])});const heldItemRows=parseHeldItemLines(fd.get('teamHeldItems'));n.teamPokemon=n.teamPokemon.map((record,index)=>{const key=String(n.team[index]||'').toLowerCase();return {...record,heldItem:heldItemRows.has(key)?heldItemRows.get(key):(record.heldItem||'')}});const moveRows=new Map(String(fd.get('teamMoves')||'').split(/\r?\n/).map(line=>{const split=line.indexOf(':');if(split<0)return null;const key=line.slice(0,split).trim().toLowerCase(),moves=line.slice(split+1).split(',').map(x=>x.trim()).filter(Boolean).slice(0,4);return key? [key,moves]:null;}).filter(Boolean));n.teamMoves=n.team.map(name=>{const row=moveRows.get(name.toLowerCase());if(row)return [...row];const i=previousTeam.indexOf(name);return i>=0&&previousMoves[i]?.length?[...previousMoves[i]]:defaultMovesForSpecies(name,n.teamLevels[n.team.indexOf(name)]||5)});n.teamSource='User-edited party';n.teamNote='Party edited by the world owner.';n.badges=listField(fd.get('badges')).map(resolveBadgeSelection).filter(Boolean);n.badgesEdited=true;n.items=listField(fd.get('items'));n.isTrainer=n.team.length>0||n.badges.length>0||/trainer|gym|elite|leader/i.test(n.occupation);n.stats.mood=clamp(fd.get('mood'),0,100);n.stats.energy=clamp(fd.get('energy'),0,100);n.ai=fd.get('ai')==='on';state.selectedId=n.id;closeModal();render();persist();toast(`${n.name}'s profile updated.`)}
+async function handleModalSubmit(e){
+ e.preventDefault();
+ const form=e.target;
+ if(form.id==='learn-pokemon-move-form'){
+  const fd=new FormData(form),npc=state.npcs.find(person=>String(person.id)===String(form.dataset.personId)),index=Number(form.dataset.pokemonIndex),selected=String(fd.get('move')||'').trim();
+  if(!npc||!selected)return;
+  const pokemonName=npc.team?.[index]||npc.source?.trainerParty?.[index]?.species||'Pokémon',level=Number(npc.teamLevels?.[index]||npc.source?.trainerParty?.[index]?.level||5),sourceMoves=npc.teamMoves?.[index]?.length?npc.teamMoves[index]:(npc.source?.trainerParty?.[index]?.moves||defaultMovesForSpecies(pokemonName,level)),moves=sourceMoves.map(move=>typeof move==='string'?move:move?.name||'').filter(Boolean).slice(0,4);
+  if(moves.some(move=>speciesKey(move)===speciesKey(selected))){toast(pokemonName+' already knows '+selected+'.');return}
+  let forgotten='';
+  if(moves.length>=4){
+   const forgetIndex=Number(fd.get('forgetIndex'));
+   if(!Number.isInteger(forgetIndex)||forgetIndex<0||forgetIndex>=moves.length){toast('Choose a move to forget before learning another.');return}
+   forgotten=moves[forgetIndex];moves[forgetIndex]=selected;
+  }else moves.push(selected);
+  npc.teamMoves=(npc.team||[]).map((name,moveIndex)=>{
+   const current=moveIndex===index?moves:(npc.teamMoves?.[moveIndex]?.length?npc.teamMoves[moveIndex]:(npc.source?.trainerParty?.[moveIndex]?.moves||defaultMovesForSpecies(name,npc.teamLevels?.[moveIndex]||5)));
+   return current.map(move=>typeof move==='string'?move:move?.name||'').filter(Boolean).slice(0,4);
+  });
+  npc.teamUserEdited=true;npc.teamSource='Updated Pokémon party';npc.teamNote=forgotten?'A move was learned by replacing '+forgotten+'.':'A new move was learned.';
+  npc.teamPokemon=npc.teamPokemon||[];
+  const record=npc.teamPokemon[index]||makeSimulatedPokemonData(npc.id,pokemonName,index,level),moveData=pokemonMoveRecord(speciesFor(pokemonName),selected),movePp={...(record.movePp||{})};
+  if(moveData?.pp!=null)movePp[selected]=Number(moveData.pp);
+  npc.teamPokemon[index]={...record,species:pokemonName,level,movePp};
+  const message=forgotten?pokemonName+' forgot '+forgotten+' and learned '+selected+'.':pokemonName+' learned '+selected+'.';
+  closeModal();persist();openPersonProfile(npc.id);toast(message);return;
+ }
+ if(form.id==='new-person-form'){const fd=new FormData(form),home=String(fd.get('home')),name=String(fd.get('name')||'New resident').trim(),requestedTeam=listField(fd.get('team')),team=requestedTeam.slice(0,6),personId=`user-${Date.now()}`,person={id:personId,trainerId:profileTrainerId(personId),money:2500,pcPokemon:[],name,age:clamp(fd.get('age'),1,120),occupation:String(fd.get('occupation')||'Resident').trim(),home,workLocation:home,currentLocation:home,family:String(fd.get('family')||'Independent').trim(),familyRole:'relative',currentMap:TOWN_MAPS[home]?.mapId||'PalletTown',mapPosition:null,traits:listField(fd.get('traits')),personality:'Curious',isTrainer:team.length>0||/trainer|gym|elite|leader/i.test(String(fd.get('occupation'))),team,teamLevels:team.map(()=>5),teamMoves:team.map(name=>defaultMovesForSpecies(name,5)),teamUserEdited:team.length>0,teamSource:team.length?'User-created party':'',badges:listField(fd.get('badges')).map(resolveBadgeSelection).filter(Boolean),items:listField(fd.get('items')),stats:{energy:75,mood:72,social:55,skill:40},memories:[`Arrived in ${home} on Day ${state.day}.`],ai:false};person.pcPokemon=parsePcPokemonInput(requestedTeam.slice(6).join(', '),personId,[]);person.teamPokemon=teamPokemonDataFor(person,person.team,person.teamLevels,[],false);state.npcs.unshift(person);state.selectedId=person.id;closeModal();navigate('people');persist();toast(`${person.name} joined the world.`)}if(form.id==='edit-form'){const fd=new FormData(form),n=state.npcs.find(x=>x.id===form.dataset.personId);if(!n)return;n.name=String(fd.get('name')||n.name).trim();n.age=clamp(fd.get('age'),1,120);n.occupation=String(fd.get('occupation')||'Resident').trim();n.money=Math.max(0,Math.floor(Number(fd.get('money'))||0));n.trainerId=n.trainerId||profileTrainerId(n.id);n.pcPokemon=parsePcPokemonInput(fd.get('pcPokemon'),n.id,n.pcPokemon||[]);n.home=fd.get('home');n.workLocation=n.home;n.currentLocation=n.home;if(!n.source?.map){n.currentMap=TOWN_MAPS[n.home]?.mapId||n.currentMap;n.mapPosition=null}n.family=String(fd.get('family')||'Independent').trim();n.familyRole=String(fd.get('familyRole')||'relative').trim();n.traits=listField(fd.get('traits'));n.personality=n.traits[0]||'Curious';const previousTeam=n.team||[],previousLevels=n.teamLevels||[],previousMoves=n.teamMoves||[],previousPokemon=n.teamPokemon||[],usedPrevious=new Set();const requestedTeam=listField(fd.get('team'));n.team=requestedTeam.slice(0,6);const pcSpecies=new Set((n.pcPokemon||[]).map(p=>speciesKey(p.species||p.name)));const overflow=requestedTeam.slice(6).filter(name=>{const key=speciesKey(name);if(pcSpecies.has(key))return false;pcSpecies.add(key);return true;});n.pcPokemon=[...(n.pcPokemon||[]),...parsePcPokemonInput(overflow.join(', '),n.id,[])].filter(record=>!n.team.some(name=>speciesKey(name)===speciesKey(record.species||record.name)));n.teamUserEdited=true;n.teamLevels=n.team.map(name=>{const i=previousTeam.findIndex((p,index)=>p.toLowerCase()===name.toLowerCase()&&!usedPrevious.has(index));if(i>=0){usedPrevious.add(i);return previousLevels[i]||5}return 5});n.teamPokemon=n.team.map((name,index)=>{const i=previousTeam.findIndex((p,oldIndex)=>p.toLowerCase()===name.toLowerCase()&&oldIndex===index);const fallback=previousTeam.findIndex((p,oldIndex)=>p.toLowerCase()===name.toLowerCase()&&!usedPrevious.has(oldIndex));const oldIndex=i>=0?i:fallback;if(oldIndex>=0&&previousPokemon[oldIndex])return {...clonePokemonData(previousPokemon[oldIndex]),species:name,level:n.teamLevels[index]};return makeSimulatedPokemonData(n.id,name,index,n.teamLevels[index])});const heldItemRows=parseHeldItemLines(fd.get('teamHeldItems'));n.teamPokemon=n.teamPokemon.map((record,index)=>{const key=String(n.team[index]||'').toLowerCase();return {...record,heldItem:heldItemRows.has(key)?heldItemRows.get(key):(record.heldItem||'')}});const moveRows=new Map(String(fd.get('teamMoves')||'').split(/\r?\n/).map(line=>{const split=line.indexOf(':');if(split<0)return null;const key=line.slice(0,split).trim().toLowerCase(),moves=line.slice(split+1).split(',').map(x=>x.trim()).filter(Boolean).slice(0,4);return key? [key,moves]:null;}).filter(Boolean));n.teamMoves=n.team.map(name=>{const row=moveRows.get(name.toLowerCase());if(row)return [...row];const i=previousTeam.indexOf(name);return i>=0&&previousMoves[i]?.length?[...previousMoves[i]]:defaultMovesForSpecies(name,n.teamLevels[n.team.indexOf(name)]||5)});n.teamSource='User-edited party';n.teamNote='Party edited by the world owner.';n.badges=listField(fd.get('badges')).map(resolveBadgeSelection).filter(Boolean);n.badgesEdited=true;n.items=listField(fd.get('items'));n.isTrainer=n.team.length>0||n.badges.length>0||/trainer|gym|elite|leader/i.test(n.occupation);n.stats.mood=clamp(fd.get('mood'),0,100);n.stats.energy=clamp(fd.get('energy'),0,100);n.ai=fd.get('ai')==='on';state.selectedId=n.id;closeModal();render();persist();toast(`${n.name}'s profile updated.`)}
  if(form.id==='memory-form'){const n=state.npcs.find(x=>x.id===form.dataset.personId);if(n){n.memories.push(formDataText(form,'memory'));n.memories=n.memories.slice(-24);addFeed('✎',`<strong>${esc(n.name)}</strong> added a new memory to their journal.`);closeModal();render();persist();toast('Memory saved to this world.')}}
  if(form.id==='ask-form')await askResident(form);
 }
