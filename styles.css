@@ -1450,3 +1450,19 @@ body.map-experience-active .hoenn-stage-scroll{max-width:none;max-height:none;pa
 .world-map-live-label{display:inline-flex;align-items:center;gap:6px;color:#a9c48d;font:7px var(--mono);white-space:nowrap}
 .world-map-live-label i{width:6px;height:6px;border-radius:50%;background:#8ebd76;box-shadow:0 0 0 3px #8ebd7620}
 .world-map-live-label:has(+span){margin-left:auto}
+
+
+/* 2026-12-11: draw all game-connected town and route maps as one continuous overworld. */
+.world-map-atlas{position:relative;display:block;overflow:visible;background:repeating-conic-gradient(#292d2c 0% 25%,#3a3e3d 0% 50%) 0 0/64px 64px}
+.world-map-submap{position:absolute;display:block;margin:0;padding:0;overflow:hidden;isolation:isolate}
+.world-map-submap>.world-overworld-stage{position:relative;left:0;top:0}
+.hoenn-map-atlas{position:relative;display:block}
+.hoenn-map-tile{position:absolute;display:block;overflow:hidden}
+.hoenn-map-experience .hoenn-map-camera{padding:0;max-height:none;max-width:none}
+.world-map-camera .world-map-atlas{pointer-events:auto}
+.connected-map-loading{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:10px;color:#e1eadb;text-align:center;background:repeating-conic-gradient(#292d2c 0% 25%,#3a3e3d 0% 50%) 0 0/64px 64px}
+.connected-map-loading strong{font:650 15px var(--display);color:#f0f5e8}
+.connected-map-loading small{font:9px var(--mono);color:#a9b7a4}
+.connected-map-loader{width:26px;height:26px;border:2px solid #ffffff22;border-top-color:#c6e17c;border-radius:50%;animation:connected-map-spin .8s linear infinite}
+@keyframes connected-map-spin{to{transform:rotate(360deg)}}
+body.map-experience-active .hoenn-stage-scroll{padding:0}
