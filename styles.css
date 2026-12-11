@@ -1189,6 +1189,6 @@ button.dex-evolution-node:hover,button.dex-evolution-node:focus-visible{border-c
 
 
 /* Keep the enlarged Pokédex cards within a readable grid at every breakpoint. */
-.catalog-grid:has(.pokemon-card){grid-template-columns:repeat(auto-fill,minmax(210px,1fr))}
-@media(max-width:560px){.catalog-grid:has(.pokemon-card){grid-template-columns:repeat(2,minmax(0,1fr))}}
-@media(max-width:420px){.catalog-grid:has(.pokemon-card){grid-template-columns:minmax(0,1fr)}}
+.pokemon-catalog-grid{grid-template-columns:repeat(auto-fill,minmax(210px,1fr))}
+@media(max-width:560px){.pokemon-catalog-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:420px){.pokemon-catalog-grid{grid-template-columns:minmax(0,1fr)}}
