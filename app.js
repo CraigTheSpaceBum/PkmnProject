@@ -484,7 +484,7 @@ function hydrateSavedNpc(n, canonicalById) {
 function resolveEmeraldTrainerFront(actor){
  const name=String(actor?.name||'').split(' · ')[0].trim().toLowerCase();
  const named={roxanne:'leader_roxanne.png',brawly:'leader_brawly.png',wattson:'leader_wattson.png',flannery:'leader_flannery.png',norman:'leader_norman.png',winona:'leader_winona.png',tate:'leader_tate_and_liza.png',liza:'leader_tate_and_liza.png',juan:'leader_juan.png',sidney:'elite_four_sidney.png',phoebe:'elite_four_phoebe.png',glacia:'elite_four_glacia.png',drake:'elite_four_drake.png',wallace:'champion_wallace.png',steven:'steven.png',archie:'aqua_leader_archie.png',maxie:'magma_leader_maxie.png',lucy:'pike_queen_lucy.png',spenser:'palace_maven_spenser.png',brandon:'pyramid_king_brandon.png',wally:'wally.png',may:'may.png'};
- if(/prof(?:essor)?\.?\s*birch/.test(name))return 'assets/sprites/emerald-people/prof_birch.png';
+ if(/prof(?:essor)?\.?\s*birch/.test(name))return 'assets/sprites/emerald-trainers/birch_speech.svg';
  if(name==='brendan')return 'pokeemerald/graphics/trainers/front_pics/brendan_rs.png';
  return named[name]?'assets/sprites/emerald-trainers/'+named[name]:'';
 }
@@ -533,7 +533,7 @@ function mergeHoennRepeatedActors(actors){
   const teamActor=[...group].sort((a,b)=>score(b)-score(a))[0];
   const events=group.map(a=>({actorId:a.id,name:a.name,occupation:a.occupation,map:a.source?.map||'',mapId:a.source?.mapId||'',localId:a.source?.localId||'',graphicsId:a.source?.graphicsId||'',x:a.source?.x,y:a.source?.y,elevation:a.source?.elevation,movementType:a.source?.movementType||'',movementRangeX:a.source?.movementRangeX,movementRangeY:a.source?.movementRangeY,trainerType:a.source?.trainerType||'',trainerId:a.source?.trainerId||'',trainerParty:a.source?.trainerParty||[],script:a.source?.script||'',flag:a.source?.flag||'',team:a.team||[],teamLevels:a.teamLevels||[],memories:a.memories||[]}));
   const mergedActor={...primary,id:primary.id,name:identity==='prof. birch'?'Professor Birch':primary.name.replace(/ · .*$/,''),team:[...(teamActor.team||[])],teamLevels:[...(teamActor.teamLevels||[])],teamMoves:(teamActor.teamMoves||[]).map(m=>[...(m||[])]),memories:[...new Set(group.flatMap(a=>a.memories||[]))],source:{...(primary.source||{}),events,eventCount:events.length,eventIds:events.map(e=>e.actorId)}};
-  if(identity==='prof. birch')mergedActor.trainerFrontPic='assets/sprites/emerald-people/prof_birch.png';
+  if(identity==='prof. birch')mergedActor.trainerFrontPic='assets/sprites/emerald-trainers/birch_speech.svg';
   if(identity==='steven stone')applyStevenChampionRecord(mergedActor);
   group.forEach(a=>mergedIds.add(String(a.id)));merged.push(mergedActor);
  }
