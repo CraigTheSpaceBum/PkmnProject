@@ -1443,3 +1443,10 @@ body.map-experience-active .view-content{position:relative;flex:1;width:100%;max
  .world-map-inspector-head>p{font-size:9px}
  .world-map-pan-hint{bottom:8px;left:8px}
 }
+
+/* Hoenn viewport shares the same zero-padding, full-window camera as FireRed. */
+body.map-experience-active .hoenn-stage-scroll{max-width:none;max-height:none;padding:0}
+.world-map-inspector-meta{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.world-map-live-label{display:inline-flex;align-items:center;gap:6px;color:#a9c48d;font:7px var(--mono);white-space:nowrap}
+.world-map-live-label i{width:6px;height:6px;border-radius:50%;background:#8ebd76;box-shadow:0 0 0 3px #8ebd7620}
+.world-map-live-label:has(+span){margin-left:auto}
