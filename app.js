@@ -207,7 +207,10 @@ const FRONTIER_SYMBOLS=[
 ];
 const ALL_AWARD_NAMES=[...badges,...hoennBadges,...FRONTIER_SYMBOLS.map(item=>item.name)];
 function normalizeAwardName(value){
- return String(value||'').toLowerCase().replace(/badge|symbol/gi,'').replace(/[^a-z0-9]/g,'');
+ const candidate=value&&typeof value==='object'?(value.name??value.id??value.key??value.label??''):value;
+ return String(candidate||'').toLowerCase()
+  .replace(/\b(?:kanto|hoenn|battle|frontier|gym|badge|symbol)\b/gi,'')
+  .replace(/[^a-z0-9]/g,'');
 }
 function resolveBadgeSelection(value){
  const raw=String(value||'').trim();if(!raw)return '';
@@ -1060,7 +1063,7 @@ function renderNpcPokemon(npc){
   const types=(species?.types||[]).map(t=>dexTypeLabel(t,'micro')).join('')||'<span>Type data unavailable</span>';
   const statHtml=GEN3_STAT_KEYS.map(key=>'<span><i>'+statLabels[key]+'</i><b>'+(stats[key]??'—')+'</b></span>').join('');
   const moveHtml=moves.length?'<div class="npc-party-moves"><small>KNOWN MOVES</small><div>'+moves.map(m=>'<span>'+esc(typeof m==='string'?m:m.name||'Move')+'</span>').join('')+'</div></div>':'';
-  const details=species?'<div class="npc-species-extra">Abilities: '+esc((species.abilities||[]).join(', ')||'Not listed')+' · Catch rate: '+(species.catchRate??'—')+' · Base EXP: '+(species.expYield??'—')+'</div><button type="button" class="btn btn-light btn-sm npc-species-link" data-action="species-card" data-dex="'+species.dex+'">Open Pokédex entry ↗</button>':'<div class="npc-species-extra">Species details are not present in the bundled Pokédex data.</div>';
+  const details=species?'<div class="npc-species-extra">Abilities: '+esc((species.abilities||[]).join(', ')||'Not listed')+' · Catch rate: '+(species.catchRate??'—')+' · Base EXP: '+(species.expYield??'—')+'</div>':'<div class="npc-species-extra">Species details are not present in the bundled Pokédex data.</div>';
   return '<article class="npc-pokemon-card"><div class="npc-pokemon-card-top"><div class="npc-party-art">'+pokemonThumb(name,'npc-party-sprite')+'</div><div class="npc-party-heading"><strong>'+esc(name)+'</strong><small>'+(species?'National Pokédex #'+String(dexNo).padStart(3,'0'):'Party member')+' · Lv. '+level+'</small><div class="npc-type-chips">'+types+'</div></div></div><div class="npc-held-item-row"><small>HELD ITEM</small>'+heldItemHTML(heldItem)+'</div><div class="npc-gen3-block"><div class="npc-gen3-heading"><b>'+esc(natureLabel(record.nature))+'</b><small>'+(record.statSource==='FireRed trainer party data'?'ORIGINAL FIRERED TRAINER':'GEN III COMPANION')+'</small></div><div class="npc-gen3-stats">'+statHtml+'</div><div class="npc-gen3-values"><div><small>INDIVIDUAL VALUES · IVs</small><span>'+esc(gen3ValueSummary(record.ivs))+'</span></div><div><small>EFFORT VALUES · EVs</small><span>'+esc(gen3ValueSummary(record.evs))+'</span></div></div><div class="npc-gen3-footnote">Stats calculated at level '+level+' using Generation III formulas.</div></div>'+moveHtml+details+'</article>';
  }).join('');
  const emptySlots=Array.from({length:6-party.length},(_,index)=>{const slot=party.length+index+1;return '<article class="npc-pokemon-card npc-pokemon-empty-slot" aria-label="Empty party slot '+slot+'"><div class="npc-empty-slot-mark">＋</div><strong>Empty party slot</strong><small>Slot '+slot+' of 6</small><span>Assign Pokémon from Edit profile</span></article>';}).join('');

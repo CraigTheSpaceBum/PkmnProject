@@ -851,3 +851,74 @@ button.dex-evolution-node:hover,button.dex-evolution-node:focus-visible{border-c
   opacity:1;
   filter:none;
 }
+
+
+/* NPC award sprites: transparent source-keyed artwork and clear earned states. */
+.npc-profile-award-group .hoenn-badge {
+  background-image: url('assets/sprites/hoenn-badges-transparent.png') !important;
+  background-color: transparent !important;
+  background-repeat: no-repeat;
+  background-size: 800% 100%;
+}
+.npc-profile-award-group .frontier-symbol,
+.npc-profile-award-group .frontier-symbol.earned,
+.npc-profile-award-group .frontier-symbol.unearned {
+  background-image: url('assets/sprites/frontier-medals-transparent.png') !important;
+  background-color: transparent !important;
+  background-repeat: no-repeat !important;
+  background-size: 100% 700% !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+}
+.npc-profile-award-group .hoenn-badge.earned,
+.npc-profile-award-group .frontier-symbol.earned {
+  opacity: 1 !important;
+  filter: sepia(.62) saturate(1.55) contrast(1.06);
+}
+.npc-profile-award-group .hoenn-badge.unearned,
+.npc-profile-award-group .frontier-symbol.unearned {
+  opacity: .28 !important;
+  filter: grayscale(1);
+}
+
+/* Party cards grow to fit their contents without internal scrollbars. */
+.npc-pokemon-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-rows: none;
+  grid-auto-rows: auto;
+  align-items: stretch;
+}
+.npc-pokemon-card,
+.npc-pokemon-grid > .npc-pokemon-card {
+  box-sizing: border-box;
+  width: 100%;
+  height: auto !important;
+  min-height: 0 !important;
+  overflow: visible !important;
+  display: flex;
+  flex-direction: column;
+}
+.npc-party-art {
+  width: 90px;
+  height: 90px;
+}
+.npc-party-art .pokemon-sprite-sheet,
+.npc-party-sprite {
+  width: 84px !important;
+  height: 84px !important;
+  object-fit: contain;
+  object-position: center;
+}
+.npc-pokemon-empty-slot {
+  min-height: 190px;
+  height: auto !important;
+  overflow: visible !important;
+}
+@media (max-width: 980px) {
+  .npc-pokemon-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 560px) {
+  .npc-pokemon-grid { grid-template-columns: minmax(0, 1fr); }
+  .npc-pokemon-card { height: auto !important; min-height: 0 !important; }
+}
