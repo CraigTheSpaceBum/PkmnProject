@@ -578,9 +578,10 @@ function openMapScene(mapName,spawnTile=null,preserveReturn=false){
 }
 function render(){
  if(!catalog||!state)return;
+ document.body.classList.toggle('map-experience-active',currentView==='town'||currentView==='hoenn');
  const hoennViewport=root.querySelector('.hoenn-stage-scroll');
  if(hoennViewport?.dataset.hoennMap)state.hoennMapScroll={map:hoennViewport.dataset.hoennMap,left:hoennViewport.scrollLeft,top:hoennViewport.scrollTop};
- const camera=root.querySelector('.world-map-camera');
+ const camera=root.querySelector('.world-map-camera[data-camera-kind="firered"]');
  if(camera&&camera.dataset.mapName)state.mapCameraScroll={map:camera.dataset.mapName,left:camera.scrollLeft,top:camera.scrollTop};
  document.querySelector('#nav-people-count').textContent=state.npcs.length;
  document.querySelector('#nav-place-count').textContent=catalog.places.length;
@@ -591,6 +592,101 @@ function render(){
  if(currentView==='town')requestAnimationFrame(setupMapCamera);
  if(currentView==='hoenn'||(currentView==='overview'&&EVENT_ISLAND_REGIONS[state.overviewRegion]))requestAnimationFrame(setupHoennTileMap);
 }
+function renderWorldMapInspector(config){
+ const speedButtons=[1,5,15].map(speed=>'<button data-action="speed" data-speed="'+speed+'" class="'+(state.speed===speed?'active':'')+'">'+speed+'×</button>').join('');
+ const returnControl=config.returnControl||'';
+ const connections=config.connections||'';
+ return '<aside class="world-map-inspector" aria-label="Map information">'+
+  '<div class="world-map-inspector-head">'+
+   '<div class="world-map-inspector-topline"><span class="world-map-inspector-eyebrow">'+esc(config.regionLabel)+'</span><small id="world-map-clock">DAY '+String(state.day).padStart(2,'0')+' · '+formatClock(state.minute)+'</small></div>'+
+   '<h1>'+esc(config.title)+' overworld</h1>'+
+   '<p>'+config.description+'</p>'+
+   '<div class="world-map-inspector-meta"><span>'+config.mapInfo+'</span><span class="world-map-live-label"><i></i>'+(state.running?'WORLD SIMULATION LIVE':'WORLD PAUSED')+'</span></div>'+
+   '<div class="world-map-inspector-actions"><button class="world-map-overview-btn" data-action="back-overview">← Regional overview</button>'+returnControl+'</div>'+
+   '<div class="world-map-simulation-controls"><div class="clock-controls">'+speedButtons+'</div><button class="btn '+(state.running?'btn-light':'btn-lime')+' btn-sm" data-action="toggle-run">'+(state.running?'Ⅱ Pause':'▶ Resume')+'</button></div>'+
+   '<div class="world-map-zoom-controls"><span>MAP ZOOM</span><button type="button" data-action="map-zoom-out" aria-label="Zoom out">−</button><strong data-map-zoom-value>'+Math.round(mapZoomValue()*100)+'%</strong><button type="button" data-action="map-zoom-in" aria-label="Zoom in">+</button><button type="button" data-action="map-zoom-reset" title="Reset zoom">Reset</button></div>'+
+  '</div>'+
+  '<div class="world-map-inspector-scroll">'+
+   '<section class="world-map-inspector-section"><div class="world-map-inspector-section-head"><strong>On this map</strong><small>'+config.residents.length+' '+(config.residentUnit||'RESIDENTS')+'</small></div><div class="town-resident-list">'+config.residentList+'</div></section>'+
+   (connections?'<section class="world-map-inspector-section world-map-inspector-connections"><div class="world-map-inspector-section-head"><strong>Connected areas</strong></div><div class="world-connection-list">'+connections+'</div></section>':'')+
+   '<section class="world-map-inspector-journal">'+renderFeed()+'</section>'+
+  '</div>'+
+ '</aside>'+
+ '<div class="world-map-pan-hint"><span>✥</span> Drag to pan <i>·</i> Scroll to zoom</div>';
+}
+function mapZoomValue(){return Math.max(.35,Math.min(3.5,Number(state?.mapZoom)||1))}
+function syncWorldMapCamera(camera){
+ if(!camera)return null;
+ const surface=camera.querySelector('.world-map-scaled-surface'),space=camera.querySelector('.world-map-scroll-space'),stage=surface?.firstElementChild;
+ if(!surface||!space||!stage)return null;
+ const width=stage.offsetWidth||parseFloat(stage.style.width)||32,height=stage.offsetHeight||parseFloat(stage.style.height)||32,scale=mapZoomValue();
+ const scaledWidth=width*scale,scaledHeight=height*scale,offsetX=Math.max(0,(camera.clientWidth-scaledWidth)/2),offsetY=Math.max(0,(camera.clientHeight-scaledHeight)/2);
+ surface.style.width=width+'px';surface.style.height=height+'px';surface.style.left=offsetX+'px';surface.style.top=offsetY+'px';surface.style.transform='scale('+scale+')';
+ space.style.width=Math.max(camera.clientWidth,scaledWidth)+'px';space.style.height=Math.max(camera.clientHeight,scaledHeight)+'px';
+ camera.dataset.zoom=String(scale);
+ root.querySelectorAll('[data-map-zoom-value]').forEach(el=>el.textContent=Math.round(scale*100)+'%');
+ return {width,height,scale,offsetX,offsetY,scaledWidth,scaledHeight};
+}
+function saveWorldMapCameraScroll(camera){
+ if(!camera)return;
+ const position={map:camera.dataset.mapName,left:camera.scrollLeft,top:camera.scrollTop};
+ if(camera.dataset.cameraKind==='hoenn')state.hoennMapScroll=position;else state.mapCameraScroll=position;
+ queuePersist();
+}
+function zoomWorldMap(camera,nextScale,anchorX,anchorY){
+ if(!camera)return;
+ const before=syncWorldMapCamera(camera);if(!before)return;
+ const x=Number.isFinite(anchorX)?anchorX:camera.clientWidth/2,y=Number.isFinite(anchorY)?anchorY:camera.clientHeight/2;
+ const worldX=(camera.scrollLeft+x-before.offsetX)/before.scale,worldY=(camera.scrollTop+y-before.offsetY)/before.scale;
+ state.mapZoom=Math.max(.35,Math.min(3.5,Number(nextScale)||1));
+ const after=syncWorldMapCamera(camera);
+ camera.scrollLeft=worldX*after.scale+after.offsetX-x;
+ camera.scrollTop=worldY*after.scale+after.offsetY-y;
+ saveWorldMapCameraScroll(camera);
+}
+function bindWorldMapCamera(camera){
+ if(camera.dataset.cameraBound==='true')return;
+ camera.dataset.cameraBound='true';
+ camera.addEventListener('scroll',()=>saveWorldMapCameraScroll(camera),{passive:true});
+ camera.addEventListener('wheel',event=>{
+  event.preventDefault();
+  const rect=camera.getBoundingClientRect(),factor=event.deltaY<0?1.12:(1/1.12);
+  zoomWorldMap(camera,mapZoomValue()*factor,event.clientX-rect.left,event.clientY-rect.top);
+ },{passive:false});
+ let drag=null;
+ camera.addEventListener('pointerdown',event=>{
+  if(event.button!==0||event.target.closest('button,a,input,select,textarea,[data-action],.world-overworld-npc,.hoenn-scene-npc'))return;
+  drag={x:event.clientX,y:event.clientY,left:camera.scrollLeft,top:camera.scrollTop,pointerId:event.pointerId};
+  camera.classList.add('is-dragging');
+  camera.setPointerCapture?.(event.pointerId);
+ });
+ camera.addEventListener('pointermove',event=>{
+  if(!drag||drag.pointerId!==event.pointerId)return;
+  camera.scrollLeft=drag.left-(event.clientX-drag.x);camera.scrollTop=drag.top-(event.clientY-drag.y);
+ });
+ const endDrag=event=>{
+  if(!drag||event.pointerId!==drag.pointerId)return;
+  drag=null;camera.classList.remove('is-dragging');saveWorldMapCameraScroll(camera);
+ };
+ camera.addEventListener('pointerup',endDrag);camera.addEventListener('pointercancel',endDrag);camera.addEventListener('lostpointercapture',()=>{drag=null;camera.classList.remove('is-dragging')});
+ window.addEventListener('resize',()=>{const before={left:camera.scrollLeft,top:camera.scrollTop};syncWorldMapCamera(camera);camera.scrollLeft=before.left;camera.scrollTop=before.top},{passive:true});
+}
+function setupWorldMapCamera(camera,kind,mapName,target){
+ if(!camera)return;
+ camera.dataset.cameraKind=kind;camera.dataset.mapName=mapName;
+ const dimensions=syncWorldMapCamera(camera);if(!dimensions)return;
+ const saved=kind==='hoenn'?state.hoennMapScroll:state.mapCameraScroll;
+ let left=0,top=0;
+ if(target){
+  left=(Number(target.x)+.5)*32*dimensions.scale-camera.clientWidth/2;
+  top=(Number(target.y)+.5)*32*dimensions.scale-camera.clientHeight/2;
+ }else if(saved?.map===mapName){left=Number(saved.left)||0;top=Number(saved.top)||0;}
+ else{left=(dimensions.scaledWidth-camera.clientWidth)/2;top=(dimensions.scaledHeight-camera.clientHeight)/2;}
+ camera.scrollLeft=Math.max(0,Math.min(camera.scrollWidth-camera.clientWidth,left));
+ camera.scrollTop=Math.max(0,Math.min(camera.scrollHeight-camera.clientHeight,top));
+ bindWorldMapCamera(camera);
+}
+
 function decoratePokemonArt(){root.querySelectorAll('.team-entry').forEach(entry=>{const orb=entry.querySelector('.team-orb');if(!orb)return;const text=entry.textContent.toLowerCase();const species=catalog.species.find(item=>text.includes(item.name.toLowerCase()));if(species?.sprite)orb.outerHTML=pokemonThumb(species.name,'pokemon-thumb')})}
 const emeraldTransparentSpriteCache=new Map();
 function makeEmeraldSpriteTransparent(src){
@@ -788,34 +884,47 @@ function renderWarpButtons(map,layout){
 }
 function renderWorldScene(){
  const mapName=sceneMapName(),map=catalog.worldMaps?.[mapName],layout=map?catalog.worldLayouts?.[map.layout]:null;
- if(!map||!layout)return `${header('FIRERED OVERWORLD','Map unavailable','This map is not present in the bundled FireRed map data.',`<button class="btn btn-light btn-sm" data-action="back-overview">← Overview</button>`)}<div class="empty-state">The original FireRed map data could not be found.</div>`;
+ if(!map||!layout)return '<div class="world-map-experience"><div class="world-map-unavailable">The original FireRed map data could not be found.</div><button class="btn btn-light btn-sm" data-action="back-overview">← Regional overview</button></div>';
  const residents=state.npcs.filter(n=>(n.currentMap||n.source?.map)===mapName).sort((a,b)=>String(a.id).localeCompare(String(b.id))),occupied=new Set();
  const positions=new Map(residents.map(n=>[n.id,mapPosition(n,mapName,layout,occupied)]));
  const npcMarks=[...residents].sort((a,b)=>positions.get(a.id).y-positions.get(b.id).y).map(n=>renderSceneNpc(n,positions.get(n.id),layout)).join('');
  const title=map.displayName||map.name,selected=residents.find(n=>n.id===state.selectedId)||residents[0];
- const residentList=residents.length?residents.map(n=>`<button class="town-resident-row ${selected?.id===n.id?'selected':''}" data-action="inspect-person" data-id="${esc(n.id)}">${face(n,'mini-portrait')}<span><strong>${esc(n.name)}</strong><small>${esc(n.occupation)} · ${esc(n.source?.graphicsId||'FireRed resident')}</small></span><i>↗</i></button>`).join(''):'<div class="empty-state">No FireRed event characters are placed on this map.</div>';
- const connections=(map.connections||[]).filter(c=>catalog.worldMaps[c.targetMap]).map(c=>`<button class="world-map-link" data-action="select-world-map" data-map="${esc(c.targetMap)}">${esc(catalog.worldMaps[c.targetMap].displayName)} <small>${esc(c.direction||'connected')}</small></button>`).join('');
- const tile=32;
+ const residentList=residents.length?residents.map(n=>'<button class="town-resident-row '+(selected?.id===n.id?'selected':'')+'" data-action="inspect-person" data-id="'+esc(n.id)+'">'+face(n,'mini-portrait')+'<span><strong>'+esc(n.name)+'</strong><small>'+esc(n.occupation)+' · '+esc(n.source?.graphicsId||'FireRed resident')+'</small></span><i>↗</i></button>').join(''):'<div class="empty-state">No FireRed event characters are placed on this map.</div>';
+ const connections=(map.connections||[]).filter(c=>catalog.worldMaps[c.targetMap]).map(c=>'<button class="world-map-link" data-action="select-world-map" data-map="'+esc(c.targetMap)+'">'+esc(catalog.worldMaps[c.targetMap].displayName)+' <small>'+esc(c.direction||'connected')+'</small></button>').join('');
  const cameraTarget=state.mapCameraTarget?.map===mapName?state.mapCameraTarget:null;
- const cameraHint=cameraTarget?`Arrived near tile ${cameraTarget.x}, ${cameraTarget.y}`:'Use the arrow keys to move around this map';
  const canReturn=state.mapReturn&&!(map.warps||[]).some(w=>catalog.worldMaps?.[w.targetMap]?.warps?.[Number(w.targetWarp)]);
- const returnControl=canReturn?`<button class="btn btn-light btn-sm" data-action="return-previous-map">← Return to ${esc(catalog.worldMaps[state.mapReturn.map]?.displayName||'previous area')}</button>`:'';
- const controls=`<button class="btn btn-light btn-sm" data-action="back-overview">← Regional overview</button>${returnControl}<div class="clock-controls"><button data-action="speed" data-speed="1" class="${state.speed===1?'active':''}">1×</button><button data-action="speed" data-speed="5" class="${state.speed===5?'active':''}">5×</button><button data-action="speed" data-speed="15" class="${state.speed===15?'active':''}">15×</button></div><button class="btn ${state.running?'btn-light':'btn-lime'} btn-sm" data-action="toggle-run">${state.running?'Ⅱ Pause':'▶ Resume'}</button>`;
- const stage=`<div class="world-map-camera" data-map-camera data-map-name="${esc(mapName)}" tabindex="0" role="region" aria-label="${esc(title)} FireRed map. Use arrow keys to pan."><div class="world-overworld-stage" style="width:${layout.width*tile}px;height:${layout.height*tile}px"><img class="world-overworld-base" src="${esc(layout.base)}" alt="${esc(title)} FireRed map" draggable="false"><div class="world-overworld-npc-layer">${npcMarks}</div><img class="world-overworld-front" src="${esc(layout.front)}" alt="" draggable="false"><div class="world-overworld-door-layer">${renderWarpButtons(map,layout)}</div></div></div>`;
- return `${header(`DAY ${String(state.day).padStart(2,'0')} · ${formatClock(state.minute)}`,`${esc(title)} overworld`,`Original Pokémon FireRed map · click a doorway to enter its building · residents stay on their source routes, towns and interiors.`,controls)}<div class="town-overworld-layout world-scene-layout"><div class="panel town-world-panel"><div class="panel-header"><div><div class="panel-title">${esc(title)} · FireRed map</div><div class="panel-subtitle">${residents.length} original residents · ${layout.width} × ${layout.height} tiles · ${map.warps?.length||0} entrances</div></div><span class="town-live-label"><i></i>${state.running?'NPC MOVEMENT LIVE':'WORLD PAUSED'}</span></div>${stage}<div class="town-map-legend"><span><i class="town-key-person"></i>Original FireRed character sprites</span><span>Click door markers to enter · ${esc(cameraHint)}</span></div></div><aside class="town-side-stack"><div class="panel town-residents-panel"><div class="panel-header"><div class="panel-title">On this map</div><span class="panel-subtitle">${residents.length} RESIDENTS</span></div><div class="town-resident-list">${residentList}</div>${selected?`<div class="town-selected-card">${face(selected,'portrait')}<div><strong>${esc(selected.name)}</strong><small>${esc(selected.occupation)}</small><button class="btn btn-dark btn-sm" data-action="inspect-person" data-id="${esc(selected.id)}">Open profile ↗</button></div></div>`:''}</div>${connections?`<div class="panel world-connections-panel"><div class="panel-header"><div class="panel-title">Connected areas</div></div><div class="world-connection-list">${connections}</div></div>`:''}${renderFeed()}</aside></div>`;
+ const returnControl=canReturn?'<button class="world-map-return-btn" data-action="return-previous-map">← Return to '+esc(catalog.worldMaps[state.mapReturn.map]?.displayName||'previous area')+'</button>':'';
+ const controls={};
+ const tile=32,stageWidth=layout.width*tile,stageHeight=layout.height*tile;
+ const stage='<div class="world-map-camera" data-map-camera data-camera-kind="firered" data-map-name="'+esc(mapName)+'" tabindex="0" role="region" aria-label="'+esc(title)+' FireRed map. Drag to pan and scroll to zoom.">'+
+  '<div class="world-map-scroll-space"><div class="world-map-scaled-surface">'+
+   '<div class="world-overworld-stage" style="width:'+stageWidth+'px;height:'+stageHeight+'px">'+
+    '<img class="world-overworld-base" src="'+esc(layout.base)+'" alt="'+esc(title)+' FireRed map" draggable="false">'+
+    '<div class="world-overworld-npc-layer">'+npcMarks+'</div>'+
+    '<img class="world-overworld-front" src="'+esc(layout.front)+'" alt="" draggable="false">'+
+    '<div class="world-overworld-door-layer">'+renderWarpButtons(map,layout)+'</div>'+
+   '</div></div></div></div>';
+ const inspector=renderWorldMapInspector({
+  regionLabel:'KANTO · FIRE RED',
+  title:title,
+  description:'Original Pokémon FireRed map data · '+residents.length+' original residents · source placements preserved.',
+  mapInfo:'MAP '+esc(mapName)+' · '+layout.width+' × '+layout.height+' tiles · '+(map.warps?.length||0)+' entrances',
+  residents:residents,
+  residentList:residentList,
+  connections:connections,
+  returnControl:returnControl,
+  residentUnit:'RESIDENTS'
+ });
+ return '<div class="world-map-experience firered-map-experience">'+stage+inspector+'</div>';
 }
+
 function setupMapCamera(){
- const camera=root.querySelector('.world-map-camera');if(!camera)return;
- const mapName=camera.dataset.mapName,stage=camera.querySelector('.world-overworld-stage');if(!stage)return;
- const target=state.mapCameraTarget?.map===mapName?state.mapCameraTarget:null;
- let left,top;
- if(target){left=(Number(target.x)+.5)*32-camera.clientWidth/2;top=(Number(target.y)+.5)*32-camera.clientHeight/2;state.mapCameraTarget=null;}
- else if(state.mapCameraScroll?.map===mapName){left=state.mapCameraScroll.left;top=state.mapCameraScroll.top;}
- else{left=stage.offsetWidth/2-camera.clientWidth/2;top=stage.offsetHeight/2-camera.clientHeight/2;}
- camera.scrollLeft=Math.max(0,Math.min(camera.scrollWidth-camera.clientWidth,left));
- camera.scrollTop=Math.max(0,Math.min(camera.scrollHeight-camera.clientHeight,top));
- camera.addEventListener('scroll',()=>{state.mapCameraScroll={map:mapName,left:camera.scrollLeft,top:camera.scrollTop};queuePersist()},{passive:true});
+ const camera=root.querySelector('.world-map-camera[data-camera-kind="firered"]');if(!camera)return;
+ const mapName=camera.dataset.mapName,target=state.mapCameraTarget?.map===mapName?state.mapCameraTarget:null;
+ setupWorldMapCamera(camera,'firered',mapName,target);
+ if(target)state.mapCameraTarget=null;
 }
+
 function handleMapCameraKeydown(e){
  if(currentView!=='town'||/^INPUT$|^TEXTAREA$|^SELECT$/.test(e.target?.tagName||'')||e.target?.isContentEditable)return;
  const moves={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]},move=moves[e.key];if(!move)return;
@@ -1280,25 +1389,21 @@ function renderHoennWarpButtons(map,mapId,width,height){
  }).join('');
 }
 function setupHoennMapCamera(stage,mapId,map){
- const viewport=stage?.parentElement;if(!viewport)return;
+ const viewport=stage?.closest('.world-map-camera');if(!viewport)return;
  const target=state.hoennMapCameraTarget?.map===mapId?state.hoennMapCameraTarget:null;
+ let arrival=null;
  if(target){
   let x=Number(target.x),y=Number(target.y);
   if(Number.isInteger(Number(target.warpIndex))){
    const warp=(map.warp_events||[])[Number(target.warpIndex)];
    if(warp){x=Number(warp.x);y=Number(warp.y)}
   }
-  if(Number.isFinite(x)&&Number.isFinite(y)){
-   viewport.scrollLeft=Math.max(0,Math.min(viewport.scrollWidth-viewport.clientWidth,(x+.5)*32-viewport.clientWidth/2));
-   viewport.scrollTop=Math.max(0,Math.min(viewport.scrollHeight-viewport.clientHeight,(y+.5)*32-viewport.clientHeight/2));
-  }
-  state.hoennMapCameraTarget=null;state.hoennMapScroll={map:mapId,left:viewport.scrollLeft,top:viewport.scrollTop};return;
+  if(Number.isFinite(x)&&Number.isFinite(y))arrival={x,y};
  }
- if(state.hoennMapScroll?.map===mapId){
-  viewport.scrollLeft=Math.max(0,Math.min(viewport.scrollWidth-viewport.clientWidth,state.hoennMapScroll.left||0));
-  viewport.scrollTop=Math.max(0,Math.min(viewport.scrollHeight-viewport.clientHeight,state.hoennMapScroll.top||0));
- }else{viewport.scrollLeft=0;viewport.scrollTop=0}
+ setupWorldMapCamera(viewport,'hoenn',mapId,arrival);
+ if(target)state.hoennMapCameraTarget=null;
 }
+
 async function setupHoennTileMap(){
  const canvas=root.querySelector('.hoenn-map-canvas');if(!canvas)return;
  const id=canvas.dataset.hoennMap;if(!id)return;
@@ -1312,6 +1417,7 @@ async function setupHoennTileMap(){
   if(!stage)throw new Error('No map stage for '+id);
   const preview=stage.classList.contains('event-region-stage');
   stage.style.width=width*32+'px';stage.style.height=height*32+'px';stage.dataset.mapWidth=String(width);stage.dataset.mapHeight=String(height);
+  const mapCamera=stage.closest('.world-map-camera');if(mapCamera)syncWorldMapCamera(mapCamera);
   if(preview){
    const viewport=stage.parentElement,maxWidth=Math.max(240,viewport?.clientWidth||720),maxHeight=Math.max(240,viewport?.clientHeight||420);
    const scale=Math.min(maxWidth/(width*32),maxHeight/(height*32),1.4);
@@ -1385,12 +1491,28 @@ function renderHoennScene(){
  }).join('');
  const inside=!isInterior?sectionPlaces.filter(p=>p.id!==outdoor.id).slice(0,8):[];
  const exits=isInterior?'<button class="world-map-link" data-action="select-hoenn-map" data-hoenn-map="'+esc(outdoor.id)+'">← Exit to '+esc(outdoor.name)+'</button>':inside.map(p=>'<button class="world-map-link" data-action="select-hoenn-map" data-hoenn-map="'+esc(p.id)+'">Enter '+esc(p.name)+'</button>').join('');
- const links=exits+connected;
- const hoennReturn=state.hoennMapReturn?'<button class="btn btn-light btn-sm" data-action="return-hoenn-warp">← Return to '+esc(resolveHoennPlace(state.hoennMapReturn.map)?.name||'previous map')+'</button>':'';
- const controls='<button class="btn btn-light btn-sm" data-action="back-overview">← Regional overview</button>'+hoennReturn+'<div class="clock-controls"><button data-action="speed" data-speed="1" class="'+(state.speed===1?'active':'')+'">1×</button><button data-action="speed" data-speed="5" class="'+(state.speed===5?'active':'')+'">5×</button><button data-action="speed" data-speed="15" class="'+(state.speed===15?'active':'')+'">15×</button></div><button class="btn '+(state.running?'btn-light':'btn-lime')+' btn-sm" data-action="toggle-run">'+(state.running?'Ⅱ Pause':'▶ Resume')+'</button>';
+ const connections=exits+connected;
+ const hoennReturn=state.hoennMapReturn?'<button class="world-map-return-btn" data-action="return-hoenn-warp">← Return to '+esc(resolveHoennPlace(state.hoennMapReturn.map)?.name||'previous map')+'</button>':'';
  const biome=isInterior?'indoor':/Lava|Chimney/i.test(place.name)?'volcanic':/Woods|Fortree/i.test(place.name)?'forest':/Route|Ocean|Sea|Cave|Mossdeep|Pacifidlog|Dewford|Sootopolis|Faraway|Birth Island|Navel Rock/i.test(place.name)?'route':'town';
- const stage='<div class="hoenn-stage-scroll" data-hoenn-map="'+esc(mapId)+'"><div class="hoenn-stage biome-'+biome+'" data-hoenn-map="'+esc(mapId)+'" style="width:'+(width*tile)+'px;height:'+(height*tile)+'px"><canvas class="hoenn-map-canvas" aria-hidden="true" data-hoenn-map="'+esc(mapId)+'"></canvas><div class="hoenn-map-object-layer" aria-hidden="true"></div><div class="hoenn-world-door-layer world-overworld-door-layer" data-hoenn-warp-layer></div>'+marks+'</div></div>';
- return header('DAY '+String(state.day).padStart(2,'0')+' · '+formatClock(state.minute),esc(place.name)+' overworld','Original Pokémon Emerald map data · '+esc(place.mapSection||'Hoenn')+' · '+residents.length+' original actors',controls)+'<div class="town-overworld-layout hoenn-overworld-layout"><div class="panel town-world-panel hoenn-world-panel"><div class="panel-header"><div><div class="panel-title">'+esc(place.name)+' · Emerald map</div><div class="panel-subtitle hoenn-map-dimensions">MAP '+esc(place.id)+' · '+width+' × '+height+' tiles</div></div><span class="town-live-label"><i></i>'+(state.running?'WORLD SIMULATION LIVE':'WORLD PAUSED')+'</span></div>'+stage+'<div class="town-map-legend"><span><i class="town-key-person"></i>Original Emerald character sprites</span><span>Click any resident to open their profile · original event coordinates retained</span></div></div><aside class="town-side-stack"><div class="panel town-residents-panel"><div class="panel-header"><div class="panel-title">On this map</div><span class="panel-subtitle">'+residents.length+' NPCS</span></div><div class="town-resident-list">'+list+'</div></div>'+(links?'<div class="panel world-connections-panel"><div class="panel-header"><div class="panel-title">Connected areas</div></div><div class="world-connection-list">'+links+'</div></div>':'')+renderFeed()+'</aside></div>';
+ const stage='<div class="world-map-camera hoenn-stage-scroll" data-map-camera data-camera-kind="hoenn" data-map-name="'+esc(mapId)+'" data-hoenn-map="'+esc(mapId)+'" tabindex="0" role="region" aria-label="'+esc(place.name)+' Emerald map. Drag to pan and scroll to zoom.">'+
+  '<div class="world-map-scroll-space"><div class="world-map-scaled-surface">'+
+   '<div class="hoenn-stage biome-'+biome+'" data-hoenn-map="'+esc(mapId)+'" style="width:'+(width*tile)+'px;height:'+(height*tile)+'px">'+
+    '<canvas class="hoenn-map-canvas" aria-hidden="true" data-hoenn-map="'+esc(mapId)+'"></canvas>'+
+    '<div class="hoenn-map-object-layer" aria-hidden="true"></div>'+
+    '<div class="hoenn-world-door-layer world-overworld-door-layer" data-hoenn-warp-layer></div>'+marks+
+   '</div></div></div></div>';
+ const inspector=renderWorldMapInspector({
+  regionLabel:'HOENN · POKÉMON EMERALD',
+  title:place.name,
+  description:'Original Pokémon Emerald map data · '+esc(place.mapSection||'Hoenn')+' · '+residents.length+' original actors.',
+  mapInfo:'MAP '+esc(place.id)+' · '+width+' × '+height+' tiles',
+  residents:residents,
+  residentList:list,
+  connections:connections,
+  returnControl:hoennReturn,
+  residentUnit:'NPCS'
+ });
+ return '<div class="world-map-experience hoenn-map-experience">'+stage+inspector+'</div>';
 }
 
 function renderItems(){const q=searchTerm.toLowerCase(),list=catalog.items.filter(i=>!q||`${i.name} ${i.id}`.toLowerCase().includes(q));return `${header('BAG & INVENTORY','Objects in circulation.',`${catalog.items.length} named game items. Give an item to any resident from their profile.`, `<div class="search-wrap"><input class="search-control" data-search placeholder="Search items…" value="${esc(searchTerm)}" /></div>`)}<div class="section-panel"><div class="catalog-toolbar"><span class="panel-subtitle">ITEM CATALOGUE</span><span class="catalog-count">${list.length} ITEMS</span></div><div class="catalog-grid">${list.map(i=>`<div class="catalog-card item-card"><div class="catalog-art item-art">${i.icon?`<img src="${esc(i.icon)}" alt="" loading="lazy" />`:'◇'}</div><div><strong>${esc(formatItem(i.name))}</strong><small>ITEM #${String(i.id).padStart(3,'0')}</small></div></div>`).join('')}</div></div>`}
@@ -1635,6 +1757,7 @@ function handleClick(e){
   state.removedNpcIds=[...new Set([...(state.removedNpcIds||[]),String(npc.id)])];
   state.npcs=state.npcs.filter(person=>person.id!==npc.id);state.selectedId=state.npcs[0]?.id||'';closeModal();render();persist();toast(npc.name+' was removed from the simulation.');return;
  }
+ if(action==='map-zoom-in'||action==='map-zoom-out'||action==='map-zoom-reset'){const camera=root.querySelector('.world-map-camera');if(camera){const factor=action==='map-zoom-in'?1.2:action==='map-zoom-out'?(1/1.2):1;zoomWorldMap(camera,action==='map-zoom-reset'?1:mapZoomValue()*factor)}return}
  if(action==='back-overview'){currentView='overview';setActiveNavigation();render();return}
  if(action==='select-place'){const p=catalog.places.find(x=>x.name===btn.dataset.place);const town=btn.dataset.town||townForMap(p?.id);if(town){openTownOverworld(town)}else{state.selectedTown=p?.name||state.selectedTown;render();persist()}return}
  if(action==='select-map'){openTownOverworld(btn.dataset.town);return}
@@ -1875,7 +1998,7 @@ function syncHoennSimulationControls(){
   button.classList.toggle('btn-light',running);button.classList.toggle('btn-lime',!running);
   button.textContent=running?'Ⅱ Pause':'▶ Resume';
  });
- root.querySelectorAll('.hoenn-overworld-layout .town-live-label').forEach(label=>{
+ root.querySelectorAll('.world-map-live-label').forEach(label=>{
   label.innerHTML='<i></i>'+(running?'WORLD SIMULATION LIVE':'WORLD PAUSED');
  });
  root.querySelectorAll('[data-action="speed"]').forEach(button=>button.classList.toggle('active',Number(button.dataset.speed)===Number(state.speed)));
@@ -1919,7 +2042,7 @@ function advanceWorld(){
  if(currentView==='overview'||currentView==='people'||(currentView==='town'&&hourlyEvent))render();
  queuePersist();
 }
-function renderClock(){document.querySelector('#footer-clock').textContent=`DAY ${String(state.day).padStart(2,'0')} · ${formatClock(state.minute)}`;const crumb=document.querySelector('#crumb-current');if(currentView==='overview')crumb.textContent=`DAY ${String(state.day).padStart(2,'0')} · ${formatClock(state.minute).toUpperCase()}`;else if(currentView==='hoenn')crumb.textContent=`${(catalog.emeraldPlaces.find(p=>p.id===state.selectedHoennMap)?.name||'HOENN').toUpperCase()} · OVERWORLD`;else if(currentView==='town')crumb.textContent=`${(catalog.worldMaps?.[sceneMapName()]?.displayName||state.selectedTown).toUpperCase()} · OVERWORLD`}
+function renderClock(){const mapClock=root.querySelector('#world-map-clock');if(mapClock)mapClock.textContent=`DAY ${String(state.day).padStart(2,'0')} · ${formatClock(state.minute)}`;document.querySelector('#footer-clock').textContent=`DAY ${String(state.day).padStart(2,'0')} · ${formatClock(state.minute)}`;const crumb=document.querySelector('#crumb-current');if(currentView==='overview')crumb.textContent=`DAY ${String(state.day).padStart(2,'0')} · ${formatClock(state.minute).toUpperCase()}`;else if(currentView==='hoenn')crumb.textContent=`${(catalog.emeraldPlaces.find(p=>p.id===state.selectedHoennMap)?.name||'HOENN').toUpperCase()} · OVERWORLD`;else if(currentView==='town')crumb.textContent=`${(catalog.worldMaps?.[sceneMapName()]?.displayName||state.selectedTown).toUpperCase()} · OVERWORLD`}
 function persist(){try{localStorage.setItem('pallet-world-v2',JSON.stringify(state))}catch{toast('Browser storage is full. Export your world to keep a backup.')}}
 function queuePersist(){clearTimeout(saveTimer);saveTimer=setTimeout(persist,1100)}
 function exportWorld(){const blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`pallet-world-day-${state.day}.json`;a.click();URL.revokeObjectURL(url);toast('World export saved.')}
