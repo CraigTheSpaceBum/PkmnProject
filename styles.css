@@ -1318,3 +1318,28 @@ button.dex-evolution-node:hover,button.dex-evolution-node:focus-visible{border-c
   background-position: center 28.5714286% !important;
   filter: url('assets/sprites/heartgold-overworld-transparent-filter.svg?v=20261211-mini-pokemon-alpha#remove-green-background');
 }
+
+
+/* 2026-12-11: keep sprite artwork alpha transparent across NPCs, parties and trainer portraits. */
+.sprite-portrait,
+.sprite-portrait .sprite-frame,
+.sprite-portrait img,
+.npc-party-art,
+.npc-party-art .npc-party-sprite,
+.npc-party-sprite,
+.pokemon-art,
+.pokemon-art img,
+.npc-profile-trainer,
+.npc-profile-trainer img {
+  background-color: transparent !important;
+}
+.npc-profile-trainer,
+.npc-profile-trainer.portrait-fallback {
+  background: transparent !important;
+  border: 0 !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  padding: 0 !important;
+}
+.npc-party-art { background: transparent !important; }
+.npc-profile-trainer.hoenn-trainer img { background: transparent !important; }
