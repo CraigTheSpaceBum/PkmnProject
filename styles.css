@@ -744,3 +744,22 @@ button.dex-evolution-node:hover,button.dex-evolution-node:focus-visible{border-c
 .frontier-symbol{width:18px;height:18px;display:inline-block;border:0;border-radius:0;background-image:url('pokeemerald/graphics/frontier_pass/medals.png');background-repeat:no-repeat;background-size:100% 700%;opacity:.28;filter:grayscale(1);font-size:0;line-height:0}
 .frontier-symbol.tower{background-position:0 0%}.frontier-symbol.dome{background-position:0 16.6667%}.frontier-symbol.palace{background-position:0 33.3333%}.frontier-symbol.arena{background-position:0 50%}.frontier-symbol.factory{background-position:0 66.6667%}.frontier-symbol.pike{background-position:0 83.3333%}.frontier-symbol.pyramid{background-position:0 100%}
 .frontier-symbol.earned{opacity:1;filter:none}.frontier-symbol.unearned{opacity:.28;filter:grayscale(1)}
+
+
+/* Event-island overview: display the same original Emerald tile canvas used by the explorable overworld. */
+.event-island-regional-map{display:grid;grid-template-rows:minmax(320px,420px) auto;gap:12px;width:100%;min-height:0}
+.event-region-map-viewport{position:relative;height:420px;min-height:320px;overflow:hidden;border:1px solid #c7d4c7;border-radius:12px;background:#dce8dd;box-shadow:inset 0 0 0 6px #e9efdf}
+.event-region-stage{overflow:hidden;border-radius:7px;box-shadow:0 5px 20px #23382b30;background-color:#dce8d7}
+.event-region-stage .hoenn-map-canvas{position:absolute;inset:0;width:100%;height:100%;image-rendering:pixelated}
+.event-region-stage .hoenn-map-object-layer{position:absolute;inset:0;z-index:2;pointer-events:none}
+.event-region-map-info{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:10px 12px;border:1px solid #e4e8dc;border-radius:9px;background:#fbfaf4}
+.event-region-map-info>div{display:grid;gap:4px;min-width:0}
+.event-region-map-info small{color:#83917e;font:8px var(--mono);letter-spacing:1px}
+.event-region-map-info strong{color:#354b3d;font:650 15px var(--display)}
+.event-region-map-info .hoenn-map-dimensions{color:#899587;font:8px var(--mono)}
+.hoenn-map-object-layer{position:absolute;inset:0;z-index:2;pointer-events:none}
+.hoenn-map-object{position:absolute;display:block;z-index:2;transform:translate(-50%,-100%);pointer-events:none;image-rendering:pixelated}
+.hoenn-map-object .world-overworld-character{width:100%;height:100%;background-position:0 0;background-size:var(--sheet-w) 100%;background-repeat:no-repeat;image-rendering:pixelated}
+.hoenn-scene-portrait{width:auto;height:auto;display:grid;place-items:center;overflow:visible;border-radius:0;background:transparent;box-shadow:none}
+.hoenn-scene-portrait .sprite-frame{width:100%;height:100%;background-position:0 0;background-size:var(--sheet-w) 100%;background-repeat:no-repeat;image-rendering:pixelated}
+@media(max-width:700px){.event-region-map-viewport{height:340px;min-height:280px}.event-island-regional-map{grid-template-rows:minmax(280px,340px) auto}}
