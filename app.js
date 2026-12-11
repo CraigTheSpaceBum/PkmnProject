@@ -687,7 +687,7 @@ function updateWorldMapInspectorPreview(mapId){
  const countNode=inspector.querySelector('[data-world-map-resident-count]'),listNode=inspector.querySelector('[data-world-map-residents]');
  const connectionSection=inspector.querySelector('[data-world-map-connections-section]'),connectionNode=inspector.querySelector('[data-world-map-connections]');
  if(titleNode)titleNode.textContent=title+' overworld';
- if(descriptionNode)descriptionNode.textContent=(emerald?'Original Pokémon Emerald map data':'Original Pokémon FireRed map data')+' · '+typeLabel+' · hover preview.';
+ if(descriptionNode)descriptionNode.textContent=(emerald?'Original Pokémon Emerald map data':'Original Pokémon FireRed map data')+' · '+typeLabel+'.';
  if(metaNode)metaNode.textContent='MAP '+mapId+' · '+layout.width+' × '+layout.height+' tiles · '+(mapConnections?mapConnections.match(/data-action=/g)?.length||0:0)+' connected areas';
  if(countNode)countNode.textContent=residents.length+' '+(emerald?'NPCS':'RESIDENTS');
  if(listNode)listNode.innerHTML=list;
@@ -1538,6 +1538,18 @@ async function buildHoennConnectedLayout(startMapId){
    positions.set('BattleFrontier_OutsideWest',{x:maxX+42,y:minY+Math.round((maxY-minY)*.34)});
    queued.add('BattleFrontier_OutsideWest');queue.push('BattleFrontier_OutsideWest');
    await expandConnectedMaps();
+  }
+ }
+
+ // Southern Island is a small offshore landmark on the Hoenn regional map, separate from the connected mainland routes.
+ if(records.has('LittlerootTown')&&!records.has('SouthernIsland_Exterior')){
+  const island=await loadHoennMapJson('SouthernIsland_Exterior').catch(()=>null);
+  const islandLayout=island?layoutById.get(island.layout):null;
+  if(island&&islandLayout){
+   let minX=Infinity,minY=Infinity,maxY=-Infinity;
+   for(const [id,record] of records){const origin=positions.get(id);minX=Math.min(minX,origin.x);minY=Math.min(minY,origin.y);maxY=Math.max(maxY,origin.y+record.height)}
+   positions.set('SouthernIsland_Exterior',{x:minX-Number(islandLayout.width)-48,y:minY+Math.round((maxY-minY)*.78)});
+   records.set('SouthernIsland_Exterior',{id:'SouthernIsland_Exterior',map:island,layout:islandLayout,width:Number(islandLayout.width),height:Number(islandLayout.height)});
   }
  }
 
