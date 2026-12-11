@@ -348,7 +348,7 @@ function initialNpcMoney(actor){
 function officialTrainerRows(actor){return window.PALLET_TRAINER_POKEMON?.[String(actor?.id)]||[];}
 function isBattleTrainerProfile(actor,source=actor?.source,rows=officialTrainerRows(actor)){
  const name=String(actor?.name||'').split(' · ')[0].trim().toLowerCase(),role=String(actor?.occupation||''),game=String(actor?.game||source?.game||'').toLowerCase();
- if(game.includes('emerald')&&/prof\.?\s*birch/.test(name)&&!actor?.teamUserEdited)return false;
+ if(game.includes('emerald')&&/prof(?:essor)?\.?\s*birch/.test(name)&&!actor?.teamUserEdited)return false;
  if(rows?.length||actor?.team?.length||source?.trainerType==='TRAINER_TYPE_NORMAL')return true;
  if(name==='celio'||/trainer tower guide/i.test(role))return false;
  return !!(actor?.isTrainer||/gym leader|elite four|champion|rival|black belt|bug catcher|bird keeper|psychic|cooltrainer|cool trainer|team rocket|rocket grunt|team aqua|team magma|channeler|camper|picnicker|biker|sailor|hiker|fisherman|tuber|juggler|gamer|gentleman|beauty|scientist|pok[eé] ?maniac|ruin maniac|dragon tamer|pokemon ranger|pkmn ranger|aroma lady|crush girl|crush kin|swimmer|burglar|kindler|cue ball|\btrainer\b/i.test(role)||['brock','misty','lt. surge','erika','koga','sabrina','blaine','giovanni','lorelei','bruno','agatha','lance','blue','roxanne','brawly','wattson','flannery','norman','winona','tate','liza','juan','sidney','phoebe','glacia','drake','wallace','steven','archie','maxie','wally'].includes(name)||/TRAINER_(?:LEADER|ELITE_FOUR|CHAMPION)/.test(source?.trainerId||''));
@@ -471,7 +471,7 @@ function hydrateSavedNpc(n, canonicalById) {
    const saved=n.teamPokemon[index];
    if(!saved||speciesKey(saved.species)!==speciesKey(result.team[index]||''))return current;
    const retained={...current};
-   for(const key of metadataFields)if(saved[key]!==undefined)retained[key]=saved[key];
+   for(const key of [...metadataFields,'heldItem'])if(saved[key]!==undefined)retained[key]=saved[key];
    for(const key of ribbonFields)if(saved[key]!==undefined){
     const original=Number(retained[key]||0)>>>0,added=Number(saved[key]||0)>>>0;
     retained[key]=(original|added)>>>0;
@@ -484,7 +484,7 @@ function hydrateSavedNpc(n, canonicalById) {
 function resolveEmeraldTrainerFront(actor){
  const name=String(actor?.name||'').split(' · ')[0].trim().toLowerCase();
  const named={roxanne:'leader_roxanne.png',brawly:'leader_brawly.png',wattson:'leader_wattson.png',flannery:'leader_flannery.png',norman:'leader_norman.png',winona:'leader_winona.png',tate:'leader_tate_and_liza.png',liza:'leader_tate_and_liza.png',juan:'leader_juan.png',sidney:'elite_four_sidney.png',phoebe:'elite_four_phoebe.png',glacia:'elite_four_glacia.png',drake:'elite_four_drake.png',wallace:'champion_wallace.png',steven:'steven.png',archie:'aqua_leader_archie.png',maxie:'magma_leader_maxie.png',lucy:'pike_queen_lucy.png',spenser:'palace_maven_spenser.png',brandon:'pyramid_king_brandon.png',wally:'wally.png',may:'may.png'};
- if(/prof\.?\s*birch/.test(name))return '';
+ if(/prof(?:essor)?\.?\s*birch/.test(name))return 'assets/sprites/emerald-trainers/birch_speech.svg';
  if(name==='brendan')return 'pokeemerald/graphics/trainers/front_pics/brendan_rs.png';
  return named[name]?'assets/sprites/emerald-trainers/'+named[name]:'';
 }
@@ -493,7 +493,7 @@ function canonicalEmeraldActorProfile(actor){
  const teamLevels=team.map((_,i)=>Number(actor.teamLevels?.[i])||5);
  const teamMoves=team.map((name,i)=>actor.teamMoves?.[i]?.length?[...actor.teamMoves[i]]:defaultMovesForSpecies(name,teamLevels[i]));
  const shortName=String(actor.name||'').split(' · ')[0].trim().toLowerCase(),role=String(actor.occupation||'');
- const nonBattle=/prof\.?\s*birch|mom|mr\.?\s*briney|nurse|clerk|aide|scott|devon employee/i.test(shortName+' '+role);
+ const nonBattle=/prof(?:essor)?\.?\s*birch|mom|mr\.?\s*briney|nurse|clerk|aide|scott|devon employee/i.test(shortName+' '+role);
  const isTrainer=!nonBattle&&(source.trainerType==='TRAINER_TYPE_NORMAL'||/gym leader|elite four|champion|rival|cooltrainer|cool trainer|pokémon trainer|pokemon trainer|team aqua|team magma/i.test(role)||Boolean(actor.isTrainer));
  const npc={...actor,game:'emerald',region:'Hoenn',source,homeRegion:'hoenn',workRegion:'hoenn',currentRegion:'hoenn',
   trainerId:actor.trainerId||('EMNPC-'+hash(String(actor.id)).toString(36).toUpperCase().padStart(7,'0')),
@@ -508,10 +508,39 @@ function canonicalEmeraldActorProfile(actor){
  const earnedGymBadge=hoennGymBadgeByName[shortName];
  if(earnedGymBadge&&!npc.badges.some(value=>normalizeAwardName(value)===normalizeAwardName(earnedGymBadge)))npc.badges.push(earnedGymBadge);
  if(/elite four|champion/i.test(role)||['sidney','phoebe','glacia','drake','wallace','steven'].includes(shortName))npc.badges=[...new Set([...npc.badges,...hoennBadges])];
- npc.trainerFrontPic=isTrainer?(resolveEmeraldTrainerFront(npc)||('pokeemerald/graphics/trainers/front_pics/'+emeraldTrainerBattlePic(npc))):'';
+ npc.trainerFrontPic=(isTrainer||/prof(?:essor)?\.?\s*birch/.test(shortName))?(resolveEmeraldTrainerFront(npc)||('pokeemerald/graphics/trainers/front_pics/'+emeraldTrainerBattlePic(npc))):'';
+ if(shortName==='steven stone')applyStevenChampionRecord(npc);
  return npc;
 }
 
+function applyStevenChampionRecord(npc){
+ npc.badges=[...new Set([...(npc.badges||[]),...hoennBadges])];npc.isTrainer=true;
+ npc.trainerRecord={...(npc.trainerRecord||{}),championships:1};
+ const i=(npc.team||[]).findIndex(name=>speciesKey(name)==='metagross');
+ if(i>=0){npc.teamPokemon=npc.teamPokemon||[];const p=npc.teamPokemon[i]||makeSimulatedPokemonData(npc.id,'Metagross',i,npc.teamLevels?.[i]||78);npc.teamPokemon[i]={...p,species:'Metagross',shiny:true,heldItem:'Metagrossite',ribbonFlags:((Number(p.ribbonFlags||0)>>>0)|(1<<20))>>>0};}
+ return npc;
+}
+function hoennActorIdentity(actor){return String(actor?.name||'').split(' · ')[0].trim().toLowerCase().replace(/[’']/g,'').replace(/\s+/g,' ');}
+function isMergeableHoennIdentity(name){return new Set(['prof. birch','mom','rival mom','rival sibling','wally','wallys mom','wallys dad','norman','mr stone','briney','capt stern','scott','archie','maxie','wattson','steven stone','wallace','gabby battle6','ty battle6','tate & liza']).has(name);}
+function mergeHoennRepeatedActors(actors){
+ const input=actors||[],groups=new Map();
+ for(const actor of input){const identity=hoennActorIdentity(actor),avatar=String(actor.avatar||'');if(!identity||!avatar||!isMergeableHoennIdentity(identity))continue;const key=identity+'|'+avatar;if(!groups.has(key))groups.set(key,[]);groups.get(key).push(actor);}
+ const mergedIds=new Set(),merged=[];
+ for(const group of groups.values()){
+  if(group.length<2)continue;
+  const identity=hoennActorIdentity(group[0]),score=a=>(a.teamLevels||[]).reduce((n,v)=>n+(Number(v)||0),0);
+  const primary=group.find(a=>identity==='prof. birch'&&a.source?.map==='LittlerootTown')||[...group].sort((a,b)=>score(b)-score(a))[0];
+  const teamActor=[...group].sort((a,b)=>score(b)-score(a))[0];
+  const events=group.map(a=>({actorId:a.id,name:a.name,occupation:a.occupation,map:a.source?.map||'',mapId:a.source?.mapId||'',localId:a.source?.localId||'',graphicsId:a.source?.graphicsId||'',x:a.source?.x,y:a.source?.y,elevation:a.source?.elevation,movementType:a.source?.movementType||'',movementRangeX:a.source?.movementRangeX,movementRangeY:a.source?.movementRangeY,trainerType:a.source?.trainerType||'',trainerId:a.source?.trainerId||'',trainerParty:a.source?.trainerParty||[],script:a.source?.script||'',flag:a.source?.flag||'',team:a.team||[],teamLevels:a.teamLevels||[],memories:a.memories||[]}));
+  const mergedActor={...primary,id:primary.id,name:identity==='prof. birch'?'Professor Birch':primary.name.replace(/ · .*$/,''),team:[...(teamActor.team||[])],teamLevels:[...(teamActor.teamLevels||[])],teamMoves:(teamActor.teamMoves||[]).map(m=>[...(m||[])]),memories:[...new Set(group.flatMap(a=>a.memories||[]))],source:{...(primary.source||{}),events,eventCount:events.length,eventIds:events.map(e=>e.actorId)}};
+  if(identity==='prof. birch')mergedActor.trainerFrontPic='assets/sprites/emerald-trainers/birch_speech.svg';
+  if(identity==='steven stone')applyStevenChampionRecord(mergedActor);
+  group.forEach(a=>mergedIds.add(String(a.id)));merged.push(mergedActor);
+ }
+ if(!merged.length)return input;
+ const first=input.findIndex(a=>mergedIds.has(String(a.id))),rest=input.filter(a=>!mergedIds.has(String(a.id)));
+ rest.splice(Math.max(0,Math.min(first,rest.length)),0,...merged);return rest;
+}
 function isHoennRivalEventActor(actor){
  const source=actor?.source||{},graphics=String(source.graphicsId||'').toUpperCase();
  const identity=[actor?.id,actor?.name,actor?.occupation,source.localId,source.script,source.flag].filter(Boolean).join(' ');
@@ -568,9 +597,20 @@ function mergeSavedHoennRivalProfiles(npcs,baseNpcs){
  const firstIndex=(npcs||[]).findIndex(isHoennRivalProfile),result=(npcs||[]).filter(npc=>!isHoennRivalProfile(npc));
  result.splice(Math.max(0,Math.min(firstIndex,result.length)),0,merged);return result;
 }
+function mergeSavedHoennNamedProfiles(npcs,baseNpcs){
+ let result=[...(npcs||[])];
+ for(const canonical of (baseNpcs||[]).filter(n=>n.game==='emerald'&&Array.isArray(n.source?.events)&&n.source.events.length>1)){
+  const ids=new Set(canonical.source.events.map(e=>String(e.actorId||''))),matches=result.filter(n=>ids.has(String(n.id)));
+  if(!matches.length)continue;
+  const primary=matches.find(n=>String(n.id)===String(canonical.id))||matches[0],edited=matches.find(n=>n.teamUserEdited===true)||matches.find(n=>(n.team||[]).length)||primary;
+  const merged={...canonical,...primary,source:{...(primary.source||{}),...(canonical.source||{}),events:canonical.source.events,eventCount:canonical.source.eventCount,eventIds:canonical.source.eventIds},memories:[...new Set(matches.flatMap(n=>n.memories||[]))],team:[...(edited.team||canonical.team||[])],teamLevels:[...(edited.teamLevels||canonical.teamLevels||[])],teamMoves:(edited.teamMoves||canonical.teamMoves||[]).map(m=>[...(m||[])]),teamPokemon:edited.teamPokemon||canonical.teamPokemon,teamUserEdited:edited.teamUserEdited===true,trainerRecord:{...(canonical.trainerRecord||{}),...(primary.trainerRecord||{})}};
+  result=result.filter(n=>!matches.includes(n));result.push(merged);
+ }
+ return result.map(n=>n.game==='emerald'&&/steven stone/i.test(n.name||'')?applyStevenChampionRecord(n):n);
+}
 function makeWorld(catalog) {
  const fireRedCast=(catalog.fireRedActors?.actors||[]).map(actor=>canonicalActorProfile(actor));
- const emeraldCast=mergeHoennRivalActors(catalog.emeraldActors?.actors||[]).map(actor=>canonicalEmeraldActorProfile(actor));
+ const emeraldCast=mergeHoennRepeatedActors(mergeHoennRivalActors(catalog.emeraldActors?.actors||[])).map(actor=>canonicalEmeraldActorProfile(actor));
  const cast=[...fireRedCast,...emeraldCast],oak=fireRedCast.find(n=>n.name==='Professor Oak')||fireRedCast[0],rand=hash('firered-emerald-world-seed-001');
  return {version:5,worldName:'Kanto & Hoenn, after the credits',day:1,minute:10*60+18,speed:1,running:true,selectedTown:'Pallet Town',selectedMap:'',selectedHoennMap:'LittlerootTown',overviewRegion:'kanto',selectedId:oak?.id||'',aiModel:'',aiEnabled:false,seed:rand,removedNpcIds:[],npcs:cast,feed:[{time:10*60+15,icon:'✦',text:'The simulation begins with <strong>'+cast.length.toLocaleString()+' residents</strong> from FireRed and Emerald.'},{time:10*60+12,icon:'⌖',text:'Kanto, the Sevii Islands and Hoenn are available in the regional atlas.'},{time:10*60+5,icon:'♧',text:'Original map placements, trainers, Pokémon parties and sprites are linked to both games.'}]};
 }
@@ -589,7 +629,8 @@ function loadState(catalog){
     });
     const savedIds=new Set(saved.map(n=>String(n.id))),removed=new Set(value.removedNpcIds||[]);
     const missing=base.npcs.filter(n=>n.game==='emerald'&&!savedIds.has(String(n.id))&&!removed.has(String(n.id)));
-    const loaded={...base,...value,npcs:mergeSavedHoennRivalProfiles([...saved,...missing],base.npcs),removedNpcIds:[...removed]};
+    const mergedRivals=mergeSavedHoennRivalProfiles([...saved,...missing],base.npcs);
+     const loaded={...base,...value,npcs:mergeSavedHoennNamedProfiles(mergedRivals,base.npcs),removedNpcIds:[...removed]};
     if(!['kanto','sevii123','sevii45','sevii67','hoenn','faraway','birth','navel'].includes(loaded.overviewRegion))loaded.overviewRegion='kanto';
     return loaded;
    }
@@ -1439,7 +1480,8 @@ function trainerBattlePic(npc){
 }
 function trainerBattlePortrait(npc){
  const isProfessorOak=String(npc?.game||npc?.source?.game||'').toLowerCase().includes('firered')&&String(npc?.name||'').split(' · ')[0].trim().toLowerCase()==='professor oak';
- if(!isBattleTrainer(npc)&&!isProfessorOak)return face(npc,'npc-profile-portrait');
+ const isProfessorBirch=String(npc?.game||npc?.source?.game||'').toLowerCase().includes('emerald')&&/prof(?:essor)?\.?\s*birch|professor birch/i.test(String(npc?.name||''));
+  if(!isBattleTrainer(npc)&&!isProfessorOak&&!isProfessorBirch)return face(npc,'npc-profile-portrait');
  const isEmerald=String(npc?.game||npc?.source?.game||'').toLowerCase().includes('emerald');
  const supplied=String(npc?.trainerFrontPic||'').replace(/^pret-pokefirered\//,'pokefirered/');
  const file=supplied||trainerBattlePic(npc);
