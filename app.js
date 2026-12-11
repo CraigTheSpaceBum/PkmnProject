@@ -882,33 +882,70 @@ function renderWarpButtons(map,layout){
   return `<button class="world-map-door" type="button" data-action="enter-warp" data-target-map="${esc(target)}" data-target-warp="${targetWarp}" data-source-x="${x}" data-source-y="${y}" style="left:${x*32}px;top:${y*32}px" aria-label="Enter ${esc(catalog.worldMaps[target].displayName)}" title="Enter ${esc(catalog.worldMaps[target].displayName)}"><span>↗</span></button>`;
  }).join('');
 }
+function buildFireRedConnectedLayout(rootMapName){
+ const rootMap=catalog.worldMaps?.[rootMapName],rootLayout=rootMap?catalog.worldLayouts?.[rootMap.layout]:null;
+ if(!rootMap||!rootLayout)return null;
+ const isOutdoor=map=>['MAP_TYPE_TOWN','MAP_TYPE_ROUTE'].includes(String(map?.mapType||''));
+ const positions=new Map([[rootMapName,{x:0,y:0}]]),queue=[rootMapName];
+ while(queue.length){
+  const mapName=queue.shift(),map=catalog.worldMaps?.[mapName],layout=map?catalog.worldLayouts?.[map.layout]:null;
+  if(!map||!layout||!isOutdoor(map))continue;
+  for(const connection of map.connections||[]){
+   const targetName=String(connection.targetMap||''),target=catalog.worldMaps?.[targetName],targetLayout=target?catalog.worldLayouts?.[target.layout]:null;
+   if(!target||!targetLayout||!isOutdoor(target)||positions.has(targetName))continue;
+   const offset=Number(connection.offset)||0,origin=positions.get(mapName);
+   let next;
+   if(connection.direction==='up')next={x:origin.x+offset,y:origin.y-targetLayout.height};
+   else if(connection.direction==='down')next={x:origin.x+offset,y:origin.y+layout.height};
+   else if(connection.direction==='left')next={x:origin.x-targetLayout.width,y:origin.y+offset};
+   else if(connection.direction==='right')next={x:origin.x+layout.width,y:origin.y+offset};
+   else continue;
+   positions.set(targetName,next);queue.push(targetName);
+  }
+ }
+ let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;
+ for(const [id,origin] of positions){
+  const map=catalog.worldMaps[id],layout=catalog.worldLayouts[map.layout];
+  minX=Math.min(minX,origin.x);minY=Math.min(minY,origin.y);
+  maxX=Math.max(maxX,origin.x+layout.width);maxY=Math.max(maxY,origin.y+layout.height);
+ }
+ const maps=[...positions.entries()].map(([id,origin])=>{
+  const map=catalog.worldMaps[id],layout=catalog.worldLayouts[map.layout];
+  return {id,map,layout,x:origin.x-minX,y:origin.y-minY};
+ }).sort((a,b)=>a.y-b.y||a.x-b.x||a.id.localeCompare(b.id));
+ return {maps,width:maxX-minX,height:maxY-minY,rootMapName};
+}
+
 function renderWorldScene(){
  const mapName=sceneMapName(),map=catalog.worldMaps?.[mapName],layout=map?catalog.worldLayouts?.[map.layout]:null;
  if(!map||!layout)return '<div class="world-map-experience"><div class="world-map-unavailable">The original FireRed map data could not be found.</div><button class="btn btn-light btn-sm" data-action="back-overview">← Regional overview</button></div>';
- const residents=state.npcs.filter(n=>(n.currentMap||n.source?.map)===mapName).sort((a,b)=>String(a.id).localeCompare(String(b.id))),occupied=new Set();
- const positions=new Map(residents.map(n=>[n.id,mapPosition(n,mapName,layout,occupied)]));
- const npcMarks=[...residents].sort((a,b)=>positions.get(a.id).y-positions.get(b.id).y).map(n=>renderSceneNpc(n,positions.get(n.id),layout)).join('');
- const title=map.displayName||map.name,selected=residents.find(n=>n.id===state.selectedId)||residents[0];
+ const composite=buildFireRedConnectedLayout(mapName);if(!composite)return '<div class="world-map-experience"><div class="world-map-unavailable">The connected FireRed maps could not be assembled.</div></div>';
+ const residents=state.npcs.filter(n=>(n.currentMap||n.source?.map)===mapName).sort((a,b)=>String(a.id).localeCompare(String(b.id))),selected=residents.find(n=>n.id===state.selectedId)||residents[0];
  const residentList=residents.length?residents.map(n=>'<button class="town-resident-row '+(selected?.id===n.id?'selected':'')+'" data-action="inspect-person" data-id="'+esc(n.id)+'">'+face(n,'mini-portrait')+'<span><strong>'+esc(n.name)+'</strong><small>'+esc(n.occupation)+' · '+esc(n.source?.graphicsId||'FireRed resident')+'</small></span><i>↗</i></button>').join(''):'<div class="empty-state">No FireRed event characters are placed on this map.</div>';
  const connections=(map.connections||[]).filter(c=>catalog.worldMaps[c.targetMap]).map(c=>'<button class="world-map-link" data-action="select-world-map" data-map="'+esc(c.targetMap)+'">'+esc(catalog.worldMaps[c.targetMap].displayName)+' <small>'+esc(c.direction||'connected')+'</small></button>').join('');
- const cameraTarget=state.mapCameraTarget?.map===mapName?state.mapCameraTarget:null;
+ const submaps=composite.maps.map(record=>{
+  const mapResidents=state.npcs.filter(n=>(n.currentMap||n.source?.map)===record.id).sort((a,b)=>String(a.id).localeCompare(String(b.id))),occupied=new Set();
+  const positions=new Map(mapResidents.map(n=>[n.id,mapPosition(n,record.id,record.layout,occupied)]));
+  const npcMarks=[...mapResidents].sort((a,b)=>positions.get(a.id).y-positions.get(b.id).y).map(n=>renderSceneNpc(n,positions.get(n.id),record.layout)).join('');
+  const left=record.x*32,top=record.y*32,width=record.layout.width*32,height=record.layout.height*32;
+  return '<div class="world-map-submap" data-world-map-id="'+esc(record.id)+'" data-world-x="'+record.x+'" data-world-y="'+record.y+'" style="left:'+left+'px;top:'+top+'px;width:'+width+'px;height:'+height+'px">'+
+   '<div class="world-overworld-stage" style="width:'+width+'px;height:'+height+'px">'+
+    '<img class="world-overworld-base" src="'+esc(record.layout.base)+'" alt="" draggable="false">'+
+    '<div class="world-overworld-npc-layer">'+npcMarks+'</div>'+
+    '<img class="world-overworld-front" src="'+esc(record.layout.front)+'" alt="" draggable="false">'+
+    '<div class="world-overworld-door-layer">'+renderWarpButtons(record.map,record.layout)+'</div>'+
+   '</div></div>';
+ }).join('');
+ const atlas='<div class="world-map-atlas" style="width:'+(composite.width*32)+'px;height:'+(composite.height*32)+'px">'+submaps+'</div>';
  const canReturn=state.mapReturn&&!(map.warps||[]).some(w=>catalog.worldMaps?.[w.targetMap]?.warps?.[Number(w.targetWarp)]);
  const returnControl=canReturn?'<button class="world-map-return-btn" data-action="return-previous-map">← Return to '+esc(catalog.worldMaps[state.mapReturn.map]?.displayName||'previous area')+'</button>':'';
- const controls={};
- const tile=32,stageWidth=layout.width*tile,stageHeight=layout.height*tile;
- const stage='<div class="world-map-camera" data-map-camera data-camera-kind="firered" data-map-name="'+esc(mapName)+'" tabindex="0" role="region" aria-label="'+esc(title)+' FireRed map. Drag to pan and scroll to zoom.">'+
-  '<div class="world-map-scroll-space"><div class="world-map-scaled-surface">'+
-   '<div class="world-overworld-stage" style="width:'+stageWidth+'px;height:'+stageHeight+'px">'+
-    '<img class="world-overworld-base" src="'+esc(layout.base)+'" alt="'+esc(title)+' FireRed map" draggable="false">'+
-    '<div class="world-overworld-npc-layer">'+npcMarks+'</div>'+
-    '<img class="world-overworld-front" src="'+esc(layout.front)+'" alt="" draggable="false">'+
-    '<div class="world-overworld-door-layer">'+renderWarpButtons(map,layout)+'</div>'+
-   '</div></div></div></div>';
+ const stage='<div class="world-map-camera" data-map-camera data-camera-kind="firered" data-map-name="'+esc(mapName)+'" tabindex="0" role="region" aria-label="'+esc(map.displayName||map.name)+' connected FireRed overworld. Drag to pan and scroll to zoom.">'+
+  '<div class="world-map-scroll-space"><div class="world-map-scaled-surface">'+atlas+'</div></div></div>';
  const inspector=renderWorldMapInspector({
   regionLabel:'KANTO · FIRE RED',
-  title:title,
-  description:'Original Pokémon FireRed map data · '+residents.length+' original residents · source placements preserved.',
-  mapInfo:'MAP '+esc(mapName)+' · '+layout.width+' × '+layout.height+' tiles · '+(map.warps?.length||0)+' entrances',
+  title:map.displayName||map.name,
+  description:'Original FireRed routes and towns stitched together using the game’s map connections.',
+  mapInfo:'MAP '+esc(mapName)+' · '+layout.width+' × '+layout.height+' tiles · '+composite.maps.length+' connected areas',
   residents:residents,
   residentList:residentList,
   connections:connections,
@@ -920,9 +957,14 @@ function renderWorldScene(){
 
 function setupMapCamera(){
  const camera=root.querySelector('.world-map-camera[data-camera-kind="firered"]');if(!camera)return;
- const mapName=camera.dataset.mapName,target=state.mapCameraTarget?.map===mapName?state.mapCameraTarget:null;
+ const mapName=camera.dataset.mapName,map=catalog.worldMaps?.[mapName],layout=map?catalog.worldLayouts?.[map.layout]:null;
+ const submap=[...root.querySelectorAll('.world-map-submap')].find(el=>el.dataset.worldMapId===mapName);
+ const originX=Number(submap?.dataset.worldX)||0,originY=Number(submap?.dataset.worldY)||0;
+ const spawn=state.mapCameraTarget?.map===mapName?state.mapCameraTarget:null;
+ const hasSaved=state.mapCameraScroll?.map===mapName;
+ const target=spawn?{x:originX+Number(spawn.x||0),y:originY+Number(spawn.y||0)}:(!hasSaved&&layout?{x:originX+layout.width/2,y:originY+layout.height/2}:null);
  setupWorldMapCamera(camera,'firered',mapName,target);
- if(target)state.mapCameraTarget=null;
+ if(spawn)state.mapCameraTarget=null;
 }
 
 function handleMapCameraKeydown(e){
@@ -933,27 +975,33 @@ function handleMapCameraKeydown(e){
 }
 function updateWorldMapSpritePositions(){
  if(currentView!=='town'||!root)return;
- const mapName=sceneMapName(),map=catalog.worldMaps?.[mapName],layout=map?catalog.worldLayouts?.[map.layout]:null;if(!map||!layout)return;
- const residents=state.npcs.filter(n=>(n.currentMap||n.source?.map)===mapName),occupied=new Set();
- residents.forEach(n=>mapPosition(n,mapName,layout,occupied));
- const byId=new Map(residents.map(n=>[String(n.id),n]));
- root.querySelectorAll('.world-overworld-npc').forEach(el=>{
-  const npc=byId.get(String(el.dataset.id));if(!npc)return;
-  const pos=mapPosition(npc,mapName,layout,new Set()),avatar=npcSprite(npc);
-  el.style.left=`${(pos.x+.5)*32}px`;el.style.top=`${(pos.y+1)*32}px`;el.style.zIndex=String(10+pos.y);
-  applyNpcSpritePose(el,npc,avatar);
+ root.querySelectorAll('.world-map-submap[data-world-map-id]').forEach(submap=>{
+  const mapName=submap.dataset.worldMapId,map=catalog.worldMaps?.[mapName],layout=map?catalog.worldLayouts?.[map.layout]:null;if(!map||!layout)return;
+  const residents=state.npcs.filter(n=>(n.currentMap||n.source?.map)===mapName),occupied=new Set();
+  residents.forEach(n=>mapPosition(n,mapName,layout,occupied));
+  const byId=new Map(residents.map(n=>[String(n.id),n]));
+  submap.querySelectorAll('.world-overworld-npc').forEach(el=>{
+   const npc=byId.get(String(el.dataset.id));if(!npc)return;
+   const pos=mapPosition(npc,mapName,layout,new Set()),avatar=npcSprite(npc);
+   el.style.left=((pos.x+.5)*32)+'px';el.style.top=((pos.y+1)*32)+'px';el.style.zIndex=String(10+pos.y);
+   applyNpcSpritePose(el,npc,avatar);
+  });
  });
 }
+
 function wanderWorldMapResidents(){
  if(currentView!=='town'||!state.running)return;
- const mapName=sceneMapName(),map=catalog.worldMaps?.[mapName],layout=map?catalog.worldLayouts?.[map.layout]:null;if(!map||!layout?.walkableCells?.length)return;
+ const mapNames=[...root.querySelectorAll('.world-map-submap[data-world-map-id]')].map(el=>el.dataset.worldMapId);
+ mapNames.forEach(wanderWorldMapResidentsOnMap);
+}
+function wanderWorldMapResidentsOnMap(mapName){
+ const map=catalog.worldMaps?.[mapName],layout=map?catalog.worldLayouts?.[map.layout]:null;if(!map||!layout?.walkableCells?.length)return;
  const residents=state.npcs.filter(n=>(n.currentMap||n.source?.map)===mapName).sort((a,b)=>String(a.id).localeCompare(String(b.id))),occupied=new Set();
- residents.forEach(n=>{const pos=mapPosition(n,mapName,layout,occupied);occupied.add(`${pos.x},${pos.y}`)});
- const vectors={north:{x:0,y:-1,dir:'north'},east:{x:1,y:0,dir:'east'},south:{x:0,y:1,dir:'south'},west:{x:-1,y:0,dir:'west'}};
- const lookOrder=['north','east','south','west'];
+ residents.forEach(n=>{const pos=mapPosition(n,mapName,layout,occupied);occupied.add(pos.x+','+pos.y)});
+ const vectors={north:{x:0,y:-1,dir:'north'},east:{x:1,y:0,dir:'east'},south:{x:0,y:1,dir:'south'},west:{x:-1,y:0,dir:'west'}},lookOrder=['north','east','south','west'];
  residents.forEach(n=>{
   const pos=n.mapPosition;if(!pos)return;
-  const seed=hash(`${n.id}:${state.day}:${state.minute}:walk`),policy=fireRedMovementPolicy(n);
+  const seed=hash(n.id+':'+state.day+':'+state.minute+':walk'),policy=fireRedMovementPolicy(n);
   if(policy.lookAround){
    if(seed%5===0){
     const options=policy.faceDirections?.length?policy.faceDirections:lookOrder;
@@ -962,22 +1010,19 @@ function wanderWorldMapResidents(){
    }
    n.isWalking=false;return;
   }
-  if(policy.stationary){n.isWalking=false;return;}
-  if(policy.inPlace){n.isWalking=seed%3===0;return;}
-  if(!policy.directions.length||seed%(policy.slower?7:4)===0){n.isWalking=false;return;}
-  if(!policy.sequence&&seed%4===0){n.isWalking=false;return;}
-  const origin=n.patrolOrigin?.map===mapName?n.patrolOrigin:pos;
-  const rangeX=Number.isFinite(Number(n.source?.movementRangeX))?Math.max(0,Number(n.source.movementRangeX)):2;
-  const rangeY=Number.isFinite(Number(n.source?.movementRangeY))?Math.max(0,Number(n.source.movementRangeY)):2;
+  if(policy.stationary){n.isWalking=false;return}
+  if(policy.inPlace){n.isWalking=seed%3===0;return}
+  if(!policy.directions.length||seed%(policy.slower?7:4)===0){n.isWalking=false;return}
+  if(!policy.sequence&&seed%4===0){n.isWalking=false;return}
+  const origin=n.patrolOrigin?.map===mapName?n.patrolOrigin:pos,rangeX=Number.isFinite(Number(n.source?.movementRangeX))?Math.max(0,Number(n.source.movementRangeX)):2,rangeY=Number.isFinite(Number(n.source?.movementRangeY))?Math.max(0,Number(n.source.movementRangeY)):2;
   let choices=policy.directions.map((dir,index)=>({...vectors[dir],rank:(index+seed)%policy.directions.length}));
-  if(policy.sequence){const index=Number(n.movementIndex||0)%policy.directions.length;const expected=policy.directions[index];n.facingDirection=expected;n.movementIndex=index+1;choices.sort((a,b)=>(a.dir===expected?-1:0)-(b.dir===expected?-1:0));}
+  if(policy.sequence){const index=Number(n.movementIndex||0)%policy.directions.length,expected=policy.directions[index];n.facingDirection=expected;n.movementIndex=index+1;choices.sort((a,b)=>(a.dir===expected?-1:0)-(b.dir===expected?-1:0))}
   else choices.sort((a,b)=>a.rank-b.rank);
-  const next=choices.find(d=>Math.abs(pos.x+d.x-origin.x)<=rangeX&&Math.abs(pos.y+d.y-origin.y)<=rangeY&&isWalkableForNpc(layout,pos.x+d.x,pos.y+d.y,n)&&!occupied.has(`${pos.x+d.x},${pos.y+d.y}`));
-  if(next){occupied.delete(`${pos.x},${pos.y}`);pos.x+=next.x;pos.y+=next.y;occupied.add(`${pos.x},${pos.y}`);n.facingDirection=next.dir;n.isWalking=true;}
-  else{n.isWalking=false;if(!policy.sequence&&seed%3===0)n.facingDirection=policy.directions[(seed>>>5)%policy.directions.length];}
+  const next=choices.find(d=>Math.abs(pos.x+d.x-origin.x)<=rangeX&&Math.abs(pos.y+d.y-origin.y)<=rangeY&&isWalkableForNpc(layout,pos.x+d.x,pos.y+d.y,n)&&!occupied.has((pos.x+d.x)+','+(pos.y+d.y)));
+  if(next){occupied.delete(pos.x+','+pos.y);pos.x+=next.x;pos.y+=next.y;occupied.add(pos.x+','+pos.y);n.facingDirection=next.dir;n.isWalking=true}
+  else{n.isWalking=false;if(!policy.sequence&&seed%3===0&&policy.directions.length)n.facingDirection=policy.directions[(seed>>>5)%policy.directions.length]}
  });
 }
-
 
 function hoennMapPosition(npc,mapId,width,height,occupied=new Set()){
  let pos=npc.mapPosition;
@@ -999,43 +1044,47 @@ function hoennMapPosition(npc,mapId,width,height,occupied=new Set()){
 }
 function updateHoennNpcSpritePositions(){
  if(currentView!=='hoenn')return;
- const stage=root.querySelector('.hoenn-stage[data-hoenn-map]');if(!stage)return;
- const mapId=stage.dataset.hoennMap,width=Number(stage.dataset.mapWidth)||Math.round(parseFloat(stage.style.width)/32)||24,height=Number(stage.dataset.mapHeight)||Math.round(parseFloat(stage.style.height)/32)||18;
- const residents=state.npcs.filter(n=>n.source?.map===mapId),occupied=new Set();
- residents.forEach(n=>hoennMapPosition(n,mapId,width,height,occupied));
- const byId=new Map(residents.map(n=>[String(n.id),n]));
- root.querySelectorAll('.world-overworld-npc').forEach(el=>{
-  const npc=byId.get(String(el.dataset.id));if(!npc)return;
-  const pos=hoennMapPosition(npc,mapId,width,height,new Set()),avatar=npcOverworldSprite(npc);
-  el.style.left=((pos.x+.5)*32)+'px';el.style.top=((pos.y+1)*32)+'px';el.style.zIndex=String(10+pos.y);
-  applyNpcSpritePose(el,npc,avatar);
+ root.querySelectorAll('.hoenn-map-tile[data-world-map-id]').forEach(stage=>{
+  const mapId=stage.dataset.worldMapId,width=Number(stage.dataset.mapWidth)||Math.round(parseFloat(stage.style.width)/32)||24,height=Number(stage.dataset.mapHeight)||Math.round(parseFloat(stage.style.height)/32)||18;
+  const residents=state.npcs.filter(n=>n.source?.map===mapId),occupied=new Set();
+  residents.forEach(n=>hoennMapPosition(n,mapId,width,height,occupied));
+  const byId=new Map(residents.map(n=>[String(n.id),n]));
+  stage.querySelectorAll('.world-overworld-npc').forEach(el=>{
+   const npc=byId.get(String(el.dataset.id));if(!npc)return;
+   const pos=hoennMapPosition(npc,mapId,width,height,new Set()),avatar=npcOverworldSprite(npc);
+   el.style.left=((pos.x+.5)*32)+'px';el.style.top=((pos.y+1)*32)+'px';el.style.zIndex=String(10+pos.y);
+   applyNpcSpritePose(el,npc,avatar);
+  });
  });
 }
+
 function wanderHoennResidents(){
  if(currentView!=='hoenn'||!state.running)return;
- const stage=root.querySelector('.hoenn-stage[data-hoenn-map]'),canvas=stage?.querySelector('.hoenn-map-canvas');if(!stage||canvas?.dataset.tilemapReady!=='true')return;
- const mapId=stage.dataset.hoennMap,width=Number(stage.dataset.mapWidth)||Math.round(parseFloat(stage.style.width)/32)||24,height=Number(stage.dataset.mapHeight)||Math.round(parseFloat(stage.style.height)/32)||18;
- const residents=state.npcs.filter(n=>n.source?.map===mapId).sort((a,b)=>String(a.id).localeCompare(String(b.id))),occupied=new Set();
- residents.forEach(n=>{const p=hoennMapPosition(n,mapId,width,height,occupied);occupied.add(p.x+','+p.y)});
+ const stages=[...root.querySelectorAll('.hoenn-map-tile[data-world-map-id]')].filter(stage=>stage.querySelector('.hoenn-map-canvas')?.dataset.tilemapReady==='true');
  const vectors={north:{x:0,y:-1,dir:'north'},east:{x:1,y:0,dir:'east'},south:{x:0,y:1,dir:'south'},west:{x:-1,y:0,dir:'west'}},lookOrder=['north','east','south','west'];
- residents.forEach(n=>{
-  const pos=n.mapPosition;if(!pos)return;
-  const seed=hash(n.id+':'+state.day+':'+state.minute+':emerald-walk'),policy=fireRedMovementPolicy(n);
-  if(policy.lookAround){if(seed%5===0){const options=policy.faceDirections?.length?policy.faceDirections:lookOrder;if(policy.rotate){const at=Math.max(0,lookOrder.indexOf(n.facingDirection||'south')),step=policy.type==='ROTATE_COUNTERCLOCKWISE'?-1:1;n.facingDirection=lookOrder[(at+step+lookOrder.length)%lookOrder.length]}else if(options.length)n.facingDirection=options[(Math.floor(state.minute/15)+seed%options.length)%options.length]}n.isWalking=false;return}
-  if(policy.stationary){n.isWalking=false;return}
-  if(policy.inPlace){n.isWalking=seed%3===0;return}
-  if(!policy.directions.length||seed%(policy.slower?7:4)===0){n.isWalking=false;return}
-  if(!policy.sequence&&seed%4===0){n.isWalking=false;return}
-  const origin=n.patrolOrigin?.map===mapId?n.patrolOrigin:pos,rangeX=Number.isFinite(Number(n.source?.movementRangeX))?Math.max(0,Number(n.source.movementRangeX)):2,rangeY=Number.isFinite(Number(n.source?.movementRangeY))?Math.max(0,Number(n.source.movementRangeY)):2;
-  let choices=policy.directions.map((dir,index)=>({...vectors[dir],rank:(index+seed)%policy.directions.length}));
-  if(policy.sequence){const index=Number(n.movementIndex||0)%policy.directions.length,expected=policy.directions[index];n.facingDirection=expected;n.movementIndex=index+1;choices.sort((a,b)=>(a.dir===expected?-1:0)-(b.dir===expected?-1:0))}else choices.sort((a,b)=>a.rank-b.rank);
-  const next=choices.find(d=>Math.abs(pos.x+d.x-origin.x)<=rangeX&&Math.abs(pos.y+d.y-origin.y)<=rangeY&&pos.x+d.x>=0&&pos.y+d.y>=0&&pos.x+d.x<width&&pos.y+d.y<height&&!occupied.has((pos.x+d.x)+','+(pos.y+d.y)));
-  if(next){occupied.delete(pos.x+','+pos.y);pos.x+=next.x;pos.y+=next.y;occupied.add(pos.x+','+pos.y);n.facingDirection=next.dir;n.isWalking=true}
-  else{n.isWalking=false;if(!policy.sequence&&seed%3===0&&policy.directions.length)n.facingDirection=policy.directions[(seed>>>5)%policy.directions.length]}
+ stages.forEach(stage=>{
+  const mapId=stage.dataset.worldMapId,width=Number(stage.dataset.mapWidth)||Math.round(parseFloat(stage.style.width)/32)||24,height=Number(stage.dataset.mapHeight)||Math.round(parseFloat(stage.style.height)/32)||18;
+  const residents=state.npcs.filter(n=>n.source?.map===mapId).sort((a,b)=>String(a.id).localeCompare(String(b.id))),occupied=new Set();
+  residents.forEach(n=>{const p=hoennMapPosition(n,mapId,width,height,occupied);occupied.add(p.x+','+p.y)});
+  residents.forEach(n=>{
+   const pos=n.mapPosition;if(!pos)return;
+   const seed=hash(n.id+':'+state.day+':'+state.minute+':emerald-walk'),policy=fireRedMovementPolicy(n);
+   if(policy.lookAround){if(seed%5===0){const options=policy.faceDirections?.length?policy.faceDirections:lookOrder;if(policy.rotate){const at=Math.max(0,lookOrder.indexOf(n.facingDirection||'south')),step=policy.type==='ROTATE_COUNTERCLOCKWISE'?-1:1;n.facingDirection=lookOrder[(at+step+lookOrder.length)%lookOrder.length]}else if(options.length)n.facingDirection=options[(Math.floor(state.minute/15)+seed%options.length)%options.length]}n.isWalking=false;return}
+   if(policy.stationary){n.isWalking=false;return}
+   if(policy.inPlace){n.isWalking=seed%3===0;return}
+   if(!policy.directions.length||seed%(policy.slower?7:4)===0){n.isWalking=false;return}
+   if(!policy.sequence&&seed%4===0){n.isWalking=false;return}
+   const origin=n.patrolOrigin?.map===mapId?n.patrolOrigin:pos,rangeX=Number.isFinite(Number(n.source?.movementRangeX))?Math.max(0,Number(n.source.movementRangeX)):2,rangeY=Number.isFinite(Number(n.source?.movementRangeY))?Math.max(0,Number(n.source.movementRangeY)):2;
+   let choices=policy.directions.map((dir,index)=>({...vectors[dir],rank:(index+seed)%policy.directions.length}));
+   if(policy.sequence){const index=Number(n.movementIndex||0)%policy.directions.length,expected=policy.directions[index];n.facingDirection=expected;n.movementIndex=index+1;choices.sort((a,b)=>(a.dir===expected?-1:0)-(b.dir===expected?-1:0))}
+   else choices.sort((a,b)=>a.rank-b.rank);
+   const next=choices.find(d=>Math.abs(pos.x+d.x-origin.x)<=rangeX&&Math.abs(pos.y+d.y-origin.y)<=rangeY&&pos.x+d.x>=0&&pos.y+d.y>=0&&pos.x+d.x<width&&pos.y+d.y<height&&!occupied.has((pos.x+d.x)+','+(pos.y+d.y)));
+   if(next){occupied.delete(pos.x+','+pos.y);pos.x+=next.x;pos.y+=next.y;occupied.add(pos.x+','+pos.y);n.facingDirection=next.dir;n.isWalking=true}
+   else{n.isWalking=false;if(!policy.sequence&&seed%3===0&&policy.directions.length)n.facingDirection=policy.directions[(seed>>>5)%policy.directions.length]}
+  });
  });
  updateHoennNpcSpritePositions();
 }
-
 
 function renderNowCard(npc){const quote=memoryFor(npc);return `<div class="panel now-card"><div class="panel-header"><div class="panel-title">A moment in Kanto</div><div class="panel-subtitle">RIGHT NOW</div></div><div class="panel-content"><div class="resident-summary">${face(npc,'portrait')}<div><h3>${esc(npc.name)}</h3><p>${esc(npc.occupation)} · age ${npc.age}</p></div></div><div class="resident-tags"><span class="tag accent">${esc(actionFor(npc))}</span>${npc.traits.slice(0,2).map(t=>`<span class="tag">${esc(t)}</span>`).join('')}</div><div class="resident-quote"><b>ON THEIR MIND</b>“${esc(quote)}”</div><div class="relationship-row"><span>At</span><span class="relationship-pill">${esc(npc.currentLocation)}</span><span>·</span><span>${npc.team.length?`travels with ${esc(npc.team[0])}`:'taking a quiet day'}</span></div><button class="btn btn-lime btn-sm" style="margin-top:14px;width:100%" data-action="inspect-person" data-id="${npc.id}">Open resident profile ↗</button></div></div>`}
 function memoryFor(npc){return npc.memories?.at(-1)||`${npc.name} is enjoying the day in ${npc.currentLocation}.`}
@@ -1331,11 +1380,78 @@ function returnHoennWarp(){
 const hoennLayoutsPromise=fetch('./pokeemerald/data/layouts/layouts.json').then(r=>{if(!r.ok)throw new Error('Emerald layouts unavailable');return r.json()});
 const hoennMapGroupsPromise=fetch('./pokeemerald/data/maps/map_groups.json').then(r=>{if(!r.ok)throw new Error('Emerald map index unavailable');return r.json()});
 const hoennMapJsonCache=new Map(),hoennTileSetCache=new Map(),hoennRenderedTileCache=new Map();
+const hoennCompositeLayoutCache=new Map(),hoennCompositeLayoutPromiseCache=new Map();
 const HOENN_OUTDOOR_MAPS=new Set(['BattleFrontier_OutsideWest','BattleFrontier_OutsideEast','FarawayIsland_Entrance','BirthIsland_Exterior','NavelRock_Exterior']);
 async function loadHoennMapJson(id){
  if(!hoennMapJsonCache.has(id))hoennMapJsonCache.set(id,fetch('./pokeemerald/data/maps/'+encodeURIComponent(id)+'/map.json').then(r=>{if(!r.ok)throw new Error('Map missing: '+id);return r.json()}));
  return hoennMapJsonCache.get(id);
 }
+async function buildHoennConnectedLayout(startMapId){
+ const groups=await hoennMapGroupsPromise,layoutIndex=await hoennLayoutsPromise;
+ const outdoorNames=new Set(groups?.gMapGroup_TownsAndRoutes||[]),layoutById=new Map((layoutIndex.layouts||[]).map(layout=>[layout.id,layout]));
+ const isOutdoor=outdoorNames.has(startMapId);
+ const allowedNames=isOutdoor?outdoorNames:new Set([startMapId]);
+ const records=new Map(),positions=new Map([[startMapId,{x:0,y:0}]]),queue=[startMapId],queued=new Set([startMapId]);
+ while(queue.length){
+  const batch=queue.splice(0,8);
+  const loaded=await Promise.allSettled(batch.map(async name=>{
+   const map=await loadHoennMapJson(name),layout=layoutById.get(map.layout);
+   if(!layout)throw new Error('No Emerald layout found for '+name);
+   return {id:name,map,layout,width:Number(layout.width),height:Number(layout.height)};
+  }));
+  for(let i=0;i<loaded.length;i++){
+   const result=loaded[i];if(result.status!=='fulfilled')continue;
+   const record=result.value,type=String(record.map.map_type||'');
+   if(isOutdoor&&!['MAP_TYPE_TOWN','MAP_TYPE_CITY','MAP_TYPE_ROUTE'].includes(type))continue;
+   records.set(record.id,record);
+   for(const connection of record.map.connections||[]){
+    const targetName=String(connection.map||'').replace(/^MAP_/i,'');
+    if(!allowedNames.has(targetName)||queued.has(targetName))continue;
+    const target=await loadHoennMapJson(targetName).catch(()=>null);
+    if(!target)continue;
+    const targetLayout=layoutById.get(target.layout);
+    if(!targetLayout||!['MAP_TYPE_TOWN','MAP_TYPE_CITY','MAP_TYPE_ROUTE'].includes(String(target.map_type||'')))continue;
+    const origin=positions.get(record.id),offset=Number(connection.offset)||0;
+    let next;
+    if(connection.direction==='up')next={x:origin.x+offset,y:origin.y-Number(targetLayout.height)};
+    else if(connection.direction==='down')next={x:origin.x+offset,y:origin.y+record.height};
+    else if(connection.direction==='left')next={x:origin.x-Number(targetLayout.width),y:origin.y+offset};
+    else if(connection.direction==='right')next={x:origin.x+record.width,y:origin.y+offset};
+    else continue;
+    positions.set(targetName,next);queued.add(targetName);queue.push(targetName);
+   }
+  }
+ }
+ if(!records.has(startMapId))throw new Error('The selected Emerald map could not be assembled: '+startMapId);
+ let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;
+ for(const [id,record] of records){
+  const origin=positions.get(id);minX=Math.min(minX,origin.x);minY=Math.min(minY,origin.y);
+  maxX=Math.max(maxX,origin.x+record.width);maxY=Math.max(maxY,origin.y+record.height);
+ }
+ const maps=[...records.values()].map(record=>{
+  const origin=positions.get(record.id);
+  return {...record,x:origin.x-minX,y:origin.y-minY};
+ }).sort((a,b)=>a.y-b.y||a.x-b.x||a.id.localeCompare(b.id));
+ return {maps,width:maxX-minX,height:maxY-minY,rootMapId:startMapId};
+}
+function getHoennConnectedLayout(mapId){
+ if(hoennCompositeLayoutCache.has(mapId))return hoennCompositeLayoutCache.get(mapId);
+ if(!hoennCompositeLayoutPromiseCache.has(mapId)){
+  const promise=buildHoennConnectedLayout(mapId).then(layout=>{
+   hoennCompositeLayoutCache.set(mapId,layout);
+   if(currentView==='hoenn'&&state.selectedHoennMap===mapId){render();persist()}
+   return layout;
+  }).catch(error=>{
+   console.warn('Could not build connected Emerald overworld',mapId,error);
+   hoennCompositeLayoutCache.set(mapId,null);
+   if(currentView==='hoenn'&&state.selectedHoennMap===mapId){toast('Could not assemble the connected Emerald maps.');render()}
+   return null;
+  });
+  hoennCompositeLayoutPromiseCache.set(mapId,promise);
+ }
+ return null;
+}
+
 function emeraldTilesetSlug(value){return String(value||'').replace(/^gTileset_/,'').replace(/([a-z0-9])([A-Z])/g,'$1_$2').toLowerCase()}
 function parseEmeraldPalette(value){return String(value||'').trim().split(/\r?\n/).slice(3).map(line=>line.trim().split(/\s+/).map(Number)).filter(row=>row.length>=3).slice(0,16)}
 async function loadHoennTileset(type,name){
@@ -1391,21 +1507,29 @@ function renderHoennWarpButtons(map,mapId,width,height){
 function setupHoennMapCamera(stage,mapId,map){
  const viewport=stage?.closest('.world-map-camera');if(!viewport)return;
  const target=state.hoennMapCameraTarget?.map===mapId?state.hoennMapCameraTarget:null;
- let arrival=null;
+ const originX=Number(stage.dataset.worldX)||0,originY=Number(stage.dataset.worldY)||0;
+ let focus;
  if(target){
   let x=Number(target.x),y=Number(target.y);
   if(Number.isInteger(Number(target.warpIndex))){
    const warp=(map.warp_events||[])[Number(target.warpIndex)];
    if(warp){x=Number(warp.x);y=Number(warp.y)}
   }
-  if(Number.isFinite(x)&&Number.isFinite(y))arrival={x,y};
+  if(Number.isFinite(x)&&Number.isFinite(y))focus={x:originX+x,y:originY+y};
+ }else if(state.hoennMapScroll?.map!==mapId){
+  const width=Number(stage.dataset.mapWidth)||Math.round(parseFloat(stage.style.width)/32)||24,height=Number(stage.dataset.mapHeight)||Math.round(parseFloat(stage.style.height)/32)||18;
+  focus={x:originX+width/2,y:originY+height/2};
  }
- setupWorldMapCamera(viewport,'hoenn',mapId,arrival);
+ setupWorldMapCamera(viewport,'hoenn',mapId,focus);
  if(target)state.hoennMapCameraTarget=null;
 }
 
 async function setupHoennTileMap(){
- const canvas=root.querySelector('.hoenn-map-canvas');if(!canvas)return;
+ const canvases=[...root.querySelectorAll('.hoenn-map-canvas')];if(!canvases.length)return;
+ await Promise.allSettled(canvases.map(canvas=>setupHoennTileMapCanvas(canvas)));
+}
+async function setupHoennTileMapCanvas(canvas){
+ if(!canvas)return;
  const id=canvas.dataset.hoennMap;if(!id)return;
  if(canvas.dataset.tilemapReady==='true'||canvas.dataset.tilemapLoading==='true')return;
  canvas.dataset.tilemapLoading='true';
@@ -1453,7 +1577,7 @@ async function setupHoennTileMap(){
     const graphicsId=String(object.graphics_id||''),sprite=emeraldObjectSpritePath(graphicsId);if(!sprite)return '';
     const frame=spriteFrame(sprite,graphicsId),sheetWidth=frame[2]/Math.max(1,frame[0])*100,x=Number(object.x)||0,y=Number(object.y)||0;
     const title=esc(graphicsId.replace(/^OBJ_EVENT_GFX_/i,'').replace(/_/g,' '));
-    return `<span class="hoenn-map-object" title="${title}" style="left:${(x+.5)*32}px;top:${(y+1)*32}px;width:${frame[0]*2}px;height:${frame[1]*2}px;--sprite:url(${esc(sprite)});--sheet-w:${sheetWidth}%"><i class="world-overworld-character" aria-hidden="true"></i></span>`;
+    return '<span class="hoenn-map-object" title="'+title+'" style="left:'+((x+.5)*32)+'px;top:'+((y+1)*32)+'px;width:'+(frame[0]*2)+'px;height:'+(frame[1]*2)+'px;--sprite:url('+esc(sprite)+');--sheet-w:'+sheetWidth+'%"><i class="world-overworld-character" aria-hidden="true"></i></span>';
    }).join('');
   }
   const warpLayer=stage.querySelector('[data-hoenn-warp-layer]');
@@ -1462,52 +1586,51 @@ async function setupHoennTileMap(){
   auditNpcOverworldSprites();
   if(!preview&&currentView==='hoenn'){
    updateHoennNpcSpritePositions();
-   setupHoennMapCamera(stage,id,map);
+   if(id===state.selectedHoennMap)setupHoennMapCamera(stage,id,map);
   }
  }catch(error){delete canvas.dataset.tilemapLoading;canvas.dataset.tilemapError=String(error?.message||error);console.warn('Hoenn map tile load failed',id,error)}
 }
+
 function renderHoennScene(){
- const places=catalog.emeraldPlaces||[],mapId=state.selectedHoennMap||'LittlerootTown',place=places.find(p=>p.id===mapId)||places[0];
- if(!place)return header('POKÉMON EMERALD · HOENN','Hoenn unavailable','The Emerald places data could not be loaded.');
- const sectionPlaces=places.filter(p=>p.mapSection===place.mapSection);
+ const mapId=state.selectedHoennMap||'LittlerootTown',place=resolveHoennPlace(mapId),composite=getHoennConnectedLayout(mapId);
+ if(!composite)return '<div class="world-map-experience hoenn-map-experience"><div class="connected-map-loading"><span class="connected-map-loader"></span><strong>Connecting the Hoenn overworld…</strong><small>Loading original Emerald town and route connections</small></div></div>';
+ const places=catalog.emeraldPlaces||[],sectionPlaces=places.filter(p=>p.mapSection===place?.mapSection);
  const outdoor=sectionPlaces.find(p=>HOENN_OUTDOOR_MAPS.has(p.id))||sectionPlaces.find(p=>!p.id.includes('_'))||sectionPlaces[0]||place;
- const isInterior=!HOENN_OUTDOOR_MAPS.has(mapId)&&place.id!==outdoor.id&&(place.id.includes('_')||place.name.includes('·'));
- const actors=state.npcs.filter(n=>(n.currentRegion||(n.game==='emerald'?'hoenn':'kanto'))==='hoenn');
- const direct=actors.filter(n=>n.source?.map===mapId);
- const residents=[...new Map(direct.map(n=>[n.id,n])).values()].sort((a,b)=>String(a.id).localeCompare(String(b.id))).slice(0,160);
- let maxX=23,maxY=17;residents.forEach(n=>{maxX=Math.max(maxX,Number(n.source?.x)||0);maxY=Math.max(maxY,Number(n.source?.y)||0)});
- const width=Math.min(160,Math.max(24,maxX+5)),height=Math.min(160,Math.max(18,maxY+5)),tile=32;
- const marks=residents.map(n=>{
-  const saved=n.mapPosition?.map===mapId?n.mapPosition:null;
-  const x=Number(saved?.x??n.source?.x),y=Number(saved?.y??n.source?.y);
-  if(!Number.isInteger(x)||!Number.isInteger(y))return '';
-  return renderSceneNpc(n,{x,y},null);
+ const isInterior=!new Set(composite.maps.map(m=>m.id)).has(mapId)&&!composite.maps.some(m=>m.id===mapId);
+ const selectedRecord=composite.maps.find(record=>record.id===mapId)||composite.maps[0],map=selectedRecord.map;
+ const residents=state.npcs.filter(n=>n.source?.map===mapId).sort((a,b)=>String(a.id).localeCompare(String(b.id))),selected=residents.find(n=>n.id===state.selectedId)||residents[0];
+ const residentList=residents.length?residents.map(n=>'<button class="town-resident-row '+(n.id===state.selectedId?'selected':'')+'" data-action="inspect-person" data-id="'+esc(n.id)+'">'+face(n,'mini-portrait')+'<span><strong>'+esc(n.name)+'</strong><small>'+esc(n.occupation)+' · '+esc(n.source?.graphicsId||'Emerald resident')+'</small></span><i>↗</i></button>').join(''):'<div class="empty-state">No Emerald actors are recorded on this map.</div>';
+ const mapConnections=(map.connections||[]).map(connection=>{
+  const target=String(connection.map||'').replace(/^MAP_/i,'');
+  return '<button class="world-map-link" data-action="select-hoenn-map" data-hoenn-map="'+esc(target)+'">'+esc(resolveHoennPlace(target)?.name||prettyHoennMapName(target))+' <small>'+esc(connection.direction||'connected')+'</small></button>';
  }).join('');
- const list=residents.length?residents.map(n=>'<button class="town-resident-row '+(n.id===state.selectedId?'selected':'')+'" data-action="inspect-person" data-id="'+esc(n.id)+'">'+face(n,'mini-portrait')+'<span><strong>'+esc(n.name)+'</strong><small>'+esc(n.occupation)+' · '+esc(n.source?.graphicsId||'Emerald resident')+'</small></span><i>↗</i></button>').join(''):'<div class="empty-state">No Emerald actors are recorded on this map.</div>';
- const connected=(place.connections||[]).map(c=>{
-  const target=String(c.targetMap||'').replace(/^MAP_/,'');const normalized=target.replace(/_/g,'').toLowerCase();
-  const found=places.find(p=>p.id===target)||places.find(p=>p.id.replace(/_/g,'').toLowerCase()===normalized);
-  return found?'<button class="world-map-link" data-action="select-hoenn-map" data-hoenn-map="'+esc(found.id)+'">'+esc(found.name)+' <small>'+esc(c.direction||'connected')+'</small></button>':'';
- }).join('');
- const inside=!isInterior?sectionPlaces.filter(p=>p.id!==outdoor.id).slice(0,8):[];
- const exits=isInterior?'<button class="world-map-link" data-action="select-hoenn-map" data-hoenn-map="'+esc(outdoor.id)+'">← Exit to '+esc(outdoor.name)+'</button>':inside.map(p=>'<button class="world-map-link" data-action="select-hoenn-map" data-hoenn-map="'+esc(p.id)+'">Enter '+esc(p.name)+'</button>').join('');
- const connections=exits+connected;
+ const exitButton=isInterior&&outdoor?'<button class="world-map-link" data-action="select-hoenn-map" data-hoenn-map="'+esc(outdoor.id)+'">← Exit to '+esc(outdoor.name)+'</button>':'';
+ const connections=exitButton+mapConnections;
  const hoennReturn=state.hoennMapReturn?'<button class="world-map-return-btn" data-action="return-hoenn-warp">← Return to '+esc(resolveHoennPlace(state.hoennMapReturn.map)?.name||'previous map')+'</button>':'';
- const biome=isInterior?'indoor':/Lava|Chimney/i.test(place.name)?'volcanic':/Woods|Fortree/i.test(place.name)?'forest':/Route|Ocean|Sea|Cave|Mossdeep|Pacifidlog|Dewford|Sootopolis|Faraway|Birth Island|Navel Rock/i.test(place.name)?'route':'town';
- const stage='<div class="world-map-camera hoenn-stage-scroll" data-map-camera data-camera-kind="hoenn" data-map-name="'+esc(mapId)+'" data-hoenn-map="'+esc(mapId)+'" tabindex="0" role="region" aria-label="'+esc(place.name)+' Emerald map. Drag to pan and scroll to zoom.">'+
-  '<div class="world-map-scroll-space"><div class="world-map-scaled-surface">'+
-   '<div class="hoenn-stage biome-'+biome+'" data-hoenn-map="'+esc(mapId)+'" style="width:'+(width*tile)+'px;height:'+(height*tile)+'px">'+
-    '<canvas class="hoenn-map-canvas" aria-hidden="true" data-hoenn-map="'+esc(mapId)+'"></canvas>'+
-    '<div class="hoenn-map-object-layer" aria-hidden="true"></div>'+
-    '<div class="hoenn-world-door-layer world-overworld-door-layer" data-hoenn-warp-layer></div>'+marks+
-   '</div></div></div></div>';
+ const biomeFor=record=>record.map.map_type==='MAP_TYPE_TOWN'||record.map.map_type==='MAP_TYPE_CITY'?'town':/Lava|Chimney/i.test(record.id)?'volcanic':'route';
+ const tiles=composite.maps.map(record=>{
+  const mapResidents=state.npcs.filter(n=>n.source?.map===record.id).sort((a,b)=>String(a.id).localeCompare(String(b.id))),occupied=new Set();
+  const marks=mapResidents.map(n=>{
+   const pos=hoennMapPosition(n,record.id,record.width,record.height,occupied);
+   return renderSceneNpc(n,{x:pos.x,y:pos.y},null);
+  }).join('');
+  const width=record.width*32,height=record.height*32,left=record.x*32,top=record.y*32;
+  return '<div class="hoenn-stage hoenn-map-tile biome-'+biomeFor(record)+'" data-hoenn-map="'+esc(record.id)+'" data-world-map-id="'+esc(record.id)+'" data-world-x="'+record.x+'" data-world-y="'+record.y+'" style="left:'+left+'px;top:'+top+'px;width:'+width+'px;height:'+height+'px">'+
+   '<canvas class="hoenn-map-canvas" aria-hidden="true" data-hoenn-map="'+esc(record.id)+'"></canvas>'+
+   '<div class="hoenn-map-object-layer" aria-hidden="true"></div>'+
+   '<div class="hoenn-world-door-layer world-overworld-door-layer" data-hoenn-warp-layer></div>'+marks+
+  '</div>';
+ }).join('');
+ const atlas='<div class="world-map-atlas hoenn-map-atlas" style="width:'+(composite.width*32)+'px;height:'+(composite.height*32)+'px">'+tiles+'</div>';
+ const stage='<div class="world-map-camera hoenn-stage-scroll" data-map-camera data-camera-kind="hoenn" data-map-name="'+esc(mapId)+'" data-hoenn-map="'+esc(mapId)+'" tabindex="0" role="region" aria-label="'+esc(place?.name||prettyHoennMapName(mapId))+' connected Emerald overworld. Drag to pan and scroll to zoom.">'+
+  '<div class="world-map-scroll-space"><div class="world-map-scaled-surface">'+atlas+'</div></div></div>';
  const inspector=renderWorldMapInspector({
   regionLabel:'HOENN · POKÉMON EMERALD',
-  title:place.name,
-  description:'Original Pokémon Emerald map data · '+esc(place.mapSection||'Hoenn')+' · '+residents.length+' original actors.',
-  mapInfo:'MAP '+esc(place.id)+' · '+width+' × '+height+' tiles',
+  title:place?.name||prettyHoennMapName(mapId),
+  description:'Original Emerald towns and routes stitched together from the game’s map connections.',
+  mapInfo:'MAP '+esc(mapId)+' · '+selectedRecord.width+' × '+selectedRecord.height+' tiles · '+composite.maps.length+' connected areas',
   residents:residents,
-  residentList:list,
+  residentList:residentList,
   connections:connections,
   returnControl:hoennReturn,
   residentUnit:'NPCS'
@@ -1761,7 +1884,7 @@ function handleClick(e){
  if(action==='back-overview'){currentView='overview';setActiveNavigation();render();return}
  if(action==='select-place'){const p=catalog.places.find(x=>x.name===btn.dataset.place);const town=btn.dataset.town||townForMap(p?.id);if(town){openTownOverworld(town)}else{state.selectedTown=p?.name||state.selectedTown;render();persist()}return}
  if(action==='select-map'){openTownOverworld(btn.dataset.town);return}
- if(action==='select-hoenn-map'){openHoennScene(btn.dataset.hoennMap);return}
+ if(action==='select-hoenn-map'){const mapId=btn.dataset.hoennMap;ensureHoennPlace(mapId).then(place=>{if(place)openHoennScene(place.id)}).catch(()=>toast('That Emerald map could not be opened.'));return}
  if(action==='enter-hoenn-warp'){enterHoennWarp(btn);return}
  if(action==='return-hoenn-warp'){returnHoennWarp();return}
  if(action==='select-route'){const mapName=catalog.routeMapKeys?.[btn.dataset.routeNumber];if(mapName)openMapScene(mapName);return}
