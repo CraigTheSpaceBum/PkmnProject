@@ -1160,3 +1160,35 @@ button.dex-evolution-node:hover,button.dex-evolution-node:focus-visible{border-c
  .npc-party-info-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
  .npc-party-info-card-held{grid-column:1/-1}
 }
+
+
+/* National Pokédex: larger artwork, clear type-first metadata and sprite recovery. */
+.catalog-card.pokemon-card{min-height:124px;padding:12px;gap:12px;align-items:center}
+.pokemon-dex-art{width:96px;height:96px;border-radius:15px;flex:none;overflow:hidden}
+.pokemon-card-copy{display:grid;align-content:center;gap:5px;min-width:0}
+.catalog-card.pokemon-card .pokemon-card-copy>strong{font-size:13px;line-height:1.25}
+.catalog-card.pokemon-card .pokemon-card-types{display:flex;align-items:center;gap:4px;flex-wrap:nowrap;margin:0;min-height:15px}
+.catalog-card.pokemon-card .pokemon-card-types .firered-type-label.micro{width:36px;height:13.5px;flex:none}
+.catalog-card.pokemon-card .pokemon-dex-number{display:block;margin:0;color:#8d9888;font:9px var(--mono);letter-spacing:.25px}
+.dex-sprite-frame{display:grid;place-items:center;width:100%;height:100%;overflow:hidden}
+.dex-sprite-frame img{display:block;width:100%;height:100%;max-width:none;object-fit:contain;image-rendering:pixelated}
+.dex-sprite-frame img.is-spritesheet{width:200%;height:100%;max-width:none;object-fit:fill}
+.dex-sprite-frame.is-missing:after{content:'SPRITE';color:#74816b;font:8px var(--mono);letter-spacing:.5px}
+.dex-art-frame>.dex-sprite-frame{width:100%;height:100%}
+.dex-art-frame>.dex-sprite-frame img{width:100%;height:100%;object-fit:contain}
+.dex-art-frame>.dex-sprite-frame img.is-spritesheet{width:200%;height:100%;object-fit:fill}
+@media(max-width:560px){
+ .catalog-card.pokemon-card{min-height:108px;padding:9px;gap:8px}
+ .pokemon-dex-art{width:76px;height:76px}
+ .catalog-card.pokemon-card .pokemon-card-copy>strong{font-size:11px}
+ .catalog-card.pokemon-card .pokemon-card-types .firered-type-label.micro{width:31px;height:12px}
+ .catalog-card.pokemon-card .pokemon-dex-number{font-size:8px}
+}
+/* Keep the ribbon archive compact: show four rows, scroll for the rest. */
+.npc-ribbon-grid{max-height:240px;overflow-y:auto;overflow-x:hidden;overscroll-behavior:contain;align-content:start;padding:2px 4px 2px 0;scrollbar-width:thin;scrollbar-color:#c7cfb8 transparent}
+
+
+/* Keep the enlarged Pokédex cards within a readable grid at every breakpoint. */
+.pokemon-catalog-grid{grid-template-columns:repeat(auto-fill,minmax(210px,1fr))}
+@media(max-width:560px){.pokemon-catalog-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:420px){.pokemon-catalog-grid{grid-template-columns:minmax(0,1fr)}}
