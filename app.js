@@ -582,13 +582,32 @@ function render(){
  if(currentView==='hoenn'||(currentView==='overview'&&EVENT_ISLAND_REGIONS[state.overviewRegion]))requestAnimationFrame(setupHoennTileMap);
 }
 function decoratePokemonArt(){root.querySelectorAll('.team-entry').forEach(entry=>{const orb=entry.querySelector('.team-orb');if(!orb)return;const text=entry.textContent.toLowerCase();const species=catalog.species.find(item=>text.includes(item.name.toLowerCase()));if(species?.sprite)orb.outerHTML=pokemonThumb(species.name,'pokemon-thumb')})}
+const emeraldTransparentSpriteCache=new Map();
+function makeEmeraldSpriteTransparent(src){
+ if(!emeraldTransparentSpriteCache.has(src))emeraldTransparentSpriteCache.set(src,new Promise(resolve=>{
+  const image=new Image();
+  image.onload=()=>{
+   try{
+    const canvas=document.createElement('canvas');canvas.width=image.naturalWidth;canvas.height=image.naturalHeight;
+    const ctx=canvas.getContext('2d',{willReadFrequently:true});ctx.drawImage(image,0,0);
+    const frame=ctx.getImageData(0,0,canvas.width,canvas.height),data=frame.data;
+    const key=[data[0],data[1],data[2]];
+    for(let i=0;i<data.length;i+=4)if(data[i]===key[0]&&data[i+1]===key[1]&&data[i+2]===key[2])data[i+3]=0;
+    ctx.putImageData(frame,0,0);resolve(canvas.toDataURL('image/png'));
+   }catch(error){resolve(src)}
+  };
+  image.onerror=()=>resolve(src);image.src=src;
+ }));
+ return emeraldTransparentSpriteCache.get(src);
+}
 function auditNpcOverworldSprites(){
- const selectors='.world-overworld-npc .world-overworld-character,.hoenn-scene-portrait .sprite-frame,.town-resident-row .sprite-frame';
+ const selectors='.world-overworld-npc .world-overworld-character,.hoenn-map-object .world-overworld-character,.hoenn-scene-portrait .sprite-frame,.town-resident-row .sprite-frame';
  root.querySelectorAll(selectors).forEach(el=>{
   if(el.dataset.spriteProbe)return;
   el.dataset.spriteProbe='1';
   const raw=el.style.getPropertyValue('--sprite')||getComputedStyle(el).backgroundImage||'';
   const match=raw.match(/url\(["']?(.*?)["']?\)/);if(!match?.[1])return;
+  if(match[1].includes('pokeemerald/graphics/object_events/'))makeEmeraldSpriteTransparent(match[1]).then(url=>{if(el.isConnected)el.style.setProperty('--sprite',`url(\"${url}\")`)});
   const npcId=el.closest('[data-id]')?.dataset.id||'';
   const npc=state.npcs.find(item=>String(item.id)===String(npcId));
   const probe=new Image();
