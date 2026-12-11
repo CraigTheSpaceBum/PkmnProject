@@ -623,7 +623,8 @@ function auditNpcOverworldSprites(){
   probe.onerror=()=>{
    el.dataset.spriteStatus='fallback';
    const avatar=String(npc?.avatar||'');
-   const fallback=avatar.startsWith('assets/sprites/people/')?avatar:(String(npc?.game||npc?.source?.game||'').toLowerCase().includes('emerald')?'pokeemerald/graphics/object_events/pics/people/man_1.png':'assets/sprites/people/man.png');
+   const isEmeraldArt=!!el.closest('.hoenn-map-object')||String(npc?.game||npc?.source?.game||'').toLowerCase().includes('emerald');
+   const fallback=avatar.startsWith('assets/sprites/people/')?avatar:(isEmeraldArt?'pokeemerald/graphics/object_events/pics/people/man_1.png':'assets/sprites/people/man.png');
    el.style.setProperty('--sprite',`url('${fallback}')`);
    if(fallback.includes('pokeemerald/graphics/object_events/'))makeEmeraldSpriteTransparent(fallback).then(url=>{if(el.isConnected)el.style.setProperty('--sprite',`url(\"${url}\")`)});
    const fallbackFrame=spriteFrame(fallback,null)||[16,32,160,32];
@@ -1272,6 +1273,7 @@ async function setupHoennTileMap(){
    }).join('');
   }
   canvas.dataset.tilemapReady='true';delete canvas.dataset.tilemapError;
+  auditNpcOverworldSprites();
   if(!preview&&currentView==='hoenn')updateHoennNpcSpritePositions();
  }catch(error){canvas.dataset.tilemapError=String(error?.message||error);console.warn('Hoenn map tile load failed',id,error)}
 }
