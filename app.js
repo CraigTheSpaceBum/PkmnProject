@@ -348,7 +348,7 @@ function initialNpcMoney(actor){
 function officialTrainerRows(actor){return window.PALLET_TRAINER_POKEMON?.[String(actor?.id)]||[];}
 function isBattleTrainerProfile(actor,source=actor?.source,rows=officialTrainerRows(actor)){
  const name=String(actor?.name||'').split(' · ')[0].trim().toLowerCase(),role=String(actor?.occupation||''),game=String(actor?.game||source?.game||'').toLowerCase();
- if(game.includes('emerald')&&/prof\.?\s*birch/.test(name)&&!actor?.teamUserEdited)return false;
+ if(game.includes('emerald')&&/prof(?:essor)?\.?\s*birch/.test(name)&&!actor?.teamUserEdited)return false;
  if(rows?.length||actor?.team?.length||source?.trainerType==='TRAINER_TYPE_NORMAL')return true;
  if(name==='celio'||/trainer tower guide/i.test(role))return false;
  return !!(actor?.isTrainer||/gym leader|elite four|champion|rival|black belt|bug catcher|bird keeper|psychic|cooltrainer|cool trainer|team rocket|rocket grunt|team aqua|team magma|channeler|camper|picnicker|biker|sailor|hiker|fisherman|tuber|juggler|gamer|gentleman|beauty|scientist|pok[eé] ?maniac|ruin maniac|dragon tamer|pokemon ranger|pkmn ranger|aroma lady|crush girl|crush kin|swimmer|burglar|kindler|cue ball|\btrainer\b/i.test(role)||['brock','misty','lt. surge','erika','koga','sabrina','blaine','giovanni','lorelei','bruno','agatha','lance','blue','roxanne','brawly','wattson','flannery','norman','winona','tate','liza','juan','sidney','phoebe','glacia','drake','wallace','steven','archie','maxie','wally'].includes(name)||/TRAINER_(?:LEADER|ELITE_FOUR|CHAMPION)/.test(source?.trainerId||''));
@@ -484,7 +484,7 @@ function hydrateSavedNpc(n, canonicalById) {
 function resolveEmeraldTrainerFront(actor){
  const name=String(actor?.name||'').split(' · ')[0].trim().toLowerCase();
  const named={roxanne:'leader_roxanne.png',brawly:'leader_brawly.png',wattson:'leader_wattson.png',flannery:'leader_flannery.png',norman:'leader_norman.png',winona:'leader_winona.png',tate:'leader_tate_and_liza.png',liza:'leader_tate_and_liza.png',juan:'leader_juan.png',sidney:'elite_four_sidney.png',phoebe:'elite_four_phoebe.png',glacia:'elite_four_glacia.png',drake:'elite_four_drake.png',wallace:'champion_wallace.png',steven:'steven.png',archie:'aqua_leader_archie.png',maxie:'magma_leader_maxie.png',lucy:'pike_queen_lucy.png',spenser:'palace_maven_spenser.png',brandon:'pyramid_king_brandon.png',wally:'wally.png',may:'may.png'};
- if(/prof\.?\s*birch/.test(name))return 'assets/sprites/emerald-people/prof_birch.png';
+ if(/prof(?:essor)?\.?\s*birch/.test(name))return 'assets/sprites/emerald-people/prof_birch.png';
  if(name==='brendan')return 'pokeemerald/graphics/trainers/front_pics/brendan_rs.png';
  return named[name]?'assets/sprites/emerald-trainers/'+named[name]:'';
 }
@@ -493,7 +493,7 @@ function canonicalEmeraldActorProfile(actor){
  const teamLevels=team.map((_,i)=>Number(actor.teamLevels?.[i])||5);
  const teamMoves=team.map((name,i)=>actor.teamMoves?.[i]?.length?[...actor.teamMoves[i]]:defaultMovesForSpecies(name,teamLevels[i]));
  const shortName=String(actor.name||'').split(' · ')[0].trim().toLowerCase(),role=String(actor.occupation||'');
- const nonBattle=/prof\.?\s*birch|mom|mr\.?\s*briney|nurse|clerk|aide|scott|devon employee/i.test(shortName+' '+role);
+ const nonBattle=/prof(?:essor)?\.?\s*birch|mom|mr\.?\s*briney|nurse|clerk|aide|scott|devon employee/i.test(shortName+' '+role);
  const isTrainer=!nonBattle&&(source.trainerType==='TRAINER_TYPE_NORMAL'||/gym leader|elite four|champion|rival|cooltrainer|cool trainer|pokémon trainer|pokemon trainer|team aqua|team magma/i.test(role)||Boolean(actor.isTrainer));
  const npc={...actor,game:'emerald',region:'Hoenn',source,homeRegion:'hoenn',workRegion:'hoenn',currentRegion:'hoenn',
   trainerId:actor.trainerId||('EMNPC-'+hash(String(actor.id)).toString(36).toUpperCase().padStart(7,'0')),
@@ -508,7 +508,7 @@ function canonicalEmeraldActorProfile(actor){
  const earnedGymBadge=hoennGymBadgeByName[shortName];
  if(earnedGymBadge&&!npc.badges.some(value=>normalizeAwardName(value)===normalizeAwardName(earnedGymBadge)))npc.badges.push(earnedGymBadge);
  if(/elite four|champion/i.test(role)||['sidney','phoebe','glacia','drake','wallace','steven'].includes(shortName))npc.badges=[...new Set([...npc.badges,...hoennBadges])];
- npc.trainerFrontPic=(isTrainer||/prof\.?\s*birch/.test(shortName))?(resolveEmeraldTrainerFront(npc)||('pokeemerald/graphics/trainers/front_pics/'+emeraldTrainerBattlePic(npc))):'';
+ npc.trainerFrontPic=(isTrainer||/prof(?:essor)?\.?\s*birch/.test(shortName))?(resolveEmeraldTrainerFront(npc)||('pokeemerald/graphics/trainers/front_pics/'+emeraldTrainerBattlePic(npc))):'';
  if(shortName==='steven stone')applyStevenChampionRecord(npc);
  return npc;
 }
@@ -601,7 +601,7 @@ function mergeSavedHoennNamedProfiles(npcs,baseNpcs){
  let result=[...(npcs||[])];
  for(const canonical of (baseNpcs||[]).filter(n=>n.game==='emerald'&&Array.isArray(n.source?.events)&&n.source.events.length>1)){
   const ids=new Set(canonical.source.events.map(e=>String(e.actorId||''))),matches=result.filter(n=>ids.has(String(n.id)));
-  if(matches.length<2)continue;
+  if(!matches.length)continue;
   const primary=matches.find(n=>String(n.id)===String(canonical.id))||matches[0],edited=matches.find(n=>n.teamUserEdited===true)||matches.find(n=>(n.team||[]).length)||primary;
   const merged={...canonical,...primary,source:{...(primary.source||{}),...(canonical.source||{}),events:canonical.source.events,eventCount:canonical.source.eventCount,eventIds:canonical.source.eventIds},memories:[...new Set(matches.flatMap(n=>n.memories||[]))],team:[...(edited.team||canonical.team||[])],teamLevels:[...(edited.teamLevels||canonical.teamLevels||[])],teamMoves:(edited.teamMoves||canonical.teamMoves||[]).map(m=>[...(m||[])]),teamPokemon:edited.teamPokemon||canonical.teamPokemon,teamUserEdited:edited.teamUserEdited===true,trainerRecord:{...(canonical.trainerRecord||{}),...(primary.trainerRecord||{})}};
   result=result.filter(n=>!matches.includes(n));result.push(merged);
@@ -1480,7 +1480,7 @@ function trainerBattlePic(npc){
 }
 function trainerBattlePortrait(npc){
  const isProfessorOak=String(npc?.game||npc?.source?.game||'').toLowerCase().includes('firered')&&String(npc?.name||'').split(' · ')[0].trim().toLowerCase()==='professor oak';
- const isProfessorBirch=String(npc?.game||npc?.source?.game||'').toLowerCase().includes('emerald')&&/prof\.?\s*birch|professor birch/i.test(String(npc?.name||''));
+ const isProfessorBirch=String(npc?.game||npc?.source?.game||'').toLowerCase().includes('emerald')&&/prof(?:essor)?\.?\s*birch|professor birch/i.test(String(npc?.name||''));
   if(!isBattleTrainer(npc)&&!isProfessorOak&&!isProfessorBirch)return face(npc,'npc-profile-portrait');
  const isEmerald=String(npc?.game||npc?.source?.game||'').toLowerCase().includes('emerald');
  const supplied=String(npc?.trainerFrontPic||'').replace(/^pret-pokefirered\//,'pokefirered/');
