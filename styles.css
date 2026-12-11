@@ -800,3 +800,14 @@ button.dex-evolution-node:hover,button.dex-evolution-node:focus-visible{border-c
 
 /* No border or outline around the Kanto land raster in the regional overview. */
 .kanto-overview-map,.kanto-overview-map .region-map-art{border:0;outline:0;box-shadow:none}
+
+
+/* All regional award strips are rendered as eight aligned positions. */
+.badge-row.kanto-badge-row,
+.badge-row.hoenn-badge-row,
+.badge-row.frontier-badge-row{
+  display:grid;
+  grid-template-columns:repeat(8,minmax(0,1fr));
+  align-items:start;
+  gap:6px 3px;
+}
