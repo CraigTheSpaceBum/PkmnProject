@@ -90,6 +90,7 @@ const spriteFrame = (avatar, sourceRef=null) => {
  const graphicsKey=String(graphicsId).replace(/^OBJ_EVENT_GFX_/i,'').toUpperCase();
  const emeraldMeta=window.PALLET_EMERALD_SPRITE_FRAMES?.[graphicsKey];
  if(emeraldMeta){const width=Number(emeraldMeta[0])||16,height=Number(emeraldMeta[1])||32,frames=Math.max(1,Number(emeraldMeta[2])||1);return [width,height,width*frames,height];}
+ if(graphicsKey==='VAR_0'||graphicsKey==='VAR_3')return [16,32,288,32];
  const source=String(avatar||'').replace(/\\\\/g,'/');
  const key=source.split('/').pop().replace(/\\.png$/i,'').toLowerCase();
  if(source.toLowerCase().split('/').includes('pokeemerald'))return SPRITE_FRAMES[key]||[16,32,144,32];
@@ -575,7 +576,7 @@ function npcSpritePoseVars(npc,avatar){
  return `--idle-frame:${pct(idle)};--walk-frame-a:${pct(walking[0])};--walk-frame-b:${pct(walking[1])};--sprite-flip:${facing==='east'?-1:1}`;
 }
 function applyNpcSpritePose(el,npc,avatar=npcSprite(npc)){
- const frame=spriteFrame(avatar)||[16,32,160,32],count=Math.max(1,Math.round(frame[2]/frame[0]));
+ const frame=spriteFrame(avatar,npc)||[16,32,160,32],count=Math.max(1,Math.round(frame[2]/frame[0]));
  const facing=['north','east','south','west'].includes(npc.facingDirection)?npc.facingDirection:'south';
  const idle={south:0,north:1,west:2,east:2}[facing],walkingFrames={south:[3,4],north:[5,6],west:[7,8],east:[7,8]}[facing];
  const pct=index=>`${(Math.min(count-1,Math.max(0,index))/Math.max(1,count-1))*100}%`;
