@@ -1466,3 +1466,11 @@ body.map-experience-active .hoenn-stage-scroll{max-width:none;max-height:none;pa
 .connected-map-loader{width:26px;height:26px;border:2px solid #ffffff22;border-top-color:#c6e17c;border-radius:50%;animation:connected-map-spin .8s linear infinite}
 @keyframes connected-map-spin{to{transform:rotate(360deg)}}
 body.map-experience-active .hoenn-stage-scroll{padding:0}
+
+
+/* Hovering a map segment previews its details in the persistent right-hand inspector. */
+.world-map-submap.is-map-hovered>.world-overworld-stage{box-shadow:inset 0 0 0 3px #d4ef8c}
+.hoenn-map-tile.is-map-hovered{box-shadow:inset 0 0 0 3px #e1f79b;filter:brightness(1.07)}
+.world-map-inspector [data-world-map-connections-section][hidden]{display:none}
+/* Hoenn is an island region: exposed atlas space is ocean, not Kanto's checkerboard transparency. */
+.hoenn-map-atlas{background-color:#4f6fd0!important}
