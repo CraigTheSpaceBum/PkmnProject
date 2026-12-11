@@ -578,6 +578,8 @@ function openMapScene(mapName,spawnTile=null,preserveReturn=false){
 }
 function render(){
  if(!catalog||!state)return;
+ const hoennViewport=root.querySelector('.hoenn-stage-scroll');
+ if(hoennViewport?.dataset.hoennMap)state.hoennMapScroll={map:hoennViewport.dataset.hoennMap,left:hoennViewport.scrollLeft,top:hoennViewport.scrollTop};
  const camera=root.querySelector('.world-map-camera');
  if(camera&&camera.dataset.mapName)state.mapCameraScroll={map:camera.dataset.mapName,left:camera.scrollLeft,top:camera.scrollTop};
  document.querySelector('#nav-people-count').textContent=state.npcs.length;
@@ -1176,14 +1178,49 @@ function renderPlaces(){
  }).join('')+'</div></div>';
 }
 
-function openHoennScene(mapId){
- const norm=s=>String(s||'').replace(/^MAP_/i,'').replace(/_/g,'').toLowerCase(),key=String(mapId||'LittlerootTown');
- const places=catalog.emeraldPlaces||[],place=places.find(p=>p.id===key)||places.find(p=>norm(p.id)===norm(key))||places.find(p=>p.name.toLowerCase()===key.toLowerCase())||places[0];
- if(!place)return;
- state.selectedHoennMap=place.id;state.selectedTown=place.district||place.name;state.overviewRegion=eventIslandRegionForPlace(place)||'hoenn';currentView='hoenn';searchTerm='';setActiveNavigation();
- document.querySelector('#crumb-current').textContent=place.name.toUpperCase()+' · HOENN';render();persist();
+function normalizeHoennMapKey(value){return String(value||'').replace(/^MAP_/i,'').replace(/[^a-z0-9]/gi,'').toLowerCase()}
+function resolveHoennPlace(mapRef){
+ const key=normalizeHoennMapKey(mapRef);if(!key)return null;
+ return (catalog.emeraldPlaces||[]).find(place=>normalizeHoennMapKey(place.id)===key||normalizeHoennMapKey(place.name)===key)||null;
+}
+function prettyHoennMapName(value){
+ return String(value||'').replace(/^MAP_/i,'').split('_').filter(Boolean).map(part=>/^\d+[A-Z]$/i.test(part)?part.toUpperCase():part.charAt(0).toUpperCase()+part.slice(1).toLowerCase()).join(' ');
+}
+async function ensureHoennPlace(mapRef){
+ const existing=resolveHoennPlace(mapRef);if(existing)return existing;
+ const key=normalizeHoennMapKey(mapRef);if(!key)return null;
+ const groups=await hoennMapGroupsPromise;
+ const names=Object.values(groups||{}).filter(Array.isArray).flat();
+ const mapName=names.find(name=>normalizeHoennMapKey(name)===key);if(!mapName)return null;
+ const baseId=mapName.split('_')[0],base=resolveHoennPlace(baseId),name=prettyHoennMapName(mapName);
+ const place={id:mapName,name,district:base?.district||base?.name||name,region:'Hoenn',game:'emerald',mapSection:base?.mapSection||'',connections:[]};
+ catalog.emeraldPlaces.push(place);
+ if(!catalog.places.some(item=>item.id===place.id))catalog.places.push(place);
+ return place;
+}
+function openHoennScene(mapId,arrival=null,preserveReturn=false){
+ const place=resolveHoennPlace(mapId);if(!place){toast('That Emerald map is not available in the map catalogue.');return false}
+ if(!preserveReturn)state.hoennMapReturn=null;
+ state.selectedHoennMap=place.id;state.selectedTown=place.district||place.name;state.overviewRegion=eventIslandRegionForPlace(place)||'hoenn';
+ state.hoennMapCameraTarget=arrival?{map:place.id,...arrival}:null;
+ currentView='hoenn';searchTerm='';setActiveNavigation();
+ document.querySelector('#crumb-current').textContent=place.name.toUpperCase()+' · HOENN';render();persist();return true;
+}
+async function enterHoennWarp(button){
+ let target;
+ try{target=await ensureHoennPlace(button.dataset.targetHoennMap)}
+ catch(error){console.warn('Emerald warp destination could not be loaded',error);toast('Could not load that Emerald destination map.');return}
+ if(!target){toast('The destination map is not present in the Emerald map index.');return}
+ state.hoennMapReturn={map:state.selectedHoennMap,x:Number(button.dataset.sourceX)||0,y:Number(button.dataset.sourceY)||0};
+ openHoennScene(target.id,{warpIndex:Number(button.dataset.targetWarp)||0},true);
+}
+function returnHoennWarp(){
+ const back=state.hoennMapReturn;if(!back)return;
+ state.hoennMapReturn=null;
+ openHoennScene(back.map,{x:Number(back.x)||0,y:Number(back.y)||0},true);
 }
 const hoennLayoutsPromise=fetch('./pokeemerald/data/layouts/layouts.json').then(r=>{if(!r.ok)throw new Error('Emerald layouts unavailable');return r.json()});
+const hoennMapGroupsPromise=fetch('./pokeemerald/data/maps/map_groups.json').then(r=>{if(!r.ok)throw new Error('Emerald map index unavailable');return r.json()});
 const hoennMapJsonCache=new Map(),hoennTileSetCache=new Map(),hoennRenderedTileCache=new Map();
 const HOENN_OUTDOOR_MAPS=new Set(['BattleFrontier_OutsideWest','BattleFrontier_OutsideEast','FarawayIsland_Entrance','BirthIsland_Exterior','NavelRock_Exterior']);
 async function loadHoennMapJson(id){
@@ -1231,9 +1268,42 @@ function drawHoennTile(ctx,primary,secondary,descriptor,x,y,transparentZero=fals
  if(!h&&!v){ctx.drawImage(tile,x,y);return}
  ctx.save();ctx.translate(x+(h?8:0),y+(v?8:0));ctx.scale(h?-1:1,v?-1:1);ctx.drawImage(tile,0,0);ctx.restore();
 }
+function renderHoennWarpButtons(map,mapId,width,height){
+ const seen=new Set();
+ return (map.warp_events||[]).map(warp=>{
+  const x=Number(warp.x),y=Number(warp.y),target=String(warp.dest_map||'');
+  if(!target||!Number.isInteger(x)||!Number.isInteger(y)||x<0||y<0||x>=width||y>=height)return '';
+  if(!/^MAP_/i.test(target)||target==='MAP_DYNAMIC'||target==='MAP_UNDEFINED')return '';
+  const destination=resolveHoennPlace(target),targetId=destination?.id||target,label=destination?.name||prettyHoennMapName(target);
+  const signature=x+','+y+','+target+','+warp.dest_warp_id;if(seen.has(signature))return '';seen.add(signature);
+  return '<button class="world-map-door hoenn-world-map-door" type="button" data-action="enter-hoenn-warp" data-target-hoenn-map="'+esc(targetId)+'" data-target-warp="'+esc(warp.dest_warp_id||0)+'" data-source-x="'+x+'" data-source-y="'+y+'" style="left:'+(x*32)+'px;top:'+(y*32)+'px" aria-label="Enter '+esc(label)+'" title="Enter '+esc(label)+'"><span>↗</span></button>';
+ }).join('');
+}
+function setupHoennMapCamera(stage,mapId,map){
+ const viewport=stage?.parentElement;if(!viewport)return;
+ const target=state.hoennMapCameraTarget?.map===mapId?state.hoennMapCameraTarget:null;
+ if(target){
+  let x=Number(target.x),y=Number(target.y);
+  if(Number.isInteger(Number(target.warpIndex))){
+   const warp=(map.warp_events||[])[Number(target.warpIndex)];
+   if(warp){x=Number(warp.x);y=Number(warp.y)}
+  }
+  if(Number.isFinite(x)&&Number.isFinite(y)){
+   viewport.scrollLeft=Math.max(0,Math.min(viewport.scrollWidth-viewport.clientWidth,(x+.5)*32-viewport.clientWidth/2));
+   viewport.scrollTop=Math.max(0,Math.min(viewport.scrollHeight-viewport.clientHeight,(y+.5)*32-viewport.clientHeight/2));
+  }
+  state.hoennMapCameraTarget=null;state.hoennMapScroll={map:mapId,left:viewport.scrollLeft,top:viewport.scrollTop};return;
+ }
+ if(state.hoennMapScroll?.map===mapId){
+  viewport.scrollLeft=Math.max(0,Math.min(viewport.scrollWidth-viewport.clientWidth,state.hoennMapScroll.left||0));
+  viewport.scrollTop=Math.max(0,Math.min(viewport.scrollHeight-viewport.clientHeight,state.hoennMapScroll.top||0));
+ }else{viewport.scrollLeft=0;viewport.scrollTop=0}
+}
 async function setupHoennTileMap(){
  const canvas=root.querySelector('.hoenn-map-canvas');if(!canvas)return;
  const id=canvas.dataset.hoennMap;if(!id)return;
+ if(canvas.dataset.tilemapReady==='true'||canvas.dataset.tilemapLoading==='true')return;
+ canvas.dataset.tilemapLoading='true';
  try{
   const [map,index]=await Promise.all([loadHoennMapJson(id),hoennLayoutsPromise]);
   if(!canvas.isConnected||canvas.dataset.hoennMap!==id)return;
@@ -1280,10 +1350,15 @@ async function setupHoennTileMap(){
     return `<span class="hoenn-map-object" title="${title}" style="left:${(x+.5)*32}px;top:${(y+1)*32}px;width:${frame[0]*2}px;height:${frame[1]*2}px;--sprite:url(${esc(sprite)});--sheet-w:${sheetWidth}%"><i class="world-overworld-character" aria-hidden="true"></i></span>`;
    }).join('');
   }
-  canvas.dataset.tilemapReady='true';delete canvas.dataset.tilemapError;
+  const warpLayer=stage.querySelector('[data-hoenn-warp-layer]');
+  if(warpLayer&&!preview)warpLayer.innerHTML=renderHoennWarpButtons(map,id,width,height);
+  canvas.dataset.tilemapReady='true';delete canvas.dataset.tilemapError;delete canvas.dataset.tilemapLoading;
   auditNpcOverworldSprites();
-  if(!preview&&currentView==='hoenn')updateHoennNpcSpritePositions();
- }catch(error){canvas.dataset.tilemapError=String(error?.message||error);console.warn('Hoenn map tile load failed',id,error)}
+  if(!preview&&currentView==='hoenn'){
+   updateHoennNpcSpritePositions();
+   setupHoennMapCamera(stage,id,map);
+  }
+ }catch(error){delete canvas.dataset.tilemapLoading;canvas.dataset.tilemapError=String(error?.message||error);console.warn('Hoenn map tile load failed',id,error)}
 }
 function renderHoennScene(){
  const places=catalog.emeraldPlaces||[],mapId=state.selectedHoennMap||'LittlerootTown',place=places.find(p=>p.id===mapId)||places[0];
@@ -1311,9 +1386,10 @@ function renderHoennScene(){
  const inside=!isInterior?sectionPlaces.filter(p=>p.id!==outdoor.id).slice(0,8):[];
  const exits=isInterior?'<button class="world-map-link" data-action="select-hoenn-map" data-hoenn-map="'+esc(outdoor.id)+'">← Exit to '+esc(outdoor.name)+'</button>':inside.map(p=>'<button class="world-map-link" data-action="select-hoenn-map" data-hoenn-map="'+esc(p.id)+'">Enter '+esc(p.name)+'</button>').join('');
  const links=exits+connected;
- const controls='<button class="btn btn-light btn-sm" data-action="back-overview">← Regional overview</button><div class="clock-controls"><button data-action="speed" data-speed="1" class="'+(state.speed===1?'active':'')+'">1×</button><button data-action="speed" data-speed="5" class="'+(state.speed===5?'active':'')+'">5×</button><button data-action="speed" data-speed="15" class="'+(state.speed===15?'active':'')+'">15×</button></div><button class="btn '+(state.running?'btn-light':'btn-lime')+' btn-sm" data-action="toggle-run">'+(state.running?'Ⅱ Pause':'▶ Resume')+'</button>';
+ const hoennReturn=state.hoennMapReturn?'<button class="btn btn-light btn-sm" data-action="return-hoenn-warp">← Return to '+esc(resolveHoennPlace(state.hoennMapReturn.map)?.name||'previous map')+'</button>':'';
+ const controls='<button class="btn btn-light btn-sm" data-action="back-overview">← Regional overview</button>'+hoennReturn+'<div class="clock-controls"><button data-action="speed" data-speed="1" class="'+(state.speed===1?'active':'')+'">1×</button><button data-action="speed" data-speed="5" class="'+(state.speed===5?'active':'')+'">5×</button><button data-action="speed" data-speed="15" class="'+(state.speed===15?'active':'')+'">15×</button></div><button class="btn '+(state.running?'btn-light':'btn-lime')+' btn-sm" data-action="toggle-run">'+(state.running?'Ⅱ Pause':'▶ Resume')+'</button>';
  const biome=isInterior?'indoor':/Lava|Chimney/i.test(place.name)?'volcanic':/Woods|Fortree/i.test(place.name)?'forest':/Route|Ocean|Sea|Cave|Mossdeep|Pacifidlog|Dewford|Sootopolis|Faraway|Birth Island|Navel Rock/i.test(place.name)?'route':'town';
- const stage='<div class="hoenn-stage-scroll"><div class="hoenn-stage biome-'+biome+'" data-hoenn-map="'+esc(mapId)+'" style="width:'+(width*tile)+'px;height:'+(height*tile)+'px"><canvas class="hoenn-map-canvas" aria-hidden="true" data-hoenn-map="'+esc(mapId)+'"></canvas><div class="hoenn-map-object-layer" aria-hidden="true"></div>'+marks+'</div></div>';
+ const stage='<div class="hoenn-stage-scroll" data-hoenn-map="'+esc(mapId)+'"><div class="hoenn-stage biome-'+biome+'" data-hoenn-map="'+esc(mapId)+'" style="width:'+(width*tile)+'px;height:'+(height*tile)+'px"><canvas class="hoenn-map-canvas" aria-hidden="true" data-hoenn-map="'+esc(mapId)+'"></canvas><div class="hoenn-map-object-layer" aria-hidden="true"></div><div class="hoenn-world-door-layer world-overworld-door-layer" data-hoenn-warp-layer></div>'+marks+'</div></div>';
  return header('DAY '+String(state.day).padStart(2,'0')+' · '+formatClock(state.minute),esc(place.name)+' overworld','Original Pokémon Emerald map data · '+esc(place.mapSection||'Hoenn')+' · '+residents.length+' original actors',controls)+'<div class="town-overworld-layout hoenn-overworld-layout"><div class="panel town-world-panel hoenn-world-panel"><div class="panel-header"><div><div class="panel-title">'+esc(place.name)+' · Emerald map</div><div class="panel-subtitle hoenn-map-dimensions">MAP '+esc(place.id)+' · '+width+' × '+height+' tiles</div></div><span class="town-live-label"><i></i>'+(state.running?'WORLD SIMULATION LIVE':'WORLD PAUSED')+'</span></div>'+stage+'<div class="town-map-legend"><span><i class="town-key-person"></i>Original Emerald character sprites</span><span>Click any resident to open their profile · original event coordinates retained</span></div></div><aside class="town-side-stack"><div class="panel town-residents-panel"><div class="panel-header"><div class="panel-title">On this map</div><span class="panel-subtitle">'+residents.length+' NPCS</span></div><div class="town-resident-list">'+list+'</div></div>'+(links?'<div class="panel world-connections-panel"><div class="panel-header"><div class="panel-title">Connected areas</div></div><div class="world-connection-list">'+links+'</div></div>':'')+renderFeed()+'</aside></div>';
 }
 
@@ -1526,8 +1602,16 @@ function handleClick(e){
  if(btn.dataset.view){navigate(btn.dataset.view);return}
  const action=btn.dataset.action;
  if(action==='learn-pokemon-move'){openPokemonMoveLearn(btn.dataset.id,Number(btn.dataset.pokemonIndex));return}
- if(action==='toggle-run'){state.running=!state.running;render();persist();return}
- if(action==='speed'){state.speed=Number(btn.dataset.speed);render();persist();return}
+ if(action==='toggle-run'){
+  state.running=!state.running;
+  if(currentView==='hoenn')syncHoennSimulationControls();else render();
+  persist();return;
+ }
+ if(action==='speed'){
+  state.speed=Number(btn.dataset.speed);
+  if(currentView==='hoenn')syncHoennSimulationControls();else render();
+  persist();return;
+ }
  if(action==='select-person'||action==='inspect-person'||action==='full-profile'){openPersonProfile(btn.dataset.id);return}
  if(action==='edit-person'){openEditPerson(btn.dataset.id);return}
  if(action==='new-person'){openNewPerson();return}
@@ -1555,6 +1639,8 @@ function handleClick(e){
  if(action==='select-place'){const p=catalog.places.find(x=>x.name===btn.dataset.place);const town=btn.dataset.town||townForMap(p?.id);if(town){openTownOverworld(town)}else{state.selectedTown=p?.name||state.selectedTown;render();persist()}return}
  if(action==='select-map'){openTownOverworld(btn.dataset.town);return}
  if(action==='select-hoenn-map'){openHoennScene(btn.dataset.hoennMap);return}
+ if(action==='enter-hoenn-warp'){enterHoennWarp(btn);return}
+ if(action==='return-hoenn-warp'){returnHoennWarp();return}
  if(action==='select-route'){const mapName=catalog.routeMapKeys?.[btn.dataset.routeNumber];if(mapName)openMapScene(mapName);return}
  if(action==='select-world-map'){openMapScene(btn.dataset.map);return}
  if(action==='enter-warp'){const target=btn.dataset.targetMap,warpIndex=Number(btn.dataset.targetWarp)||0,destination=catalog.worldMaps?.[target]?.warps?.[warpIndex];if(!destination){state.mapReturn={map:sceneMapName(),x:Number(btn.dataset.sourceX)||0,y:Number(btn.dataset.sourceY)||0}}else state.mapReturn=null;openMapScene(target,destination?{x:destination.x,y:destination.y}:null,true);return}
@@ -1783,12 +1869,25 @@ function addFeed(icon,text){state.feed.unshift({time:state.minute,icon,text});st
 function toast(message){const item=document.createElement('div');item.className='toast';item.textContent=message;document.querySelector('#toast-root').append(item);setTimeout(()=>item.remove(),3000)}
 
 function startClock(){clearInterval(eventTimer);eventTimer=setInterval(()=>{if(!state?.running)return;const before=state.minute;state.minute+=state.speed;if(state.minute>=1440){state.day++;state.minute%=1440;addFeed('☼',`<strong>Day ${state.day}</strong> begins across Kanto. The routines start again.`)}if(Math.floor(before/15)!==Math.floor(state.minute/15))advanceWorld();renderClock();if(Math.floor(before/60)!==Math.floor(state.minute/60)){if(currentView==='overview'||currentView==='town')render();queuePersist()}},1000)}
+function syncHoennSimulationControls(){
+ const running=!!state.running;
+ root.querySelectorAll('[data-action="toggle-run"]').forEach(button=>{
+  button.classList.toggle('btn-light',running);button.classList.toggle('btn-lime',!running);
+  button.textContent=running?'Ⅱ Pause':'▶ Resume';
+ });
+ root.querySelectorAll('.hoenn-overworld-layout .town-live-label').forEach(label=>{
+  label.innerHTML='<i></i>'+(running?'WORLD SIMULATION LIVE':'WORLD PAUSED');
+ });
+ root.querySelectorAll('[data-action="speed"]').forEach(button=>button.classList.toggle('active',Number(button.dataset.speed)===Number(state.speed)));
+}
 function advanceWorld(){
  const busyHour=Math.floor(state.minute/60)>=9&&Math.floor(state.minute/60)<17,moveCount=busyHour?5:3;
  let hourlyEvent=false;
  for(let i=0;i<moveCount;i++){
   const n=state.npcs[(state.seed+state.day*47+state.minute*13+i*29)%state.npcs.length];if(!n)continue;
   const region=n.currentRegion||(n.game==='emerald'?'hoenn':'kanto'),pool=region==='hoenn'?HOENN_TOWNS:towns;
+  const sourceMappedEmerald=region==='hoenn'&&String(n.game||n.source?.game||'').toLowerCase().includes('emerald')&&!!n.source?.map;
+  if(sourceMappedEmerald&&n.currentMap!==n.source.map){n.currentMap=n.source.map;n.mapPosition=null}
   const homeRegion=n.homeRegion||(n.game==='emerald'?'hoenn':'kanto'),workRegion=n.workRegion||homeRegion;
   const localHome=homeRegion===region?n.home:(region==='hoenn'?'Slateport City':'Vermilion City'),localWork=workRegion===region?n.workLocation:localHome;
   let next;
@@ -1799,9 +1898,12 @@ function advanceWorld(){
   if(next!==n.currentLocation&&hash(n.id+state.minute)%4===0){
    n.currentLocation=next;
    if(region==='hoenn'){
-    const p=catalog.emeraldPlaces.find(p=>p.game==='emerald'&&p.name===next&&!p.id.includes('_'));if(p)n.currentMap=p.id;
-   }else if(TOWN_MAPS[next])n.currentMap=TOWN_MAPS[next].mapId;
-   n.mapPosition=null;
+    const isSourceMappedEmerald=sourceMappedEmerald;
+    if(!isSourceMappedEmerald){
+     const p=catalog.emeraldPlaces.find(p=>p.game==='emerald'&&p.name===next&&!p.id.includes('_'));if(p)n.currentMap=p.id;
+     n.mapPosition=null;
+    }else if(n.currentMap!==n.source.map){n.currentMap=n.source.map;n.mapPosition=null}
+   }else if(TOWN_MAPS[next]){n.currentMap=TOWN_MAPS[next].mapId;n.mapPosition=null}else n.mapPosition=null;
    if(hash(n.id+state.minute)%3===0){n.stats.social=Math.min(100,n.stats.social+1);n.stats.energy=Math.max(8,n.stats.energy-1)}
   }
  }
@@ -1814,7 +1916,7 @@ function advanceWorld(){
   resident.memories=resident.memories.slice(-24);addFeed(resident.isTrainer?'✳':'♧','<strong>'+esc(resident.name)+'</strong> is '+activity.toLowerCase()+' in '+esc(resident.currentLocation)+'.');
  }
  state.feed=state.feed.slice(0,40);
- if(currentView==='overview'||currentView==='people'||currentView==='hoenn'||(currentView==='town'&&hourlyEvent))render();
+ if(currentView==='overview'||currentView==='people'||(currentView==='town'&&hourlyEvent))render();
  queuePersist();
 }
 function renderClock(){document.querySelector('#footer-clock').textContent=`DAY ${String(state.day).padStart(2,'0')} · ${formatClock(state.minute)}`;const crumb=document.querySelector('#crumb-current');if(currentView==='overview')crumb.textContent=`DAY ${String(state.day).padStart(2,'0')} · ${formatClock(state.minute).toUpperCase()}`;else if(currentView==='hoenn')crumb.textContent=`${(catalog.emeraldPlaces.find(p=>p.id===state.selectedHoennMap)?.name||'HOENN').toUpperCase()} · OVERWORLD`;else if(currentView==='town')crumb.textContent=`${(catalog.worldMaps?.[sceneMapName()]?.displayName||state.selectedTown).toUpperCase()} · OVERWORLD`}
