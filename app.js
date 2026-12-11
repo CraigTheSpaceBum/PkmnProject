@@ -904,7 +904,7 @@ function renderMap(){
   const w=f[0]*.75,h=f[1]*.75;
   return `<g class="map-npc ${busy}"><title>${esc(n.name)}</title><svg x="${cx-w/2}" y="${cy-h+3}" width="${w}" height="${h}" viewBox="0 0 ${f[0]} ${f[1]}" preserveAspectRatio="none"><image href="${esc(n.avatar)}" width="${f[2]}" height="${f[3]}"/></svg><circle class="map-npc-pip" cx="${cx}" cy="${cy+3}" r="1.7"/></g>`;
  }).join(''):'';
- return `<svg class="map-svg ${activeRegion==='kanto'?'kanto-overview-map':''}" viewBox="0 0 920 520" role="img" aria-label="Interactive ${mapAsset.label} map. Select any town${activeRegion==='kanto'?' or route':''} to open its FireRed overworld">${images}${residents}${routeMarkers}${markers}</svg>`;
+ return `<svg class="map-svg ${activeRegion==='kanto'?'kanto-overview-map':''}" viewBox="0 0 920 520" role="img" aria-label="Interactive ${mapAsset.label} map. Select any town or route to open its FireRed overworld">${images}${residents}${routeMarkers}${markers}</svg>`;
 }
 function sceneMapName(){return state.selectedMap||mapForTown(state.selectedTown)||'PalletTown'}
 function sceneMapMeta(){return catalog?.worldMaps?.[sceneMapName()]}
