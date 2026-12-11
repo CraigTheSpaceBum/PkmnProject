@@ -1207,7 +1207,9 @@ function openHoennScene(mapId,arrival=null,preserveReturn=false){
  document.querySelector('#crumb-current').textContent=place.name.toUpperCase()+' · HOENN';render();persist();return true;
 }
 async function enterHoennWarp(button){
- const target=await ensureHoennPlace(button.dataset.targetHoennMap);
+ let target;
+ try{target=await ensureHoennPlace(button.dataset.targetHoennMap)}
+ catch(error){console.warn('Emerald warp destination could not be loaded',error);toast('Could not load that Emerald destination map.');return}
  if(!target){toast('The destination map is not present in the Emerald map index.');return}
  state.hoennMapReturn={map:state.selectedHoennMap,x:Number(button.dataset.sourceX)||0,y:Number(button.dataset.sourceY)||0};
  openHoennScene(target.id,{warpIndex:Number(button.dataset.targetWarp)||0},true);
@@ -1271,7 +1273,7 @@ function renderHoennWarpButtons(map,mapId,width,height){
  return (map.warp_events||[]).map(warp=>{
   const x=Number(warp.x),y=Number(warp.y),target=String(warp.dest_map||'');
   if(!target||!Number.isInteger(x)||!Number.isInteger(y)||x<0||y<0||x>=width||y>=height)return '';
-  if(!/^MAP_/i.test(target)||target==='MAP_DYNAMIC')return '';
+  if(!/^MAP_/i.test(target)||target==='MAP_DYNAMIC'||target==='MAP_UNDEFINED')return '';
   const destination=resolveHoennPlace(target),targetId=destination?.id||target,label=destination?.name||prettyHoennMapName(target);
   const signature=x+','+y+','+target+','+warp.dest_warp_id;if(seen.has(signature))return '';seen.add(signature);
   return '<button class="world-map-door hoenn-world-map-door" type="button" data-action="enter-hoenn-warp" data-target-hoenn-map="'+esc(targetId)+'" data-target-warp="'+esc(warp.dest_warp_id||0)+'" data-source-x="'+x+'" data-source-y="'+y+'" style="left:'+(x*32)+'px;top:'+(y*32)+'px" aria-label="Enter '+esc(label)+'" title="Enter '+esc(label)+'"><span>↗</span></button>';
