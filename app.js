@@ -227,13 +227,11 @@ const EVENT_ISLAND_REGIONS={faraway:{name:'Faraway Island',district:'Faraway Isl
 function eventIslandRegionForPlace(place){const district=String(place?.district||place?.name||'');return Object.keys(EVENT_ISLAND_REGIONS).find(key=>EVENT_ISLAND_REGIONS[key].district===district)||''}
 function renderEventIslandRegionalMap(region){
  const item=EVENT_ISLAND_REGIONS[region];if(!item)return '';
- const art={
-  faraway:'<path d="M285 270 C300 205 390 170 450 190 C525 145 640 205 650 270 C680 330 580 390 495 360 C420 405 310 360 285 270Z" fill="#c9b98d" stroke="#526d54" stroke-width="7"/><path d="M320 270 C345 215 400 195 452 212 C520 170 605 220 615 270 C630 320 555 360 495 337 C420 375 345 330 320 270Z" fill="#82a86c" stroke="#446b4d" stroke-width="3"/><g fill="#426b4d"><circle cx="380" cy="245" r="25"/><circle cx="430" cy="220" r="23"/><circle cx="490" cy="220" r="25"/><circle cx="550" cy="255" r="25"/><circle cx="570" cy="300" r="22"/><circle cx="500" cy="320" r="24"/><circle cx="420" cy="320" r="22"/></g><path d="M360 292 Q410 255 455 270 T560 275" fill="none" stroke="#e2d2a0" stroke-width="11" stroke-linecap="round"/>',
-  birth:'<path d="M300 350 L445 160 Q460 140 475 160 L620 350 Q635 370 605 375 L315 375 Q285 370 300 350Z" fill="#c8b88e" stroke="#526d54" stroke-width="7"/><path d="M340 340 L460 185 L580 340Z" fill="#91aa78" stroke="#4e754f" stroke-width="4"/><path d="M390 325 L460 220 L530 325Z" fill="#d9d0b1" stroke="#7d795f" stroke-width="4"/><path d="M425 302 L460 250 L495 302Z" fill="#8e9a7b" stroke="#677452" stroke-width="3"/>',
-  navel:'<path d="M365 390 C315 345 345 290 330 250 C310 190 365 150 370 120 C410 80 455 110 470 125 C520 75 565 120 560 170 C610 220 620 290 580 350 C550 420 410 420 365 390Z" fill="#b9ac8d" stroke="#4c6653" stroke-width="7"/><path d="M390 360 C355 315 390 260 375 220 C380 165 420 130 450 155 C490 115 535 150 525 195 C565 245 575 300 545 350Z" fill="#718f69" stroke="#496d54" stroke-width="4"/><path d="M390 275 L430 205 L465 220 L495 150 L535 230 L560 275Z" fill="#9b9a82" stroke="#5c6d59" stroke-width="4"/><path d="M442 315 Q460 280 482 315 Q482 345 462 348 Q442 345 442 315Z" fill="#293b37" stroke="#c7b894" stroke-width="5"/>'
- };
- const p=region==='faraway'?{x:455,y:275}:region==='birth'?{x:460,y:285}:{x:462,y:330};
- return '<svg class="map-svg event-island-regional-map" viewBox="0 0 920 520" role="img" aria-label="'+esc(item.name)+' regional map. Select to open the original Emerald map."><rect class="overview-sea" width="920" height="520" rx="16"/>'+art[region]+'<g class="map-city selected" data-action="select-hoenn-map" data-hoenn-map="'+esc(item.mapName)+'" tabindex="0" role="button" aria-label="Open '+esc(item.name)+' Emerald map"><circle class="city-hit" cx="'+p.x+'" cy="'+p.y+'" r="22"/><circle class="city-halo" cx="'+p.x+'" cy="'+p.y+'" r="9"/><circle class="city-core" cx="'+p.x+'" cy="'+p.y+'" r="5"/><text class="map-place-label" x="'+(p.x+25)+'" y="'+(p.y-5)+'">'+esc(item.name)+'</text><text class="map-node-count" x="'+(p.x+25)+'" y="'+(p.y+10)+'">OPEN EMERALD MAP ↗</text></g><text x="460" y="465" text-anchor="middle" fill="#49645a" font-family="monospace" font-size="12" letter-spacing="3">'+item.caption+'</text></svg>';
+ const mapId=item.mapName;
+ return `<div class="event-island-regional-map"><div class="event-region-map-viewport"><div class="hoenn-stage event-region-stage biome-route" data-hoenn-map="${esc(mapId)}">
+  <canvas class="hoenn-map-canvas" data-hoenn-map="${esc(mapId)}" aria-label="${esc(item.name)} original Emerald overworld tiles"></canvas><div class="hoenn-map-object-layer" aria-hidden="true"></div>
+ </div></div><div class="event-region-map-info"><div><small>ORIGINAL POKÉMON EMERALD OVERWORLD</small><strong>${esc(item.name)}</strong><span class="hoenn-map-dimensions">Loading original map tiles…</span></div>
+ <button class="btn btn-dark btn-sm" data-action="select-hoenn-map" data-hoenn-map="${esc(mapId)}">Explore overworld ↗</button></div></div>`;
 }
 const canonicalActorById = catalog => new Map((catalog.fireRedActors?.actors || []).map(actor => [String(actor.id), actor]));
 function profileTrainerId(id){return `FRNPC-${hash(String(id||'custom')).toString(36).toUpperCase().padStart(7,'0')}`;}
@@ -455,7 +453,7 @@ function render(){
  root.innerHTML=currentView==='overview'?renderOverview():currentView==='town'?renderWorldScene():currentView==='hoenn'?renderHoennScene():currentView==='people'?renderPeople():currentView==='pokemon'?renderPokemon():currentView==='places'?renderPlaces():currentView==='items'?renderItems():renderFamily();
  decoratePokemonArt();
  if(currentView==='town')requestAnimationFrame(setupMapCamera);
- if(currentView==='hoenn')requestAnimationFrame(setupHoennTileMap);
+ if(currentView==='hoenn'||(currentView==='overview'&&EVENT_ISLAND_REGIONS[state.overviewRegion]))requestAnimationFrame(setupHoennTileMap);
 }
 function decoratePokemonArt(){root.querySelectorAll('.team-entry').forEach(entry=>{const orb=entry.querySelector('.team-orb');if(!orb)return;const text=entry.textContent.toLowerCase();const species=catalog.species.find(item=>text.includes(item.name.toLowerCase()));if(species?.sprite)orb.outerHTML=`<img class="pokemon-thumb" src="${esc(species.sprite)}" alt="${esc(species.name)}" loading="lazy" />`})}
 function header(eyebrow,title,description,actions=''){return `<div class="page-heading"><div><div class="eyebrow">${esc(eyebrow)}</div><h1>${title}</h1><p>${description}</p></div><div class="heading-actions">${actions}</div></div>`}
