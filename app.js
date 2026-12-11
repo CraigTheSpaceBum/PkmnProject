@@ -900,19 +900,28 @@ function drawHoennTile(ctx,ts,descriptor,x,y){
 }
 async function setupHoennTileMap(){
  const canvas=root.querySelector('.hoenn-map-canvas');if(!canvas)return;
- const id=canvas.dataset.hoennMap;
+ const id=canvas.dataset.hoennMap;if(!id)return;
  try{
   const [map,index]=await Promise.all([loadHoennMapJson(id),hoennLayoutsPromise]);
   if(!canvas.isConnected||canvas.dataset.hoennMap!==id)return;
   const layout=(index.layouts||[]).find(x=>x.id===map.layout);if(!layout)throw new Error('No layout for '+id);
+  const width=Number(layout.width),height=Number(layout.height),stage=canvas.closest('.hoenn-stage');
+  if(!stage)throw new Error('No map stage for '+id);
+  const preview=stage.classList.contains('event-region-stage');
+  stage.style.width=width*32+'px';stage.style.height=height*32+'px';
+  if(preview){
+   const viewport=stage.parentElement,maxWidth=Math.max(240,viewport?.clientWidth||720),maxHeight=Math.max(240,viewport?.clientHeight||420);
+   const scale=Math.min(maxWidth/(width*32),maxHeight/(height*32),1.4);
+   stage.style.position='absolute';stage.style.left='50%';stage.style.top='50%';
+   stage.style.transform='translate(-50%,-50%) scale('+scale+')';stage.style.transformOrigin='center center';
+  }
+  const label=stage.closest('.town-world-panel')?.querySelector('.hoenn-map-dimensions')||stage.closest('.event-island-regional-map')?.querySelector('.hoenn-map-dimensions');
+  if(label)label.textContent='MAP '+id+' · '+width+' × '+height+' tiles';
   const [buffer,primary,secondary]=await Promise.all([
    fetch('./pokeemerald/'+layout.blockdata_filepath).then(r=>{if(!r.ok)throw new Error('No map blocks for '+id);return r.arrayBuffer()}),
    loadHoennTileset('primary',layout.primary_tileset),loadHoennTileset('secondary',layout.secondary_tileset)
   ]);
   if(!canvas.isConnected||canvas.dataset.hoennMap!==id)return;
-  const width=Number(layout.width),height=Number(layout.height);
-  const stage=canvas.closest('.hoenn-stage');stage.style.width=width*32+'px';stage.style.height=height*32+'px';
-  const label=stage.closest('.town-world-panel')?.querySelector('.hoenn-map-dimensions');if(label)label.textContent='MAP '+id+' · '+width+' × '+height+' tiles';
   canvas.width=width*16;canvas.height=height*16;
   const ctx=canvas.getContext('2d');ctx.imageSmoothingEnabled=false;
   const blocks=new DataView(buffer),count=Math.min(width*height,Math.floor(buffer.byteLength/2));
@@ -925,7 +934,20 @@ async function setupHoennTileMap(){
     drawHoennTile(ctx,ts,ts.meta.getUint16(offset+(part+4)*2,true),x+(part%2)*8,y+Math.floor(part/2)*8);
    }
   }
-  canvas.dataset.tilemapReady='true';
+  const objectLayer=stage.querySelector('.hoenn-map-object-layer');
+  if(objectLayer){
+   const onMap=preview?[]:state.npcs.filter(n=>(n.game==='emerald'||String(n.source?.game||'').toLowerCase().includes('emerald'))&&(n.source?.map===id||n.currentMap===id));
+   objectLayer.innerHTML=(map.object_events||[]).filter(object=>object.graphics_id&&!onMap.some(n=>
+    (n.source?.localId&&n.source.localId===object.local_id)||
+    (String(n.source?.graphicsId||'').toUpperCase()===String(object.graphics_id).toUpperCase()&&Number(n.source?.x)===Number(object.x)&&Number(n.source?.y)===Number(object.y))
+   )).map(object=>{
+    const graphicsId=String(object.graphics_id||''),sprite=emeraldObjectSpritePath(graphicsId);if(!sprite)return '';
+    const frame=spriteFrame(sprite,graphicsId),sheetWidth=frame[2]/Math.max(1,frame[0])*100,x=Number(object.x)||0,y=Number(object.y)||0;
+    const title=esc(graphicsId.replace(/^OBJ_EVENT_GFX_/i,'').replace(/_/g,' '));
+    return `<span class="hoenn-map-object" title="${title}" style="left:${(x+.5)*32}px;top:${(y+1)*32}px;width:${frame[0]*2}px;height:${frame[1]*2}px;--sprite:url(${esc(sprite)});--sheet-w:${sheetWidth}%"><i class="world-overworld-character" aria-hidden="true"></i></span>`;
+   }).join('');
+  }
+  canvas.dataset.tilemapReady='true';delete canvas.dataset.tilemapError;
  }catch(error){canvas.dataset.tilemapError=String(error?.message||error);console.warn('Hoenn map tile load failed',id,error)}
 }
 function renderHoennScene(){
