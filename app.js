@@ -873,7 +873,7 @@ function wanderWorldMapResidents(){
 function hoennMapPosition(npc,mapId,width,height,occupied=new Set()){
  let pos=npc.mapPosition;
  if(pos?.map===mapId&&Number.isInteger(Number(pos.x))&&Number.isInteger(Number(pos.y))&&pos.x>=0&&pos.y>=0&&pos.x<width&&pos.y<height&&!occupied.has(pos.x+','+pos.y)){
-  pos.x=Number(pos.x);pos.y=Number(pos.y);
+  pos.x=Number(pos.x);pos.y=Number(pos.y);npc.currentMap=mapId;
   if(npc.patrolOrigin?.map!==mapId)npc.patrolOrigin={map:mapId,x:pos.x,y:pos.y};
   occupied.add(pos.x+','+pos.y);return pos;
  }
@@ -885,14 +885,14 @@ function hoennMapPosition(npc,mapId,width,height,occupied=new Set()){
    const nx=x+dx,ny=y+dy;if(nx<0||ny<0||nx>=width||ny>=height||occupied.has(nx+','+ny))continue;x=nx;y=ny;found=true;
   }
  }
- npc.mapPosition={map:mapId,x,y};npc.patrolOrigin={map:mapId,x,y};npc.isWalking=false;
+ npc.currentMap=mapId;npc.mapPosition={map:mapId,x,y};npc.patrolOrigin={map:mapId,x,y};npc.isWalking=false;
  npc.facingDirection=fireRedInitialFacing(npc,npc.facingDirection||'south');occupied.add(x+','+y);return npc.mapPosition;
 }
 function updateHoennNpcSpritePositions(){
  if(currentView!=='hoenn')return;
  const stage=root.querySelector('.hoenn-stage[data-hoenn-map]');if(!stage)return;
  const mapId=stage.dataset.hoennMap,width=Number(stage.dataset.mapWidth)||Math.round(parseFloat(stage.style.width)/32)||24,height=Number(stage.dataset.mapHeight)||Math.round(parseFloat(stage.style.height)/32)||18;
- const residents=state.npcs.filter(n=>(n.currentMap||n.source?.map)===mapId&&n.source?.map===mapId),occupied=new Set();
+ const residents=state.npcs.filter(n=>n.source?.map===mapId),occupied=new Set();
  residents.forEach(n=>hoennMapPosition(n,mapId,width,height,occupied));
  const byId=new Map(residents.map(n=>[String(n.id),n]));
  root.querySelectorAll('.world-overworld-npc').forEach(el=>{
@@ -906,7 +906,7 @@ function wanderHoennResidents(){
  if(currentView!=='hoenn'||!state.running)return;
  const stage=root.querySelector('.hoenn-stage[data-hoenn-map]'),canvas=stage?.querySelector('.hoenn-map-canvas');if(!stage||canvas?.dataset.tilemapReady!=='true')return;
  const mapId=stage.dataset.hoennMap,width=Number(stage.dataset.mapWidth)||Math.round(parseFloat(stage.style.width)/32)||24,height=Number(stage.dataset.mapHeight)||Math.round(parseFloat(stage.style.height)/32)||18;
- const residents=state.npcs.filter(n=>(n.currentMap||n.source?.map)===mapId&&n.source?.map===mapId).sort((a,b)=>String(a.id).localeCompare(String(b.id))),occupied=new Set();
+ const residents=state.npcs.filter(n=>n.source?.map===mapId).sort((a,b)=>String(a.id).localeCompare(String(b.id))),occupied=new Set();
  residents.forEach(n=>{const p=hoennMapPosition(n,mapId,width,height,occupied);occupied.add(p.x+','+p.y)});
  const vectors={north:{x:0,y:-1,dir:'north'},east:{x:1,y:0,dir:'east'},south:{x:0,y:1,dir:'south'},west:{x:-1,y:0,dir:'west'}},lookOrder=['north','east','south','west'];
  residents.forEach(n=>{
@@ -1367,7 +1367,7 @@ function renderHoennScene(){
  const outdoor=sectionPlaces.find(p=>HOENN_OUTDOOR_MAPS.has(p.id))||sectionPlaces.find(p=>!p.id.includes('_'))||sectionPlaces[0]||place;
  const isInterior=!HOENN_OUTDOOR_MAPS.has(mapId)&&place.id!==outdoor.id&&(place.id.includes('_')||place.name.includes('·'));
  const actors=state.npcs.filter(n=>(n.currentRegion||(n.game==='emerald'?'hoenn':'kanto'))==='hoenn');
- const direct=actors.filter(n=>(n.currentMap||n.source?.map)===mapId&&n.source?.map===mapId);
+ const direct=actors.filter(n=>n.source?.map===mapId);
  const residents=[...new Map(direct.map(n=>[n.id,n])).values()].sort((a,b)=>String(a.id).localeCompare(String(b.id))).slice(0,160);
  let maxX=23,maxY=17;residents.forEach(n=>{maxX=Math.max(maxX,Number(n.source?.x)||0);maxY=Math.max(maxY,Number(n.source?.y)||0)});
  const width=Math.min(160,Math.max(24,maxX+5)),height=Math.min(160,Math.max(18,maxY+5)),tile=32;
