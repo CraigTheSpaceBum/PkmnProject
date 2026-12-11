@@ -1481,3 +1481,8 @@ body.map-experience-active .hoenn-stage-scroll{padding:0}
 .map-route.sevii-map-route .route-label{font-size:7px;letter-spacing:.15px}
 .map-route.sevii-map-route:hover .route-halo,
 .map-route.sevii-map-route:focus-visible .route-halo{r:10;opacity:1}
+
+
+/* Emerald connected maps are a single continuous tile surface: never draw per-map frames or grid backplates between adjoining layouts. */
+.hoenn-map-tile{border:0!important;border-radius:0!important;box-shadow:none!important;background:transparent!important;background-image:none!important}
+.hoenn-map-tile>.hoenn-map-canvas{inset:0;width:100%;height:100%;display:block}
