@@ -133,7 +133,13 @@ function emeraldObjectSpritePath(graphicsId){
 }
 const face = (npc, className='portrait') => { const avatar=npcSprite(npc),f=spriteFrame(avatar,npc)||[16,32,160,32]; if(avatar.startsWith('assets/sprites/emerald-people/'))return `<span class="${className} sprite-portrait emerald-portrait"><img src="${esc(avatar)}" alt="${esc(npc.name||'Resident')}" loading="lazy" /></span>`; return `<span class="${className} sprite-portrait"><i class="sprite-frame" style="--sprite:url('${esc(avatar)}');--sheet-w:${f[2]/f[0]*100}%;aspect-ratio:${f[0]}/${f[1]}"></i></span>`; };
 const speciesFor = name => catalog?.species.find(s => speciesKey(s.name) === speciesKey(name));
-const pokemonThumb = (name, className='pokemon-thumb') => { const species=speciesFor(name); return species?.sprite ? `<img class="${className}" src="${esc(species.sprite)}" alt="${esc(species.name)}" loading="lazy" />` : `<span class="team-orb">${esc(String(name).slice(0,1))}</span>`; };
+const pokemonSpriteMarkup = (sprite, name, className='pokemon-thumb') => sprite
+ ? `<span class="${className} pokemon-sprite-sheet" role="img" aria-label="${esc(name||'Pokémon')}" style="--pokemon-sprite:url('${esc(sprite)}')"></span>`
+ : `<span class="team-orb">${esc(String(name||'?').slice(0,1))}</span>`;
+const pokemonThumb = (name, className='pokemon-thumb') => {
+ const species=speciesFor(name);
+ return pokemonSpriteMarkup(species?.sprite,species?.name||name,className);
+};
 const esc = value => String(value ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const hash = value => [...String(value)].reduce((n,c)=>(n*31+c.charCodeAt(0))>>>0,7);
 const choose = (list,seed) => list[Math.abs(seed)%list.length];
@@ -384,6 +390,10 @@ function canonicalEmeraldActorProfile(actor){
   memories:[...(actor.memories||[])],stats:{energy:70,mood:70,social:65,skill:55,...(actor.stats||{})},
   currentMap:actor.currentMap||source.map||'',mapPosition:null,isWalking:false,facingDirection:'south'};
  npc.teamPokemon=teamPokemonDataFor(npc,team,teamLevels,actor.teamPokemon||[],false);
+ const hoennGymBadgeByName={roxanne:'Stone',brawly:'Knuckle',wattson:'Dynamo',flannery:'Heat',norman:'Balance',winona:'Feather',tate:'Mind',liza:'Mind',juan:'Rain'};
+ const earnedGymBadge=hoennGymBadgeByName[shortName];
+ if(earnedGymBadge&&!npc.badges.some(value=>normalizeAwardName(value)===normalizeAwardName(earnedGymBadge)))npc.badges.push(earnedGymBadge);
+ if(/elite four|champion/i.test(role)||['sidney','phoebe','glacia','drake','wallace','steven'].includes(shortName))npc.badges=[...new Set([...npc.badges,...hoennBadges])];
  npc.trainerFrontPic=isTrainer?(resolveEmeraldTrainerFront(npc)||('pokeemerald/graphics/trainers/front_pics/'+emeraldTrainerBattlePic(npc))):'';
  return npc;
 }
@@ -468,10 +478,33 @@ function render(){
  document.querySelector('#footer-clock').textContent='DAY '+String(state.day).padStart(2,'0')+' · '+formatClock(state.minute);
  root.innerHTML=currentView==='overview'?renderOverview():currentView==='town'?renderWorldScene():currentView==='hoenn'?renderHoennScene():currentView==='people'?renderPeople():currentView==='pokemon'?renderPokemon():currentView==='places'?renderPlaces():currentView==='items'?renderItems():renderFamily();
  decoratePokemonArt();
+ auditNpcOverworldSprites();
  if(currentView==='town')requestAnimationFrame(setupMapCamera);
  if(currentView==='hoenn'||(currentView==='overview'&&EVENT_ISLAND_REGIONS[state.overviewRegion]))requestAnimationFrame(setupHoennTileMap);
 }
-function decoratePokemonArt(){root.querySelectorAll('.team-entry').forEach(entry=>{const orb=entry.querySelector('.team-orb');if(!orb)return;const text=entry.textContent.toLowerCase();const species=catalog.species.find(item=>text.includes(item.name.toLowerCase()));if(species?.sprite)orb.outerHTML=`<img class="pokemon-thumb" src="${esc(species.sprite)}" alt="${esc(species.name)}" loading="lazy" />`})}
+function decoratePokemonArt(){root.querySelectorAll('.team-entry').forEach(entry=>{const orb=entry.querySelector('.team-orb');if(!orb)return;const text=entry.textContent.toLowerCase();const species=catalog.species.find(item=>text.includes(item.name.toLowerCase()));if(species?.sprite)orb.outerHTML=pokemonThumb(species.name,'pokemon-thumb')})}
+function auditNpcOverworldSprites(){
+ const selectors='.world-overworld-npc .world-overworld-character,.hoenn-scene-portrait .sprite-frame,.town-resident-row .sprite-frame';
+ root.querySelectorAll(selectors).forEach(el=>{
+  if(el.dataset.spriteProbe)return;
+  el.dataset.spriteProbe='1';
+  const raw=el.style.getPropertyValue('--sprite')||getComputedStyle(el).backgroundImage||'';
+  const match=raw.match(/url\(["']?(.*?)["']?\)/);if(!match?.[1])return;
+  const npcId=el.closest('[data-id]')?.dataset.id||'';
+  const npc=state.npcs.find(item=>String(item.id)===String(npcId));
+  const probe=new Image();
+  probe.onload=()=>{el.dataset.spriteStatus='ok'};
+  probe.onerror=()=>{
+   el.dataset.spriteStatus='fallback';
+   const avatar=String(npc?.avatar||'');
+   const fallback=avatar.startsWith('assets/sprites/people/')?avatar:(String(npc?.game||npc?.source?.game||'').toLowerCase().includes('emerald')?'pokeemerald/graphics/object_events/pics/people/man_1.png':'assets/sprites/people/man.png');
+   el.style.setProperty('--sprite',`url('${fallback}')`);
+   const fallbackFrame=spriteFrame(fallback,null)||[16,32,160,32];
+   el.style.setProperty('--sheet-w',`${fallbackFrame[2]/Math.max(1,fallbackFrame[0])*100}%`);
+  };
+  probe.src=match[1];
+ });
+}
 function header(eyebrow,title,description,actions=''){return `<div class="page-heading"><div><div class="eyebrow">${esc(eyebrow)}</div><h1>${title}</h1><p>${description}</p></div><div class="heading-actions">${actions}</div></div>`}
 function selectedNPC(){return state.npcs.find(n=>n.id===state.selectedId)||state.npcs[0]}
 function activeResidents(){return state.npcs.filter(n=>n.currentLocation===state.selectedTown)}
@@ -812,12 +845,12 @@ function trainerBattlePic(npc){
 function trainerBattlePortrait(npc){
  if(!isBattleTrainer(npc))return face(npc,'npc-profile-portrait');
  const isEmerald=String(npc?.game||npc?.source?.game||'').toLowerCase().includes('emerald');
- const supplied=String(npc?.trainerFrontPic||'').replace('pret-pokefirered/','pokefirered/');
+ const supplied=String(npc?.trainerFrontPic||'').replace(/^pret-pokefirered\//,'pokefirered/');
  const file=supplied||trainerBattlePic(npc);
- if(!file)return '<span class="npc-profile-portrait trainer-portrait-unavailable" aria-label="Trainer battle sprite unavailable">?</span>';
- const filename=String(file).split('/').pop();
- const src=file.includes('/')?file:(isEmerald?'pokeemerald/graphics/trainers/front_pics/':'pokefirered/graphics/trainers/front_pics/')+filename;
- return '<span class="npc-profile-portrait npc-profile-trainer"><img src="'+esc(src)+'" alt="'+esc(npc.name)+' battle trainer sprite" loading="eager" onerror="this.remove()" /></span>';
+ const prefix=isEmerald?'pokeemerald/graphics/trainers/front_pics/':'pokefirered/graphics/trainers/front_pics/';
+ const src=/^(pokeemerald|pokefirered|assets)\//.test(file)?file:prefix+String(file).split('/').pop();
+ const battleFallback=isEmerald?'pokeemerald/graphics/trainers/front_pics/cooltrainer_m.png':'pokefirered/graphics/trainers/front_pics/youngster_front_pic.png';
+ return '<span class="npc-profile-portrait npc-profile-trainer"><img src="'+esc(src)+'" data-battle-fallback="'+esc(battleFallback)+'" alt="'+esc(npc.name)+' battle trainer sprite" loading="eager" onerror="if(this.dataset.battleFallback&&!this.dataset.fallbackTried){this.dataset.fallbackTried=1;this.src=this.dataset.battleFallback}else{this.remove()}" /></span>';
 }
 function awardSet(earned=[]){return new Set((Array.isArray(earned)?earned:[]).map(normalizeAwardName))}
 function badgeRowHTML(earned=[]){
@@ -852,7 +885,7 @@ function renderInspector(n){
 function defaultMovesForSpecies(name,level=5){const species=catalog?.species?.find(x=>x.name.toLowerCase()===String(name).toLowerCase());const moves=species?.pokedex?.levelUpMoves||[];const learned=moves.filter(m=>Number(m.level||0)<=Number(level||5)).map(m=>m.name);return (learned.length?learned:moves.slice(0,4).map(m=>m.name)).slice(-4)}
 function renderPokemon(){
  const q=searchTerm.toLowerCase(),list=catalog.species.filter(s=>!q||s.name.toLowerCase().includes(q)||String(s.pokedex?.nationalDex||s.dex).includes(q)||(s.types||[]).some(type=>type.toLowerCase().includes(q))||(s.abilities||[]).some(ability=>ability.toLowerCase().includes(q))||(s.forms||[]).some(form=>form.name.toLowerCase().includes(q)));
- return `${header('NATIONAL DEX','Every species in the National Pokédex.',`${catalog.species.length.toLocaleString('en-CA')} Pokémon with HeartGold Generations sprites, expanded forms and updated species data.`, `<div class="search-wrap"><input class="search-control" data-search placeholder="Search species, type, ability or form…" value="${esc(searchTerm)}" /></div>`)}<div class="section-panel"><div class="catalog-toolbar"><span class="panel-subtitle">NATIONAL POKÉDEX · #001–#1025</span><span class="catalog-count">${list.length.toLocaleString('en-CA')} SPECIES</span></div><div class="catalog-grid">${list.map(s=>`<div class="catalog-card pokemon-card" data-action="species-card" data-dex="${s.dex}"><div class="catalog-art pokemon-art" style="background:${typePalette[s.dex%typePalette.length]}">${s.sprite?`<img src="${esc(s.sprite)}" alt="" loading="lazy" />`:`<span>${String(s.dex).padStart(3,'0')}</span>`}</div><div><strong>${esc(s.name)}</strong><small class="pokemon-card-types">#${String(s.pokedex?.nationalDex||s.dex).padStart(3,'0')} ${(s.types||[]).map(type=>dexTypeLabel(type,'micro')).join(' ')||'Type data unavailable'}</small></div></div>`).join('')}</div></div>`;
+ return `${header('NATIONAL DEX','Every species in the National Pokédex.',`${catalog.species.length.toLocaleString('en-CA')} Pokémon with HeartGold Generations sprites, expanded forms and updated species data.`, `<div class="search-wrap"><input class="search-control" data-search placeholder="Search species, type, ability or form…" value="${esc(searchTerm)}" /></div>`)}<div class="section-panel"><div class="catalog-toolbar"><span class="panel-subtitle">NATIONAL POKÉDEX · #001–#1025</span><span class="catalog-count">${list.length.toLocaleString('en-CA')} SPECIES</span></div><div class="catalog-grid">${list.map(s=>`<div class="catalog-card pokemon-card" data-action="species-card" data-dex="${s.dex}"><div class="catalog-art pokemon-art" style="background:${typePalette[s.dex%typePalette.length]}">${s.sprite?pokemonSpriteMarkup(s.sprite,s.name,'pokemon-catalog-sprite'):`<span>${String(s.dex).padStart(3,'0')}</span>`}</div><div><strong>${esc(s.name)}</strong><small class="pokemon-card-types">#${String(s.pokedex?.nationalDex||s.dex).padStart(3,'0')} ${(s.types||[]).map(type=>dexTypeLabel(type,'micro')).join(' ')||'Type data unavailable'}</small></div></div>`).join('')}</div></div>`;
 }
 function renderPlaces(){
  const q=searchTerm.toLowerCase(),list=catalog.places.filter(p=>(placeRegion==='All'||p.region===placeRegion)&&(!q||String(p.name+' '+p.region+' '+p.id).toLowerCase().includes(q)));
@@ -896,21 +929,23 @@ async function loadHoennTileset(type,name){
  })());
  return hoennTileSetCache.get(key);
 }
-function getHoennTile(ts,id,pal){
- const key=ts.key+':'+id+':'+pal;if(hoennRenderedTileCache.has(key))return hoennRenderedTileCache.get(key);
+function getHoennTile(ts,id,pal,transparentZero=false){
+ const key=ts.key+':'+id+':'+pal+':'+(transparentZero?'upper':'base');if(hoennRenderedTileCache.has(key))return hoennRenderedTileCache.get(key);
  const tile=document.createElement('canvas');tile.width=8;tile.height=8;
  const c=tile.getContext('2d'),data=c.createImageData(8,8),palette=ts.palettes[pal]||[];
  for(let y=0;y<8;y++)for(let x=0;x<8;x++){
   const columns=ts.tileColumns||16,src=((Math.floor(id/columns)*8+y)*ts.sheetWidth+(id%columns)*8+x)*4,dst=(y*8+x)*4;
   if(src+3>=ts.pixels.length||!ts.pixels[src+3])continue;
-  const rawIndex=ts.pixels[src],index=rawIndex<=15?rawIndex:Math.max(0,Math.min(15,Math.round(rawIndex/17))),rgb=palette[index]||[rawIndex,rawIndex,rawIndex];
+  const rawIndex=ts.pixels[src],index=rawIndex<=15?rawIndex:Math.max(0,Math.min(15,Math.round(rawIndex/17)));
+  if(transparentZero&&index===0)continue;
+  const rgb=palette[index]||[rawIndex,rawIndex,rawIndex];
   data.data[dst]=rgb[0]||0;data.data[dst+1]=rgb[1]||0;data.data[dst+2]=rgb[2]||0;data.data[dst+3]=255;
  }
  c.putImageData(data,0,0);hoennRenderedTileCache.set(key,tile);return tile;
 }
-function drawHoennTile(ctx,ts,descriptor,x,y){
+function drawHoennTile(ctx,ts,descriptor,x,y,transparentZero=false){
  const id=descriptor&1023;if(id>=Math.min(512,(ts.tileColumns||16)*(ts.tileRows||32)))return;
- const tile=getHoennTile(ts,id,(descriptor>>>12)&15),h=!!(descriptor&1024),v=!!(descriptor&2048);
+ const tile=getHoennTile(ts,id,(descriptor>>>12)&15,transparentZero),h=!!(descriptor&1024),v=!!(descriptor&2048);
  if(!h&&!v){ctx.drawImage(tile,x,y);return}
  ctx.save();ctx.translate(x+(h?8:0),y+(v?8:0));ctx.scale(h?-1:1,v?-1:1);ctx.drawImage(tile,0,0);ctx.restore();
 }
@@ -947,7 +982,7 @@ async function setupHoennTileMap(){
    const x=(cell%width)*16,y=Math.floor(cell/width)*16;
    for(let part=0;part<4;part++){
     drawHoennTile(ctx,ts,ts.meta.getUint16(offset+part*2,true),x+(part%2)*8,y+Math.floor(part/2)*8);
-    drawHoennTile(ctx,ts,ts.meta.getUint16(offset+(part+4)*2,true),x+(part%2)*8,y+Math.floor(part/2)*8);
+    drawHoennTile(ctx,ts,ts.meta.getUint16(offset+(part+4)*2,true),x+(part%2)*8,y+Math.floor(part/2)*8,true);
    }
   }
   const objectLayer=stage.querySelector('.hoenn-map-object-layer');
@@ -1263,7 +1298,7 @@ function renderEvolutionFamilyNode(species,current,method='Base form',seen=new S
  return `<div class="dex-evolution-family-node">${node}<div class="dex-evolution-family-children">${children.map(edge=>`<div class="dex-evolution-family-child"><i aria-hidden="true">↓</i>${renderEvolutionFamilyNode(edge.species,current,edge.method,next)}</div>`).join('')}</div></div>`;
 }
 function evolutionSpeciesNode(species,name,label,method,current=false){
- const sprite=species?.sprite||'',content=`${sprite?`<img src="${esc(sprite)}" alt="${esc(name)} sprite" loading="lazy" />`:'<span class="dex-evolution-missing">?</span>'}<span><small>${esc(label)}</small><b>${esc(name)}</b><em>${esc(method|| (current?'Current form':'Evolution link'))}</em></span>`;
+ const sprite=species?.sprite||'',content=`${sprite?pokemonSpriteMarkup(sprite,name,'dex-evolution-sprite'):'<span class="dex-evolution-missing">?</span>'}<span><small>${esc(label)}</small><b>${esc(name)}</b><em>${esc(method|| (current?'Current form':'Evolution link'))}</em></span>`;
  if(current||!species)return `<div class="dex-evolution-node ${current?'is-current':''}">${content}</div>`;
  return `<button type="button" class="dex-evolution-node" data-dex-species="${species.dex}" aria-label="Open ${esc(name)} Pokédex entry">${content}</button>`;
 }
@@ -1285,6 +1320,9 @@ function openSpecies(s,options={}){
  const spriteDex=String(national).padStart(3,'0');
  const spritePath=shiny?`assets/sprites/pokemon/shiny/${spriteDex}.png`:normalSprite;
  const shinyFallback=shiny?`https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/shiny/${Number(national)}.png`:'';
+ const mainSpriteMarkup=shiny
+  ? `<img id="dex-main-sprite" class="dex-main-shiny-sprite" src="${esc(spritePath)}" data-shiny-fallback="${esc(shinyFallback)}" alt="Shiny ${esc(s.name)}" onerror="if(this.dataset.shinyFallback&&!this.dataset.fallbackTried){this.dataset.fallbackTried='1';this.src=this.dataset.shinyFallback}else{this.remove()}" />`
+  : pokemonSpriteMarkup(normalSprite,s.name,'dex-main-sprite-sheet');
  const statLabels=[['hp','HP'],['attack','Attack'],['defense','Defense'],['specialAttack','Sp. Atk'],['specialDefense','Sp. Def'],['speed','Speed']];
  const baseStats=s.baseStats||{},statTotal=statLabels.reduce((n,[key])=>n+Number(baseStats[key]||0),0);
  const stats=statLabels.map(([key,label])=>`<div class="dex-stat-row"><span>${label}</span><b>${baseStats[key]??'—'}</b><i><em style="width:${Math.min(100,(Number(baseStats[key]||0)/180)*100)}%"></em></i></div>`).join('');
@@ -1299,13 +1337,13 @@ function openSpecies(s,options={}){
  const facts=[['Height',d.heightM!=null?`${d.heightM.toFixed(1)} m`:'—'],['Weight',d.weightKg!=null?`${d.weightKg.toFixed(1)} kg`:'—'],['Capture rate',s.catchRate??'—'],['Base EXP',s.expYield??'—'],['Base friendship',d.friendship??s.friendship??'—'],['Egg cycles',d.eggCycles??'—'],['Egg steps',d.eggSteps?.toLocaleString?.()??'—'],['Growth rate',d.growthRate||s.growthRate||'—'],['Egg groups',(d.eggGroups||[]).join(' / ')||'Undiscovered'],['Body color',d.bodyColor||'—'],['EV yield',Object.entries(d.evYield||{}).map(([key,value])=>`${key} +${value}`).join(', ')||'—'],['Wild held items',heldText]].map(([k,v])=>`<div class="dex-fact"><small>${esc(k)}</small><b>${esc(v)}</b></div>`).join('');
  const abilities=(s.abilities||[]).map(a=>`<span class="dex-ability-chip">${esc(a)}</span>`).join('')||'<span class="dex-muted">No ability data</span>';
  const forms=(s.forms||[]).filter(form=>form.sprite);
- const formsHTML=forms.length?`<div class="dex-subhead">Alternate forms &amp; Mega Evolutions</div><div class="dex-form-grid">${forms.map(form=>{const total=Object.values(form.baseStats||{}).reduce((sum,value)=>sum+Number(value||0),0),kind=form.isMega?'MEGA EVOLUTION':form.isPrimal?'PRIMAL REVERSION':form.isRegional?'REGIONAL FORM':'ALTERNATE FORM';return `<article class="dex-form-card"><img src="${esc(form.sprite)}" alt="${esc(form.name)}" loading="lazy" /><div><small>${kind}</small><b>${esc(form.name)}</b><span>${(form.types||[]).map(type=>dexTypeLabel(type,'micro')).join(' ')}</span><em>Base stat total · ${total||'—'}</em></div></article>`;}).join('')}</div>`:'';
+ const formsHTML=forms.length?`<div class="dex-subhead">Alternate forms &amp; Mega Evolutions</div><div class="dex-form-grid">${forms.map(form=>{const total=Object.values(form.baseStats||{}).reduce((sum,value)=>sum+Number(value||0),0),kind=form.isMega?'MEGA EVOLUTION':form.isPrimal?'PRIMAL REVERSION':form.isRegional?'REGIONAL FORM':'ALTERNATE FORM';return `<article class="dex-form-card">${pokemonSpriteMarkup(form.sprite,form.name,'dex-form-sprite')}<div><small>${kind}</small><b>${esc(form.name)}</b><span>${(form.types||[]).map(type=>dexTypeLabel(type,'micro')).join(' ')}</span><em>Base stat total · ${total||'—'}</em></div></article>`;}).join('')}</div>`:'';
 
  const ownerHTML=owners.length?owners.map(n=>`<div class="dex-owner"><span class="mini-portrait">${esc(initials(n.name))}</span><div><b>${esc(n.name)}</b><small>${esc(n.occupation)} · ${esc(n.home)}</small></div></div>`).join(''):'<p class="dex-muted">No current residents or trainers are carrying this species.</p>';
  const jumpNav=`<nav class="dex-section-nav" role="tablist" aria-label="Pokédex sections"><button type="button" role="tab" aria-selected="true" class="is-active" data-dex-jump="overview">Overview</button><button type="button" role="tab" aria-selected="false" data-dex-jump="stats">Stats</button><button type="button" role="tab" aria-selected="false" data-dex-jump="evolution">Evolution</button><button type="button" role="tab" aria-selected="false" data-dex-jump="matchups">Type matchups</button><button type="button" role="tab" aria-selected="false" data-dex-jump="locations">Locations</button><button type="button" role="tab" aria-selected="false" data-dex-jump="people">People</button><button type="button" role="tab" aria-selected="false" data-dex-jump="moves">Moves</button></nav>`;
  const html=`<div class="dex-entry">
   <section class="dex-hero-card">
-   <div class="dex-art-frame" style="--dex-art-bg:${typePalette[s.dex%typePalette.length]}"><img id="dex-main-sprite" src="${esc(spritePath)}" data-shiny-fallback="${esc(shinyFallback)}" data-normal-fallback="${esc(normalSprite)}" alt="${esc(s.name)}" onerror="if(this.dataset.shinyFallback&&!this.dataset.fallbackTried){this.dataset.fallbackTried=1;this.src=this.dataset.shinyFallback}else{this.onerror=null;if(this.dataset.normalFallback)this.src=this.dataset.normalFallback}" /></div>
+   <div class="dex-art-frame" style="--dex-art-bg:${typePalette[s.dex%typePalette.length]}">${mainSpriteMarkup}</div>
    <div class="dex-hero-info"><div class="dex-numberline"><span>National No. <b>${dexNum(national)}</b></span>${kanto?`<span>Kanto No. <b>${dexNum(kanto)}</b></span>`:''}<span>HeartGold Generations</span></div>
     <h2>${esc(s.name)}</h2><p>${esc(d.category||'Pokémon')}</p>
     <div class="dex-type-chips">${(s.types||[]).map(t=>dexTypeLabel(t)).join('')}</div>
