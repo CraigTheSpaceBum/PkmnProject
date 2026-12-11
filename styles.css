@@ -1343,3 +1343,15 @@ button.dex-evolution-node:hover,button.dex-evolution-node:focus-visible{border-c
 }
 .npc-party-art { background: transparent !important; }
 .npc-profile-trainer.hoenn-trainer img { background: transparent !important; }
+
+
+/* Emerald NPC sprites use indexed transparent PNGs: never paint a green portrait plate behind them. */
+.emerald-portrait,
+.hoenn-scene-portrait,
+.hoenn-scene-portrait img,
+.hoenn-scene-portrait .sprite-frame,
+.hoenn-stage .world-overworld-npc {
+  background-color: transparent !important;
+}
+.emerald-portrait { padding: 0; }
+.hoenn-scene-portrait { box-shadow: none; }

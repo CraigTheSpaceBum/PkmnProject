@@ -151,6 +151,18 @@ function emeraldObjectSpritePath(graphicsId){
  if(!SPRITE_FRAMES[avatarKey])avatarKey='man';
  return 'assets/sprites/people/'+avatarKey+'.png';
 }
+function npcOverworldSprite(npc){
+ const game=String(npc?.game||npc?.source?.game||'').toLowerCase();
+ if(game.includes('emerald')){
+  const key=String(npc?.source?.graphicsId||'').replace(/^OBJ_EVENT_GFX_/i,'').toUpperCase();
+  if(key==='VAR_0'||key==='VAR_3'){
+   const identity=(String(npc?.name||'')+' '+String(npc?.occupation||'')).toLowerCase();
+   return 'pokeemerald/graphics/object_events/pics/people/'+(/may|female|girl/.test(identity)?'ruby_sapphire_may':'ruby_sapphire_brendan')+'/walking.png';
+  }
+  const original=emeraldObjectSpritePath(key);if(original)return original;
+ }
+ return npcSprite(npc);
+}
 const face = (npc, className='portrait') => { const avatar=npcSprite(npc),f=spriteFrame(avatar,npc)||[16,32,160,32]; if(avatar.startsWith('assets/sprites/emerald-people/'))return `<span class="${className} sprite-portrait emerald-portrait"><img src="${esc(avatar)}" alt="${esc(npc.name||'Resident')}" loading="lazy" /></span>`; return `<span class="${className} sprite-portrait"><i class="sprite-frame" style="--sprite:url('${esc(avatar)}');--sheet-w:${f[2]/f[0]*100}%;aspect-ratio:${f[0]}/${f[1]}"></i></span>`; };
 const speciesFor = name => catalog?.species.find(s => speciesKey(s.name) === speciesKey(name));
 const pokemonSpriteMarkup = (sprite, name, className='pokemon-thumb') => sprite
@@ -532,7 +544,7 @@ function wire(){
     if(e.animationName!=='firered-npc-walk')return;
     const npcEl=e.target.closest('.world-overworld-npc');if(!npcEl)return;
     const npc=state.npcs.find(n=>String(n.id)===String(npcEl.dataset.id));if(!npc)return;
-    npc.isWalking=false;applyNpcSpritePose(npcEl,npc,npcSprite(npc));
+    npc.isWalking=false;applyNpcSpritePose(npcEl,npc,npcOverworldSprite(npc));
   });
   document.addEventListener('keydown',handleMapCameraKeydown);
   root.addEventListener('input',handleInput);
@@ -570,13 +582,35 @@ function render(){
  if(currentView==='hoenn'||(currentView==='overview'&&EVENT_ISLAND_REGIONS[state.overviewRegion]))requestAnimationFrame(setupHoennTileMap);
 }
 function decoratePokemonArt(){root.querySelectorAll('.team-entry').forEach(entry=>{const orb=entry.querySelector('.team-orb');if(!orb)return;const text=entry.textContent.toLowerCase();const species=catalog.species.find(item=>text.includes(item.name.toLowerCase()));if(species?.sprite)orb.outerHTML=pokemonThumb(species.name,'pokemon-thumb')})}
+const emeraldTransparentSpriteCache=new Map();
+function makeEmeraldSpriteTransparent(src){
+ if(!emeraldTransparentSpriteCache.has(src))emeraldTransparentSpriteCache.set(src,new Promise(resolve=>{
+  const image=new Image();
+  image.onload=()=>{
+   try{
+    const canvas=document.createElement('canvas');canvas.width=image.naturalWidth;canvas.height=image.naturalHeight;
+    const ctx=canvas.getContext('2d',{willReadFrequently:true});ctx.drawImage(image,0,0);
+    const frame=ctx.getImageData(0,0,canvas.width,canvas.height),data=frame.data,edgeColors=new Map();
+    const countEdge=(x,y)=>{const i=(y*canvas.width+x)*4;if(data[i+3]===0)return;const key=data[i]+','+data[i+1]+','+data[i+2];edgeColors.set(key,(edgeColors.get(key)||0)+1)};
+    for(let x=0;x<canvas.width;x++){countEdge(x,0);if(canvas.height>1)countEdge(x,canvas.height-1)}
+    for(let y=1;y<canvas.height-1;y++){countEdge(0,y);if(canvas.width>1)countEdge(canvas.width-1,y)}
+    const key=(edgeColors.size?[...edgeColors.entries()].sort((a,b)=>b[1]-a[1])[0][0]:'0,0,0').split(',').map(Number);
+    for(let i=0;i<data.length;i+=4)if(data[i]===key[0]&&data[i+1]===key[1]&&data[i+2]===key[2])data[i+3]=0;
+    ctx.putImageData(frame,0,0);resolve(canvas.toDataURL('image/png'));
+   }catch(error){resolve(src)}
+  };
+  image.onerror=()=>resolve(src);image.src=src;
+ }));
+ return emeraldTransparentSpriteCache.get(src);
+}
 function auditNpcOverworldSprites(){
- const selectors='.world-overworld-npc .world-overworld-character,.hoenn-scene-portrait .sprite-frame,.town-resident-row .sprite-frame';
+ const selectors='.world-overworld-npc .world-overworld-character,.hoenn-map-object .world-overworld-character,.hoenn-scene-portrait .sprite-frame,.town-resident-row .sprite-frame';
  root.querySelectorAll(selectors).forEach(el=>{
   if(el.dataset.spriteProbe)return;
   el.dataset.spriteProbe='1';
   const raw=el.style.getPropertyValue('--sprite')||getComputedStyle(el).backgroundImage||'';
   const match=raw.match(/url\(["']?(.*?)["']?\)/);if(!match?.[1])return;
+  if(match[1].includes('pokeemerald/graphics/object_events/'))makeEmeraldSpriteTransparent(match[1]).then(url=>{if(el.isConnected)el.style.setProperty('--sprite',`url(\"${url}\")`)});
   const npcId=el.closest('[data-id]')?.dataset.id||'';
   const npc=state.npcs.find(item=>String(item.id)===String(npcId));
   const probe=new Image();
@@ -586,6 +620,7 @@ function auditNpcOverworldSprites(){
    const avatar=String(npc?.avatar||'');
    const fallback=avatar.startsWith('assets/sprites/people/')?avatar:(String(npc?.game||npc?.source?.game||'').toLowerCase().includes('emerald')?'pokeemerald/graphics/object_events/pics/people/man_1.png':'assets/sprites/people/man.png');
    el.style.setProperty('--sprite',`url('${fallback}')`);
+   if(fallback.includes('pokeemerald/graphics/object_events/'))makeEmeraldSpriteTransparent(fallback).then(url=>{if(el.isConnected)el.style.setProperty('--sprite',`url(\"${url}\")`)});
    const fallbackFrame=spriteFrame(fallback,null)||[16,32,160,32];
    el.style.setProperty('--sheet-w',`${fallbackFrame[2]/Math.max(1,fallbackFrame[0])*100}%`);
   };
@@ -710,7 +745,7 @@ function npcSpritePoseVars(npc,avatar){
  const pct=index=>`${(Math.min(count-1,Math.max(0,index))/Math.max(1,count-1))*100}%`;
  return `--idle-frame:${pct(idle)};--walk-frame-a:${pct(walking[0])};--walk-frame-b:${pct(walking[1])};--sprite-flip:${facing==='east'?-1:1}`;
 }
-function applyNpcSpritePose(el,npc,avatar=npcSprite(npc)){
+function applyNpcSpritePose(el,npc,avatar=npcOverworldSprite(npc)){
  const frame=spriteFrame(avatar,npc)||[16,32,160,32],count=Math.max(1,Math.round(frame[2]/frame[0]));
  const facing=['north','east','south','west'].includes(npc.facingDirection)?npc.facingDirection:'south';
  const idle={south:0,north:1,west:2,east:2}[facing],walkingFrames={south:[3,4],north:[5,6],west:[7,8],east:[7,8]}[facing];
@@ -721,12 +756,9 @@ function applyNpcSpritePose(el,npc,avatar=npcSprite(npc)){
  el.classList.toggle('is-walking',!!npc.isWalking&&count>=9);
 }
 function renderSceneNpc(npc,pos,layout){
- const avatar=npcSprite(npc),frame=spriteFrame(avatar,npc)||[16,32,160,32],tile=32;
+ const avatar=npcOverworldSprite(npc),frame=spriteFrame(avatar,npc)||[16,32,160,32],tile=32;
  npc.facingDirection=npc.facingDirection||'south';npc.isWalking=false;
  const width=frame[0]*2,height=frame[1]*2,sheetW=frame[2]/frame[0]*100;
- if(avatar.startsWith('assets/sprites/emerald-people/')){
-  return '<button class="world-overworld-npc world-overworld-static-npc" type="button" data-action="inspect-person" data-id="'+esc(npc.id)+'" aria-label="Open '+esc(npc.name)+' profile" title="'+esc(npc.name)+' · '+esc(npc.occupation)+'" style="left:'+((pos.x+.5)*tile)+'px;top:'+((pos.y+1)*tile)+'px;width:32px;height:48px"><img class="world-overworld-static-character" src="'+esc(avatar)+'" alt="" loading="lazy"/></button>';
- }
  return '<button class="world-overworld-npc" type="button" data-action="inspect-person" data-id="'+esc(npc.id)+'" aria-label="Open '+esc(npc.name)+' profile" title="'+esc(npc.name)+' · '+esc(npc.occupation)+'" data-facing="'+esc(npc.facingDirection)+'" style="left:'+((pos.x+.5)*tile)+'px;top:'+((pos.y+1)*tile)+'px;width:'+width+'px;height:'+height+'px;z-index:'+(10+pos.y)+';--sprite:url(\''+esc(avatar)+'\');--sheet-w:'+sheetW+'%;'+npcSpritePoseVars(npc,avatar)+'"><i class="world-overworld-character" aria-hidden="true"></i></button>';
 }
 
@@ -819,6 +851,64 @@ function wanderWorldMapResidents(){
   if(next){occupied.delete(`${pos.x},${pos.y}`);pos.x+=next.x;pos.y+=next.y;occupied.add(`${pos.x},${pos.y}`);n.facingDirection=next.dir;n.isWalking=true;}
   else{n.isWalking=false;if(!policy.sequence&&seed%3===0)n.facingDirection=policy.directions[(seed>>>5)%policy.directions.length];}
  });
+}
+
+
+function hoennMapPosition(npc,mapId,width,height,occupied=new Set()){
+ let pos=npc.mapPosition;
+ if(pos?.map===mapId&&Number.isInteger(Number(pos.x))&&Number.isInteger(Number(pos.y))&&pos.x>=0&&pos.y>=0&&pos.x<width&&pos.y<height&&!occupied.has(pos.x+','+pos.y)){
+  pos.x=Number(pos.x);pos.y=Number(pos.y);
+  if(npc.patrolOrigin?.map!==mapId)npc.patrolOrigin={map:mapId,x:pos.x,y:pos.y};
+  occupied.add(pos.x+','+pos.y);return pos;
+ }
+ let x=npc.source?.map===mapId?Number(npc.source.x):NaN,y=npc.source?.map===mapId?Number(npc.source.y):NaN;
+ if(!Number.isInteger(x)||!Number.isInteger(y)||x<0||y<0||x>=width||y>=height){x=1+(hash(npc.id+':'+mapId)%Math.max(1,width-2));y=1+(hash(npc.id+':'+mapId+':y')%Math.max(1,height-2))}
+ if(occupied.has(x+','+y)){
+  let found=false;
+  for(let radius=1;radius<Math.max(width,height)&&!found;radius++)for(let dy=-radius;dy<=radius&&!found;dy++)for(let dx=-radius;dx<=radius&&!found;dx++){
+   const nx=x+dx,ny=y+dy;if(nx<0||ny<0||nx>=width||ny>=height||occupied.has(nx+','+ny))continue;x=nx;y=ny;found=true;
+  }
+ }
+ npc.mapPosition={map:mapId,x,y};npc.patrolOrigin={map:mapId,x,y};npc.isWalking=false;
+ npc.facingDirection=fireRedInitialFacing(npc,npc.facingDirection||'south');occupied.add(x+','+y);return npc.mapPosition;
+}
+function updateHoennNpcSpritePositions(){
+ if(currentView!=='hoenn')return;
+ const stage=root.querySelector('.hoenn-stage[data-hoenn-map]');if(!stage)return;
+ const mapId=stage.dataset.hoennMap,width=Number(stage.dataset.mapWidth)||Math.round(parseFloat(stage.style.width)/32)||24,height=Number(stage.dataset.mapHeight)||Math.round(parseFloat(stage.style.height)/32)||18;
+ const residents=state.npcs.filter(n=>(n.currentMap||n.source?.map)===mapId&&n.source?.map===mapId),occupied=new Set();
+ residents.forEach(n=>hoennMapPosition(n,mapId,width,height,occupied));
+ const byId=new Map(residents.map(n=>[String(n.id),n]));
+ root.querySelectorAll('.world-overworld-npc').forEach(el=>{
+  const npc=byId.get(String(el.dataset.id));if(!npc)return;
+  const pos=hoennMapPosition(npc,mapId,width,height,new Set()),avatar=npcOverworldSprite(npc);
+  el.style.left=((pos.x+.5)*32)+'px';el.style.top=((pos.y+1)*32)+'px';el.style.zIndex=String(10+pos.y);
+  applyNpcSpritePose(el,npc,avatar);
+ });
+}
+function wanderHoennResidents(){
+ if(currentView!=='hoenn'||!state.running)return;
+ const stage=root.querySelector('.hoenn-stage[data-hoenn-map]');if(!stage)return;
+ const mapId=stage.dataset.hoennMap,width=Number(stage.dataset.mapWidth)||Math.round(parseFloat(stage.style.width)/32)||24,height=Number(stage.dataset.mapHeight)||Math.round(parseFloat(stage.style.height)/32)||18;
+ const residents=state.npcs.filter(n=>(n.currentMap||n.source?.map)===mapId&&n.source?.map===mapId).sort((a,b)=>String(a.id).localeCompare(String(b.id))),occupied=new Set();
+ residents.forEach(n=>{const p=hoennMapPosition(n,mapId,width,height,occupied);occupied.add(p.x+','+p.y)});
+ const vectors={north:{x:0,y:-1,dir:'north'},east:{x:1,y:0,dir:'east'},south:{x:0,y:1,dir:'south'},west:{x:-1,y:0,dir:'west'}},lookOrder=['north','east','south','west'];
+ residents.forEach(n=>{
+  const pos=n.mapPosition;if(!pos)return;
+  const seed=hash(n.id+':'+state.day+':'+state.minute+':emerald-walk'),policy=fireRedMovementPolicy(n);
+  if(policy.lookAround){if(seed%5===0){const options=policy.faceDirections?.length?policy.faceDirections:lookOrder;if(policy.rotate){const at=Math.max(0,lookOrder.indexOf(n.facingDirection||'south')),step=policy.type==='ROTATE_COUNTERCLOCKWISE'?-1:1;n.facingDirection=lookOrder[(at+step+lookOrder.length)%lookOrder.length]}else if(options.length)n.facingDirection=options[(Math.floor(state.minute/15)+seed%options.length)%options.length]}n.isWalking=false;return}
+  if(policy.stationary){n.isWalking=false;return}
+  if(policy.inPlace){n.isWalking=seed%3===0;return}
+  if(!policy.directions.length||seed%(policy.slower?7:4)===0){n.isWalking=false;return}
+  if(!policy.sequence&&seed%4===0){n.isWalking=false;return}
+  const origin=n.patrolOrigin?.map===mapId?n.patrolOrigin:pos,rangeX=Number.isFinite(Number(n.source?.movementRangeX))?Math.max(0,Number(n.source.movementRangeX)):2,rangeY=Number.isFinite(Number(n.source?.movementRangeY))?Math.max(0,Number(n.source.movementRangeY)):2;
+  let choices=policy.directions.map((dir,index)=>({...vectors[dir],rank:(index+seed)%policy.directions.length}));
+  if(policy.sequence){const index=Number(n.movementIndex||0)%policy.directions.length,expected=policy.directions[index];n.facingDirection=expected;n.movementIndex=index+1;choices.sort((a,b)=>(a.dir===expected?-1:0)-(b.dir===expected?-1:0))}else choices.sort((a,b)=>a.rank-b.rank);
+  const next=choices.find(d=>Math.abs(pos.x+d.x-origin.x)<=rangeX&&Math.abs(pos.y+d.y-origin.y)<=rangeY&&pos.x+d.x>=0&&pos.y+d.y>=0&&pos.x+d.x<width&&pos.y+d.y<height&&!occupied.has((pos.x+d.x)+','+(pos.y+d.y)));
+  if(next){occupied.delete(pos.x+','+pos.y);pos.x+=next.x;pos.y+=next.y;occupied.add(pos.x+','+pos.y);n.facingDirection=next.dir;n.isWalking=true}
+  else{n.isWalking=false;if(!policy.sequence&&seed%3===0&&policy.directions.length)n.facingDirection=policy.directions[(seed>>>5)%policy.directions.length]}
+ });
+ updateHoennNpcSpritePositions();
 }
 
 
@@ -1119,8 +1209,10 @@ function getHoennTile(ts,id,pal,transparentZero=false){
  }
  c.putImageData(data,0,0);hoennRenderedTileCache.set(key,tile);return tile;
 }
-function drawHoennTile(ctx,ts,descriptor,x,y,transparentZero=false){
- const id=descriptor&1023;if(id>=Math.min(512,(ts.tileColumns||16)*(ts.tileRows||32)))return;
+function drawHoennTile(ctx,primary,secondary,descriptor,x,y,transparentZero=false){
+ // Metatile tile IDs address one shared 0x400-tile VRAM range: primary 0–511, secondary 512–1023.
+ const globalTileId=descriptor&1023,ts=globalTileId>=512?secondary:primary,id=globalTileId>=512?globalTileId-512:globalTileId;
+ if(id>=(ts.tileColumns||16)*(ts.tileRows||32))return;
  const tile=getHoennTile(ts,id,(descriptor>>>12)&15,transparentZero),h=!!(descriptor&1024),v=!!(descriptor&2048);
  if(!h&&!v){ctx.drawImage(tile,x,y);return}
  ctx.save();ctx.translate(x+(h?8:0),y+(v?8:0));ctx.scale(h?-1:1,v?-1:1);ctx.drawImage(tile,0,0);ctx.restore();
@@ -1135,7 +1227,7 @@ async function setupHoennTileMap(){
   const width=Number(layout.width),height=Number(layout.height),stage=canvas.closest('.hoenn-stage');
   if(!stage)throw new Error('No map stage for '+id);
   const preview=stage.classList.contains('event-region-stage');
-  stage.style.width=width*32+'px';stage.style.height=height*32+'px';
+  stage.style.width=width*32+'px';stage.style.height=height*32+'px';stage.dataset.mapWidth=String(width);stage.dataset.mapHeight=String(height);
   if(preview){
    const viewport=stage.parentElement,maxWidth=Math.max(240,viewport?.clientWidth||720),maxHeight=Math.max(240,viewport?.clientHeight||420);
    const scale=Math.min(maxWidth/(width*32),maxHeight/(height*32),1.4);
@@ -1157,8 +1249,8 @@ async function setupHoennTileMap(){
    if(offset+16>ts.meta.byteLength)continue;
    const x=(cell%width)*16,y=Math.floor(cell/width)*16;
    for(let part=0;part<4;part++){
-    drawHoennTile(ctx,ts,ts.meta.getUint16(offset+part*2,true),x+(part%2)*8,y+Math.floor(part/2)*8);
-    drawHoennTile(ctx,ts,ts.meta.getUint16(offset+(part+4)*2,true),x+(part%2)*8,y+Math.floor(part/2)*8,true);
+    drawHoennTile(ctx,primary,secondary,ts.meta.getUint16(offset+part*2,true),x+(part%2)*8,y+Math.floor(part/2)*8);
+    drawHoennTile(ctx,primary,secondary,ts.meta.getUint16(offset+(part+4)*2,true),x+(part%2)*8,y+Math.floor(part/2)*8,true);
    }
   }
   const objectLayer=stage.querySelector('.hoenn-map-object-layer');
@@ -1184,18 +1276,14 @@ function renderHoennScene(){
  const outdoor=sectionPlaces.find(p=>HOENN_OUTDOOR_MAPS.has(p.id))||sectionPlaces.find(p=>!p.id.includes('_'))||sectionPlaces[0]||place;
  const isInterior=!HOENN_OUTDOOR_MAPS.has(mapId)&&place.id!==outdoor.id&&(place.id.includes('_')||place.name.includes('·'));
  const actors=state.npcs.filter(n=>(n.currentRegion||(n.game==='emerald'?'hoenn':'kanto'))==='hoenn');
- const direct=actors.filter(n=>n.currentMap===mapId||n.source?.map===mapId),fallback=!isInterior?actors.filter(n=>n.source?.mapSection===place.mapSection):[];
- const unique=new Map((direct.length?direct:fallback).map(n=>[n.id,n])),residents=[...unique.values()].sort((a,b)=>a.name.localeCompare(b.name)).slice(0,120);
- let maxX=23,maxY=17;residents.forEach(n=>{if(n.source?.map===mapId){maxX=Math.max(maxX,Number(n.source.x)||0);maxY=Math.max(maxY,Number(n.source.y)||0)}});
- const width=Math.min(120,Math.max(24,maxX+5)),height=Math.min(120,Math.max(18,maxY+5)),tile=32;
+ const direct=actors.filter(n=>(n.currentMap||n.source?.map)===mapId&&n.source?.map===mapId);
+ const residents=[...new Map(direct.map(n=>[n.id,n])).values()].sort((a,b)=>String(a.id).localeCompare(String(b.id))).slice(0,160);
+ let maxX=23,maxY=17;residents.forEach(n=>{maxX=Math.max(maxX,Number(n.source?.x)||0);maxY=Math.max(maxY,Number(n.source?.y)||0)});
+ const width=Math.min(160,Math.max(24,maxX+5)),height=Math.min(160,Math.max(18,maxY+5)),tile=32;
  const marks=residents.map(n=>{
-  const exact=n.source?.map===mapId,rx=exact?Number(n.source.x):NaN,ry=exact?Number(n.source.y):NaN;
-  const x=Number.isFinite(rx)?Math.max(1,Math.min(width-2,rx)):2+(hash(n.id)%Math.max(1,width-4));
-  const y=Number.isFinite(ry)?Math.max(1,Math.min(height-2,ry)):2+(hash(n.id+':y')%Math.max(1,height-4));
-  const avatar=npcSprite(n),frame=spriteFrame(avatar,n),sheetWidth=frame[2]/Math.max(1,frame[0])*100;
-  const spriteW=Math.max(18,frame[0]*1.5),spriteH=Math.max(24,frame[1]*1.5);
-  const art='<span class="hoenn-scene-portrait" style="width:'+spriteW+'px;height:'+spriteH+'px"><i class="sprite-frame" style="--sprite:url('+esc(avatar)+');--sheet-w:'+sheetWidth+'%"></i></span>';
-  return '<button class="hoenn-scene-npc" data-action="inspect-person" data-id="'+esc(n.id)+'" style="left:'+(x*tile+tile/2)+'px;top:'+(y*tile+tile/2)+'px" title="'+esc(n.name)+' · '+esc(n.occupation)+'">'+art+'<span>'+esc(n.name.split(' · ')[0])+'</span></button>';
+  const x=Number(n.source?.x),y=Number(n.source?.y);
+  if(!Number.isInteger(x)||!Number.isInteger(y))return '';
+  return renderSceneNpc(n,{x,y},null);
  }).join('');
  const list=residents.length?residents.map(n=>'<button class="town-resident-row '+(n.id===state.selectedId?'selected':'')+'" data-action="inspect-person" data-id="'+esc(n.id)+'">'+face(n,'mini-portrait')+'<span><strong>'+esc(n.name)+'</strong><small>'+esc(n.occupation)+' · '+esc(n.source?.graphicsId||'Emerald resident')+'</small></span><i>↗</i></button>').join(''):'<div class="empty-state">No Emerald actors are recorded on this map.</div>';
  const connected=(place.connections||[]).map(c=>{
@@ -1700,7 +1788,7 @@ function advanceWorld(){
    if(hash(n.id+state.minute)%3===0){n.stats.social=Math.min(100,n.stats.social+1);n.stats.energy=Math.max(8,n.stats.energy-1)}
   }
  }
- if(currentView==='town'){wanderWorldMapResidents();updateWorldMapSpritePositions()}
+ if(currentView==='town'){wanderWorldMapResidents();updateWorldMapSpritePositions()}else if(currentView==='hoenn'){wanderHoennResidents()}
  const resident=state.npcs[(state.seed+state.day*31+state.minute*11)%state.npcs.length];
  if(resident&&state.minute%60===0){
   hourlyEvent=true;const activity=actionFor(resident);
