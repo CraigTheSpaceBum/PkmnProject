@@ -853,20 +853,38 @@ button.dex-evolution-node:hover,button.dex-evolution-node:focus-visible{border-c
 }
 
 
-/* NPC award sprites: transparent source-keyed artwork and clear earned states. */
-.npc-profile-award-group .hoenn-badge {
-  background-image: url('assets/sprites/hoenn-badges-transparent.png') !important;
+/* Full-profile award sprites: use checked-in Kanto and Emerald source sheets. */
+.npc-profile-award-group .badge-icon,
+.npc-profile-award-group .badge-icon.earned,
+.npc-profile-award-group .badge-icon.unearned {
+  background-image: url('assets/sprites/badges.png') !important;
+  background-repeat: no-repeat !important;
+  background-size: 800% 100% !important;
   background-color: transparent !important;
-  background-repeat: no-repeat;
-  background-size: 800% 100%;
+}
+.npc-profile-award-group .badge-icon.earned {
+  opacity: 1 !important;
+  filter: none !important;
+}
+.npc-profile-award-group .badge-icon.unearned {
+  opacity: .28 !important;
+  filter: grayscale(1) !important;
+}
+.npc-profile-award-group .hoenn-badge,
+.npc-profile-award-group .hoenn-badge.earned,
+.npc-profile-award-group .hoenn-badge.unearned {
+  background-image: url('pokeemerald/graphics/trainer_card/badges.png') !important;
+  background-repeat: no-repeat !important;
+  background-size: 800% 100% !important;
+  background-color: transparent !important;
 }
 .npc-profile-award-group .frontier-symbol,
 .npc-profile-award-group .frontier-symbol.earned,
 .npc-profile-award-group .frontier-symbol.unearned {
-  background-image: url('assets/sprites/frontier-medals-transparent.png') !important;
-  background-color: transparent !important;
+  background-image: url('pokeemerald/graphics/frontier_pass/medals.png') !important;
   background-repeat: no-repeat !important;
   background-size: 100% 700% !important;
+  background-color: transparent !important;
   border: 0 !important;
   border-radius: 0 !important;
   box-shadow: none !important;
@@ -874,12 +892,92 @@ button.dex-evolution-node:hover,button.dex-evolution-node:focus-visible{border-c
 .npc-profile-award-group .hoenn-badge.earned,
 .npc-profile-award-group .frontier-symbol.earned {
   opacity: 1 !important;
-  filter: sepia(.62) saturate(1.55) contrast(1.06);
+  filter: sepia(.72) saturate(1.7) contrast(1.12) !important;
 }
 .npc-profile-award-group .hoenn-badge.unearned,
 .npc-profile-award-group .frontier-symbol.unearned {
   opacity: .28 !important;
-  filter: grayscale(1);
+  filter: grayscale(1) !important;
+}
+
+/* Two-column lower profile layout, collapsing cleanly on smaller screens. */
+.npc-profile-bottom-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.npc-profile-bottom-grid > .npc-profile-section {
+  min-width: 0;
+  margin: 0;
+}
+
+/* Three labeled Pokémon party info cards. */
+.npc-party-info-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+  margin-top: 10px;
+}
+.npc-party-info-card {
+  display: grid;
+  align-content: start;
+  gap: 6px;
+  min-width: 0;
+  padding: 8px 9px;
+  border: 1px solid #e3e6d8;
+  border-radius: 8px;
+  background: #f1f3e9;
+}
+.npc-party-info-card > small {
+  color: #929d8c;
+  font: 8px var(--mono);
+  letter-spacing: .5px;
+}
+.npc-party-info-value {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  min-height: 22px;
+  color: #52634e;
+  font-size: 10px;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+.npc-party-info-card-held {
+  grid-column: 1 / -1;
+}
+.npc-party-info-card-held .held-item-display {
+  min-width: 0;
+  max-width: 100%;
+}
+.npc-party-info-card-held .held-item-display img {
+  width: 24px;
+  height: 24px;
+  object-fit: contain;
+}
+.npc-nature-value {
+  display: inline-flex;
+  align-items: center;
+  padding-bottom: 1px;
+  border-bottom: 1px dotted #99a68c;
+  cursor: help;
+}
+.npc-nature-value b {
+  color: #526d3f;
+  font: 700 11px var(--display);
+}
+@media (max-width: 760px) {
+  .npc-profile-bottom-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 600px) {
+  .npc-party-info-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .npc-party-info-card-held {
+    grid-column: auto;
+  }
 }
 
 /* Party cards grow to fit their contents without internal scrollbars. */

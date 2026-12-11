@@ -179,7 +179,24 @@ function teamPokemonDataFor(actor,team,levels,savedDetails=[],preserveSaved=fals
     return makeSimulatedPokemonData(actor?.id||actor?.name||'custom',name,index,level);
   });
 }
-function natureLabel(nature){const effect=GEN3_NATURE_EFFECTS[nature];if(!effect)return `${nature||'Hardy'} · neutral`;const name=key=>({attack:'Atk',defense:'Def',speed:'Spe',specialAttack:'Sp. Atk',specialDefense:'Sp. Def'}[key]||key);return `${nature} (+${name(effect[0])}, −${name(effect[1])})`}
+function natureEffectLabel(nature){
+ const canonical=GEN3_NATURES.find(value=>value.toLowerCase()===String(nature||'').toLowerCase());
+ const effect=GEN3_NATURE_EFFECTS[canonical];
+ if(!effect)return '';
+ const name=key=>({attack:'Atk',defense:'Def',speed:'Spe',specialAttack:'Sp. Atk',specialDefense:'Sp. Def'}[key]||key);
+ return '(+'+name(effect[0])+', −'+name(effect[1])+')';
+}
+function pokemonAbilityFor(species,record){
+ const saved=record?.ability??record?.abilityName;
+ if(typeof saved==='string'&&saved.trim())return saved.trim();
+ if(saved&&typeof saved==='object'){
+  const label=saved.name||saved.label||saved.ability;
+  if(label)return String(label);
+ }
+ const abilities=(species?.abilities||[]).filter(Boolean);
+ const slot=Number(record?.abilitySlot??record?.abilityIndex??0);
+ return Number.isInteger(slot)&&slot>=0&&slot<abilities.length?abilities[slot]||'Not listed':abilities[0]||'Not listed';
+}
 function calculateGen3Stats(species,level,record){
   const base=species?.baseStats||{},ivs={...emptyGen3Values(),...(record?.ivs||{})},evs={...emptyGen3Values(),...(record?.evs||{})};
   const nature=GEN3_NATURE_EFFECTS[record?.nature]||null;
@@ -212,6 +229,19 @@ function normalizeAwardName(value){
   .replace(/\b(?:kanto|hoenn|battle|frontier|gym|badge|symbol)\b/gi,'')
   .replace(/[^a-z0-9]/g,'');
 }
+
+function awardValues(values){
+ if(Array.isArray(values))return values.flatMap(awardValues);
+ if(values instanceof Set)return [...values].flatMap(awardValues);
+ if(typeof values==='string')return values.split(/[,;\n|]+/).map(value=>value.trim()).filter(Boolean);
+ if(values&&typeof values==='object'){
+  const named=values.name??values.id??values.key??values.label;
+  if(named!==undefined&&named!==null&&named!=='')return [named];
+  return Object.entries(values).filter(([,earned])=>earned===true||(typeof earned==='number'&&earned>0)).map(([name])=>name);
+ }
+ return values==null?[]:[values];
+}
+
 function resolveBadgeSelection(value){
  const raw=String(value||'').trim();if(!raw)return '';
  const key=normalizeAwardName(raw);
@@ -305,7 +335,7 @@ function fireRedMovementPolicy(npc) {
   return {type:movement,directions:['north','east','south','west']};
 }
 function initialActorBadges(actor) {
-  const earned = new Set(actor.badges || []);
+  const earned = awardSet(actor.badges || []);
   const personName=String(actor.name||'').split(' · ')[0].trim().toLowerCase();
   const source=actor.source||{};
   const gymBadgeByName={
@@ -313,16 +343,16 @@ function initialActorBadges(actor) {
     'koga':'Soul','sabrina':'Marsh','blaine':'Volcano','giovanni':'Earth'
   };
   const gymBadge=gymBadgeByName[personName];
-  if(gymBadge)earned.add(gymBadge);
+  if(gymBadge)earned.add(normalizeAwardName(gymBadge));
   const isEliteOrChampion=/elite four|champion/i.test(actor.occupation||'') ||
     ['lorelei','bruno','agatha','lance'].includes(personName) ||
     personName==='blue' || /TRAINER_CHAMPION/.test(source.trainerId||'');
   // In this post-game living-world setup the Elite Four and Champion are treated
   // as fully credentialed Kanto master trainers. Lance receives all eight too.
-  if(isEliteOrChampion)badges.forEach(b=>earned.add(b));
+  if(isEliteOrChampion)badges.forEach(b=>earned.add(normalizeAwardName(b)));
   // Preserve the FireRed Surf gate for the original Elite Four swimmer.
-  if(/elite four/i.test(actor.occupation||'') && actorHasMove(actor,'Surf'))earned.add('Soul');
-  return badges.filter(b=>earned.has(b));
+  if(/elite four/i.test(actor.occupation||'') && actorHasMove(actor,'Surf'))earned.add(normalizeAwardName('Soul'));
+  return badges.filter(b=>earned.has(normalizeAwardName(b)));
 }
 function enforceNpcPartyLimit(npc){
  const team=Array.isArray(npc.team)?npc.team:[];
@@ -855,7 +885,7 @@ function trainerBattlePortrait(npc){
  const battleFallback=isEmerald?'pokeemerald/graphics/trainers/front_pics/cooltrainer_m.png':'pokefirered/graphics/trainers/front_pics/youngster_front_pic.png';
  return '<span class="npc-profile-portrait npc-profile-trainer"><img src="'+esc(src)+'" data-battle-fallback="'+esc(battleFallback)+'" alt="'+esc(npc.name)+' battle trainer sprite" loading="eager" onerror="if(this.dataset.battleFallback&&!this.dataset.fallbackTried){this.dataset.fallbackTried=1;this.src=this.dataset.battleFallback}else{this.remove()}" /></span>';
 }
-function awardSet(earned=[]){return new Set((Array.isArray(earned)?earned:[]).map(normalizeAwardName))}
+function awardSet(earned=[]){return new Set(awardValues(earned).map(normalizeAwardName).filter(Boolean))}
 function badgeRowHTML(earned=[]){
  const have=awardSet(earned);
  return '<div class="badge-row kanto-badge-row">'+badges.map(b=>{
@@ -1060,11 +1090,19 @@ function renderNpcPokemon(npc){
  const party=(useSourceParty?sourceParty.map((p,i)=>({name:p.species,level:p.level,heldItem:p.heldItem||'',moves:p.moves||npc.teamMoves?.[i]||[]})):(npc.team||[]).map((name,i)=>({name,level:npc.teamLevels?.[i]||5,heldItem:npc.teamPokemon?.[i]?.heldItem||'',moves:npc.teamMoves?.[i]||[]}))).slice(0,6);
  const cards=party.map((member,index)=>{
   const species=speciesFor(member.name),name=species?.name||String(member.name||'Unknown'),record=npc.teamPokemon?.[index]||makeSimulatedPokemonData(npc.id,name,index,member.level||5),level=Number(member.level)||Number(record.level)||5,stats=species?calculateGen3Stats(species,level,record):{},statLabels={hp:'HP',attack:'ATK',defense:'DEF',specialAttack:'SP.ATK',specialDefense:'SP.DEF',speed:'SPE'},moves=(member.moves||[]).filter(Boolean),heldItem=member.heldItem||record.heldItem||'',dexNo=species?.pokedex?.nationalDex||species?.dex;
+  const nature=GEN3_NATURES.find(value=>value.toLowerCase()===String(record.nature||'Hardy').toLowerCase())||'Hardy';
+  const natureEffect=natureEffectLabel(nature),natureTooltip=natureEffect||'Neutral nature — no stat changes',ability=pokemonAbilityFor(species,record);
   const types=(species?.types||[]).map(t=>dexTypeLabel(t,'micro')).join('')||'<span>Type data unavailable</span>';
   const statHtml=GEN3_STAT_KEYS.map(key=>'<span><i>'+statLabels[key]+'</i><b>'+(stats[key]??'—')+'</b></span>').join('');
   const moveHtml=moves.length?'<div class="npc-party-moves"><small>KNOWN MOVES</small><div>'+moves.map(m=>'<span>'+esc(typeof m==='string'?m:m.name||'Move')+'</span>').join('')+'</div></div>':'';
-  const details=species?'<div class="npc-species-extra">Abilities: '+esc((species.abilities||[]).join(', ')||'Not listed')+' · Catch rate: '+(species.catchRate??'—')+' · Base EXP: '+(species.expYield??'—')+'</div>':'<div class="npc-species-extra">Species details are not present in the bundled Pokédex data.</div>';
-  return '<article class="npc-pokemon-card"><div class="npc-pokemon-card-top"><div class="npc-party-art">'+pokemonThumb(name,'npc-party-sprite')+'</div><div class="npc-party-heading"><strong>'+esc(name)+'</strong><small>'+(species?'National Pokédex #'+String(dexNo).padStart(3,'0'):'Party member')+' · Lv. '+level+'</small><div class="npc-type-chips">'+types+'</div></div></div><div class="npc-held-item-row"><small>HELD ITEM</small>'+heldItemHTML(heldItem)+'</div><div class="npc-gen3-block"><div class="npc-gen3-heading"><b>'+esc(natureLabel(record.nature))+'</b><small>'+(record.statSource==='FireRed trainer party data'?'ORIGINAL FIRERED TRAINER':'GEN III COMPANION')+'</small></div><div class="npc-gen3-stats">'+statHtml+'</div><div class="npc-gen3-values"><div><small>INDIVIDUAL VALUES · IVs</small><span>'+esc(gen3ValueSummary(record.ivs))+'</span></div><div><small>EFFORT VALUES · EVs</small><span>'+esc(gen3ValueSummary(record.evs))+'</span></div></div><div class="npc-gen3-footnote">Stats calculated at level '+level+' using Generation III formulas.</div></div>'+moveHtml+details+'</article>';
+  const details=species?'<div class="npc-species-extra">Catch rate: '+(species.catchRate??'—')+' · Base EXP: '+(species.expYield??'—')+'</div>':'<div class="npc-species-extra">Species details are not present in the bundled Pokédex data.</div>';
+  return '<article class="npc-pokemon-card"><div class="npc-pokemon-card-top"><div class="npc-party-art">'+pokemonThumb(name,'npc-party-sprite')+'</div><div class="npc-party-heading"><strong>'+esc(name)+'</strong><small>'+(species?'National Pokédex #'+String(dexNo).padStart(3,'0'):'Party member')+' · Lv. '+level+'</small><div class="npc-type-chips">'+types+'</div></div></div>'+
+   '<div class="npc-party-info-grid">'+
+    '<div class="npc-party-info-card"><small>ABILITY</small><div class="npc-party-info-value">'+esc(ability)+'</div></div>'+
+    '<div class="npc-party-info-card"><small>NATURE</small><div class="npc-party-info-value"><span class="npc-nature-value" title="'+esc(natureTooltip)+'" aria-label="'+esc(nature+' nature: '+natureTooltip)+'"><b>'+esc(nature)+'</b></span></div></div>'+
+    '<div class="npc-party-info-card npc-party-info-card-held"><small>HELD ITEM</small><div class="npc-party-info-value">'+heldItemHTML(heldItem)+'</div></div>'+
+   '</div>'+
+   '<div class="npc-gen3-block"><div class="npc-gen3-heading"><b>GEN III BATTLE STATS</b><small>'+(record.statSource==='FireRed trainer party data'?'ORIGINAL FIRERED TRAINER':'GEN III COMPANION')+'</small></div><div class="npc-gen3-stats">'+statHtml+'</div><div class="npc-gen3-values"><div><small>INDIVIDUAL VALUES · IVs</small><span>'+esc(gen3ValueSummary(record.ivs))+'</span></div><div><small>EFFORT VALUES · EVs</small><span>'+esc(gen3ValueSummary(record.evs))+'</span></div></div><div class="npc-gen3-footnote">Stats calculated at level '+level+' using Generation III formulas.</div></div>'+moveHtml+details+'</article>';
  }).join('');
  const emptySlots=Array.from({length:6-party.length},(_,index)=>{const slot=party.length+index+1;return '<article class="npc-pokemon-card npc-pokemon-empty-slot" aria-label="Empty party slot '+slot+'"><div class="npc-empty-slot-mark">＋</div><strong>Empty party slot</strong><small>Slot '+slot+' of 6</small><span>Assign Pokémon from Edit profile</span></article>';}).join('');
  return '<div class="npc-pokemon-grid">'+cards+emptySlots+'</div>'+(npc.teamSource||npc.teamNote?'<div class="npc-team-source"><b>'+esc(npc.teamSource||'Party source')+'</b>'+(npc.teamNote?' · '+esc(npc.teamNote):'')+'</div>':'');
@@ -1118,16 +1156,7 @@ function openPersonProfile(id){
    </div>
    <div class="npc-profile-facts">${overviewFacts}</div>
   </section>
-  <div class="npc-profile-top-grid">
-   <section class="npc-profile-section">
-    <div class="npc-profile-section-head"><h4>Personality & connections</h4><span>RESIDENT PROFILE</span></div>
-    <div class="npc-character-grid">
-     <div class="npc-character-box"><small>Personality</small><p>${esc(npc.personality||npc.traits?.[0]||'Not yet defined')}</p><div class="chip-row" style="margin-top:9px">${traitChips}</div></div>
-     <div class="npc-character-box"><small>Family & relationships</small><p>${familyDetails}</p><p style="margin-top:7px">${npc.family?'Assigned household':'No family group has been assigned.'}</p></div>
-    </div>
-   </section>
-   <section class="npc-profile-section npc-profile-wellbeing"><div class="npc-profile-section-head"><h4>Wellbeing & vital stats</h4><span>HUNGER · ENERGY · MOOD · SOCIAL · SKILL</span></div><div class="npc-vital-grid">${statRows}</div></section>
-  </div>
+  <section class="npc-profile-section npc-profile-wellbeing"><div class="npc-profile-section-head"><h4>Wellbeing & vital stats</h4><span>HUNGER · ENERGY · MOOD · SOCIAL · SKILL</span></div><div class="npc-vital-grid">${statRows}</div></section>
   <section class="npc-profile-section">
    <div class="npc-profile-section-head"><h4>Pokémon party</h4><span>${npc.team?.length||0} ON RECORD</span></div>
    ${renderNpcPokemon(npc)}
@@ -1135,20 +1164,29 @@ function openPersonProfile(id){
   </section>
   ${inventoryHTML}
   <section class="npc-profile-section">
-   <div class="npc-profile-section-head"><h4>Trainer record & awards</h4><span>${(npc.badges||[]).length} EARNED AWARDS</span></div>
+   <div class="npc-profile-section-head"><h4>Trainer record & awards</h4><span>${awardValues(npc.badges).length} EARNED AWARDS</span></div>
    <div class="npc-profile-awards">
     <div class="npc-profile-award-group"><div class="npc-profile-award-title">Kanto Gym Badges <span>8</span></div>${badgeRowHTML(npc.badges||[])}</div>
     <div class="npc-profile-award-group"><div class="npc-profile-award-title">Hoenn Gym Badges <span>8</span></div>${hoennBadgeRowHTML(npc.badges||[])}</div>
     <div class="npc-profile-award-group"><div class="npc-profile-award-title">Battle Frontier Symbols <span>7</span></div>${frontierBadgeRowHTML(npc.badges||[])}</div>
    </div>
   </section>
+  <div class="npc-profile-bottom-grid">
+    <section class="npc-profile-section">
+     <div class="npc-profile-section-head"><h4>Personality & connections</h4><span>RESIDENT PROFILE</span></div>
+     <div class="npc-character-grid">
+      <div class="npc-character-box"><small>Personality</small><p>${esc(npc.personality||npc.traits?.[0]||'Not yet defined')}</p><div class="chip-row" style="margin-top:9px">${traitChips}</div></div>
+      <div class="npc-character-box"><small>Family & relationships</small><p>${familyDetails}</p><p style="margin-top:7px">${npc.family?'Assigned household':'No family group has been assigned.'}</p></div>
+     </div>
+    </section>
+   <section class="npc-profile-section">
+    <div class="npc-profile-section-head"><h4>Recent memories</h4><button class="btn btn-light btn-sm" data-action="add-memory" data-id="${esc(npc.id)}">+ Add</button></div>
+    ${memories.length?memories.map(m=>'<div class="memory-entry">'+esc(m)+'</div>').join(''):'<div class="compact-empty">No memories recorded yet.</div>'}
+   </section>
+  </div>
   <section class="npc-profile-section">
    <div class="npc-profile-section-head"><h4>Original game event data</h4><span>${esc(source.game||'CUSTOM')}</span></div>
    <div class="npc-source-grid">${sourceRows.map(([label,value])=>'<div class="npc-source-item"><small>'+esc(label)+'</small><b>'+esc(value)+'</b></div>').join('')}</div>
-  </section>
-  <section class="npc-profile-section">
-   <div class="npc-profile-section-head"><h4>Recent memories</h4><button class="btn btn-light btn-sm" data-action="add-memory" data-id="${esc(npc.id)}">+ Add</button></div>
-   ${memories.length?memories.map(m=>'<div class="memory-entry">'+esc(m)+'</div>').join(''):'<div class="compact-empty">No memories recorded yet.</div>'}
   </section>
  </div>`;
 
