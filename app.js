@@ -1478,6 +1478,12 @@ async function buildHoennConnectedLayout(startMapId){
  const mapNameByKey=new Map([...connectionNames].map(name=>[normalizeHoennMapKey(name),name]));
  const resolveMapName=value=>mapNameByKey.get(normalizeHoennMapKey(value))||'';
  const surfaceTypes=new Set(['MAP_TYPE_TOWN','MAP_TYPE_CITY','MAP_TYPE_ROUTE','MAP_TYPE_OCEAN_ROUTE']);
+ const startMap=await loadHoennMapJson(startMapId),startLayout=layoutById.get(startMap.layout);
+ if(!startLayout)throw new Error('No Emerald layout found for '+startMapId);
+ if(!surfaceTypes.has(String(startMap.map_type||''))){
+  const record={id:startMapId,map:startMap,layout:startLayout,width:Number(startLayout.width),height:Number(startLayout.height),x:0,y:0};
+  return {maps:[record],width:record.width,height:record.height,rootMapId:startMapId};
+ }
  const positions=new Map([[startMapId,{x:0,y:0}]]),records=new Map(),queue=[startMapId],queued=new Set([startMapId]);
  const expandConnectedMaps=async()=>{
   while(queue.length){
