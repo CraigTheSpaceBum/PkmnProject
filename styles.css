@@ -840,3 +840,14 @@ button.dex-evolution-node:hover,button.dex-evolution-node:focus-visible{border-c
 .npc-profile-trainer img{position:relative;z-index:1;width:100%;height:100%;object-fit:contain;image-rendering:pixelated;background:transparent}
 @media(max-width:980px){.npc-pokemon-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:560px){.npc-pokemon-grid{grid-template-columns:minmax(0,1fr)}}
+
+/* Keep the actual Frontier medal sprite visible in both earned and unearned states. */
+.npc-profile-award-group .frontier-symbol.earned{
+  background-image:url('pokeemerald/graphics/frontier_pass/medals.png')!important;
+  background-color:transparent!important;
+  border:0!important;
+  border-radius:0!important;
+  box-shadow:none!important;
+  opacity:1;
+  filter:none;
+}
