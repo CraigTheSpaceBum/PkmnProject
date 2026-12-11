@@ -1866,6 +1866,8 @@ function advanceWorld(){
  for(let i=0;i<moveCount;i++){
   const n=state.npcs[(state.seed+state.day*47+state.minute*13+i*29)%state.npcs.length];if(!n)continue;
   const region=n.currentRegion||(n.game==='emerald'?'hoenn':'kanto'),pool=region==='hoenn'?HOENN_TOWNS:towns;
+  const sourceMappedEmerald=region==='hoenn'&&String(n.game||n.source?.game||'').toLowerCase().includes('emerald')&&!!n.source?.map;
+  if(sourceMappedEmerald&&n.currentMap!==n.source.map){n.currentMap=n.source.map;n.mapPosition=null}
   const homeRegion=n.homeRegion||(n.game==='emerald'?'hoenn':'kanto'),workRegion=n.workRegion||homeRegion;
   const localHome=homeRegion===region?n.home:(region==='hoenn'?'Slateport City':'Vermilion City'),localWork=workRegion===region?n.workLocation:localHome;
   let next;
@@ -1876,7 +1878,7 @@ function advanceWorld(){
   if(next!==n.currentLocation&&hash(n.id+state.minute)%4===0){
    n.currentLocation=next;
    if(region==='hoenn'){
-    const isSourceMappedEmerald=String(n.game||n.source?.game||'').toLowerCase().includes('emerald')&&!!n.source?.map;
+    const isSourceMappedEmerald=sourceMappedEmerald;
     if(!isSourceMappedEmerald){
      const p=catalog.emeraldPlaces.find(p=>p.game==='emerald'&&p.name===next&&!p.id.includes('_'));if(p)n.currentMap=p.id;
      n.mapPosition=null;
