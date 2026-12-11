@@ -161,7 +161,7 @@ function dexSpriteMarkup(sprite, name, dex, className='pokemon-catalog-sprite') 
  const number = Number(dex);
  const primaryFallback = Number.isFinite(number) && number > 0 ? POKEAPI_SPRITE_ROOT + '/' + number + '.png' : '';
  // Iron Moth's supplied decomp artwork is incorrect, so use its verified National Dex sprite.
- const source = number === 994 ? primaryFallback : sprite;
+ const source = number === 994 || !sprite ? primaryFallback : sprite;
  const fallbackSprites = Number.isFinite(number) && number > 0
   ? [primaryFallback, POKEAPI_SPRITE_ROOT + '/other/home/' + number + '.png'].filter(url => url && url !== source)
   : [];
