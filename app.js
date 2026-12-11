@@ -485,7 +485,7 @@ function canonicalEmeraldActorProfile(actor){
   teamSource:team.length?'Original Pokémon Emerald party':'',teamNote:team.length?'Hoenn party data linked from pret/pokeemerald.':'',
   badges:[...(actor.badges||[])],badgesEdited:false,items:[...(actor.items||[])],traits:[...(actor.traits||[])],
   memories:[...(actor.memories||[])],stats:{energy:70,mood:70,social:65,skill:55,...(actor.stats||{})},
-  currentMap:actor.currentMap||source.map||'',mapPosition:null,isWalking:false,facingDirection:'south'};
+  currentMap:actor.currentMap||source.map||'',mapPosition:null,isWalking:false,facingDirection:fireRedInitialFacing({source},'south')};
  npc.teamPokemon=teamPokemonDataFor(npc,team,teamLevels,actor.teamPokemon||[],false);
  const hoennGymBadgeByName={roxanne:'Stone',brawly:'Knuckle',wattson:'Dynamo',flannery:'Heat',norman:'Balance',winona:'Feather',tate:'Mind',liza:'Mind',juan:'Rain'};
  const earnedGymBadge=hoennGymBadgeByName[shortName];
