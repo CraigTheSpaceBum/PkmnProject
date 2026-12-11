@@ -1391,6 +1391,8 @@ async function loadHoennMapJson(id){
 async function buildHoennConnectedLayout(startMapId){
  const groups=await hoennMapGroupsPromise,layoutIndex=await hoennLayoutsPromise;
  const outdoorNames=new Set(groups?.gMapGroup_TownsAndRoutes||[]),layoutById=new Map((layoutIndex.layouts||[]).map(layout=>[layout.id,layout]));
+ const mapNameByKey=new Map([...outdoorNames].map(name=>[normalizeHoennMapKey(name),name]));
+ const resolveMapName=value=>mapNameByKey.get(normalizeHoennMapKey(value))||'';
  const isOutdoor=outdoorNames.has(startMapId),allowedNames=isOutdoor?outdoorNames:new Set([startMapId]);
  const records=new Map(),positions=new Map([[startMapId,{x:0,y:0}]]),queue=[startMapId],queued=new Set([startMapId]);
  while(queue.length){
@@ -1403,7 +1405,7 @@ async function buildHoennConnectedLayout(startMapId){
   const batchRecords=loaded.filter(item=>item.status==='fulfilled').map(item=>item.value).filter(record=>
    !isOutdoor||['MAP_TYPE_TOWN','MAP_TYPE_CITY','MAP_TYPE_ROUTE'].includes(String(record.map.map_type||''))
   );
-  const targetNames=[...new Set(batchRecords.flatMap(record=>(record.map.connections||[]).map(connection=>String(connection.map||'').replace(/^MAP_/i,''))).filter(name=>allowedNames.has(name)&&!queued.has(name)))];
+  const targetNames=[...new Set(batchRecords.flatMap(record=>(record.map.connections||[]).map(connection=>resolveMapName(connection.map))).filter(name=>allowedNames.has(name)&&!queued.has(name)))];
   const targetResults=await Promise.all(targetNames.map(async name=>{
    try{
     const map=await loadHoennMapJson(name),layout=layoutById.get(map.layout);
@@ -1416,7 +1418,7 @@ async function buildHoennConnectedLayout(startMapId){
    records.set(record.id,record);
    const origin=positions.get(record.id);
    for(const connection of record.map.connections||[]){
-    const targetName=String(connection.map||'').replace(/^MAP_/i,''),target=targetByName.get(targetName);
+    const targetName=resolveMapName(connection.map),target=targetByName.get(targetName);
     if(!target||queued.has(targetName))continue;
     const offset=Number(connection.offset)||0;
     let next;
