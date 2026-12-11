@@ -399,6 +399,24 @@ function hydrateSavedNpc(n, canonicalById) {
  const hydratedTrainer=canonical.isTrainer||(!nonBattle&&(isBattleTrainerProfile({...canonical,...n,source},source,officialTrainerRows(rawCanonical))||!!n.isTrainer));
  const result={...canonical,...n,source,trainerId:n.trainerId||canonical.trainerId||profileTrainerId(n.id),money:Number.isFinite(Number(n.money))?Math.max(0,Math.floor(Number(n.money))):canonical.money,pcPokemon:Array.isArray(n.pcPokemon)?n.pcPokemon:[],isTrainer:hydratedTrainer,trainerFrontPic:canonical.trainerFrontPic||(hydratedTrainer?trainerBattlePic({...canonical,...n,source,isTrainer:hydratedTrainer}):''),team:[...team],teamLevels,teamMoves,badges:mergedBadges,isWalking:false,teamSource:n.teamSource||canonical.teamSource||'',teamNote:n.teamNote||canonical.teamNote||'',currentMap:n.currentMap||source.map||'',mapPosition:n.mapPosition||null,facingDirection:fireRedInitialFacing({source},n.facingDirection||'south')};
  result.teamPokemon=teamPokemonDataFor(result,result.team,result.teamLevels,n.teamPokemon,keepSaved);
+ // Preserve trainer-party metadata added after the canonical game data was loaded.
+ // Canonical party species, levels, moves, IVs and EVs remain authoritative unless the
+ // player edited the party; shiny state and HeartGold ribbon flags survive world reloads.
+ if(!keepSaved&&Array.isArray(n.teamPokemon)){
+  const metadataFields=['shiny','gender','genderLabel'];
+  const ribbonFields=['sinnohRibbons','ribbonFlags','sinnohRibbons2'];
+  result.teamPokemon=result.teamPokemon.map((current,index)=>{
+   const saved=n.teamPokemon[index];
+   if(!saved||speciesKey(saved.species)!==speciesKey(result.team[index]||''))return current;
+   const retained={...current};
+   for(const key of metadataFields)if(saved[key]!==undefined)retained[key]=saved[key];
+   for(const key of ribbonFields)if(saved[key]!==undefined){
+    const original=Number(retained[key]||0)>>>0,added=Number(saved[key]||0)>>>0;
+    retained[key]=(original|added)>>>0;
+   }
+   return retained;
+  });
+ }
  return enforceNpcPartyLimit(result);
 }
 function resolveEmeraldTrainerFront(actor){
