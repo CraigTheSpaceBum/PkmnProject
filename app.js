@@ -594,8 +594,13 @@ function makeEmeraldSpriteTransparent(src){
     const countEdge=(x,y)=>{const i=(y*canvas.width+x)*4;if(data[i+3]===0)return;const key=data[i]+','+data[i+1]+','+data[i+2];edgeColors.set(key,(edgeColors.get(key)||0)+1)};
     for(let x=0;x<canvas.width;x++){countEdge(x,0);if(canvas.height>1)countEdge(x,canvas.height-1)}
     for(let y=1;y<canvas.height-1;y++){countEdge(0,y);if(canvas.width>1)countEdge(canvas.width-1,y)}
-    const key=(edgeColors.size?[...edgeColors.entries()].sort((a,b)=>b[1]-a[1])[0][0]:'0,0,0').split(',').map(Number);
-    for(let i=0;i<data.length;i+=4)if(data[i]===key[0]&&data[i+1]===key[1]&&data[i+2]===key[2])data[i+3]=0;
+    const key=(edgeColors.size?[...edgeColors.entries()].sort((a,b)=>b[1]-a[1])[0][0]:'0,0,0').split(',').map(Number),width=canvas.width,height=canvas.height;
+    // Remove only connected palette-background pixels. The same RGB value may legitimately occur inside a character's clothes.
+    const visited=new Uint8Array(width*height),stack=new Int32Array(width*height);let stackSize=0;
+    const pushBackground=(pixel)=>{if(pixel<0||pixel>=width*height||visited[pixel])return;const i=pixel*4;if(data[i]!==key[0]||data[i+1]!==key[1]||data[i+2]!==key[2]||data[i+3]===0)return;visited[pixel]=1;stack[stackSize++]=pixel};
+    for(let x=0;x<width;x++){pushBackground(x);pushBackground((height-1)*width+x)}
+    for(let y=1;y<height-1;y++){pushBackground(y*width);pushBackground(y*width+width-1)}
+    while(stackSize){const pixel=stack[--stackSize],i=pixel*4;data[i+3]=0;const x=pixel%width,y=Math.floor(pixel/width);if(x>0)pushBackground(pixel-1);if(x+1<width)pushBackground(pixel+1);if(y>0)pushBackground(pixel-width);if(y+1<height)pushBackground(pixel+width)}
     ctx.putImageData(frame,0,0);resolve(canvas.toDataURL('image/png'));
    }catch(error){resolve(src)}
   };
