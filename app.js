@@ -912,13 +912,13 @@ function makeEmeraldSpriteTransparent(src){
  return emeraldTransparentSpriteCache.get(src);
 }
 function auditNpcOverworldSprites(){
- const selectors='.world-overworld-npc .world-overworld-character,.hoenn-map-object .world-overworld-character,.hoenn-scene-portrait .sprite-frame,.town-resident-row .sprite-frame';
+ const selectors='.world-overworld-npc .world-overworld-character,.hoenn-map-object .world-overworld-character,.hoenn-scene-portrait .sprite-frame,.mini-portrait .sprite-frame,.people-mini-overworld-portrait .sprite-frame,.town-resident-row .sprite-frame';
  root.querySelectorAll(selectors).forEach(el=>{
   if(el.dataset.spriteProbe)return;
   el.dataset.spriteProbe='1';
   const raw=el.style.getPropertyValue('--sprite')||getComputedStyle(el).backgroundImage||'';
-  const match=raw.match(/url\(["']?(.*?)["']?\)/);if(!match?.[1])return;
-  if(match[1].includes('pokeemerald/graphics/object_events/'))makeEmeraldSpriteTransparent(match[1]).then(url=>{if(el.isConnected)el.style.setProperty('--sprite',`url(\"${url}\")`)});
+  const match=raw.match(/url\\(["']?(.*?)["']?\\)/);if(!match?.[1])return;
+  if(match[1].includes('pokeemerald/graphics/object_events/'))makeEmeraldSpriteTransparent(match[1]).then(url=>{if(el.isConnected)el.style.setProperty('--sprite',`url("${url}")`)});
   const npcId=el.closest('[data-id]')?.dataset.id||'';
   const npc=state.npcs.find(item=>String(item.id)===String(npcId));
   const probe=new Image();
@@ -929,11 +929,20 @@ function auditNpcOverworldSprites(){
    const isEmeraldArt=!!el.closest('.hoenn-map-object')||String(npc?.game||npc?.source?.game||'').toLowerCase().includes('emerald');
    const fallback=avatar.startsWith('assets/sprites/people/')?avatar:(isEmeraldArt?'pokeemerald/graphics/object_events/pics/people/man_1.png':'assets/sprites/people/man.png');
    el.style.setProperty('--sprite',`url('${fallback}')`);
-   if(fallback.includes('pokeemerald/graphics/object_events/'))makeEmeraldSpriteTransparent(fallback).then(url=>{if(el.isConnected)el.style.setProperty('--sprite',`url(\"${url}\")`)});
+   if(fallback.includes('pokeemerald/graphics/object_events/'))makeEmeraldSpriteTransparent(fallback).then(url=>{if(el.isConnected)el.style.setProperty('--sprite',`url("${url}")`)});
    const fallbackFrame=spriteFrame(fallback,null)||[16,32,160,32];
    el.style.setProperty('--sheet-w',`${fallbackFrame[2]/Math.max(1,fallbackFrame[0])*100}%`);
   };
   probe.src=match[1];
+ });
+ // SVG mini-resident sprites use <image>, not CSS backgrounds; remove the
+ // same Emerald palette background from these directional frame crops too.
+ root.querySelectorAll('.map-npc image').forEach(imageEl=>{
+  if(imageEl.dataset.spriteProbe)return;
+  const src=imageEl.getAttribute('href')||'';
+  if(!src.includes('pokeemerald/graphics/object_events/'))return;
+  imageEl.dataset.spriteProbe='1';
+  makeEmeraldSpriteTransparent(src).then(url=>{if(imageEl.isConnected)imageEl.setAttribute('href',url)});
  });
 }
 function header(eyebrow,title,description,actions=''){return `<div class="page-heading"><div><div class="eyebrow">${esc(eyebrow)}</div><h1>${title}</h1><p>${description}</p></div><div class="heading-actions">${actions}</div></div>`}
