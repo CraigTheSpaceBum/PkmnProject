@@ -1560,3 +1560,9 @@ body.map-experience-active .hoenn-stage-scroll{padding:0}
   width: 64px;
   height: 64px;
 }
+
+
+/* Keep the Kanto regional map truly edge-to-edge with no frame. */
+.world-panel .map-svg.kanto-overview-map,
+.kanto-overview-map .region-map-art{border:0!important;outline:0!important;box-shadow:none!important;}
+.world-panel .map-svg.kanto-overview-map{background:transparent;}
