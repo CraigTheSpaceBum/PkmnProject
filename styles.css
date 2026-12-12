@@ -1566,3 +1566,29 @@ body.map-experience-active .hoenn-stage-scroll{padding:0}
 .world-panel .map-svg.kanto-overview-map,
 .kanto-overview-map .region-map-art{border:0!important;outline:0!important;box-shadow:none!important;}
 .world-panel .map-svg.kanto-overview-map{background:transparent;}
+
+/* HeartGold-style Pokémon party followers */
+.world-overworld-follower{
+ position:absolute;display:block;transform:translate(-50%,-100%);
+ background-repeat:no-repeat;background-size:100% 800%;
+ background-position:0 calc(var(--follower-frame,0)*100%/7);
+ image-rendering:pixelated;pointer-events:none;
+ filter:drop-shadow(0 1px 1px #293b2c66);
+ transition:left .32s steps(2,end),top .32s steps(2,end);
+}
+.world-overworld-follower.no-shadow{filter:none}
+.world-overworld-follower.is-fallback{background-size:contain;background-position:center}
+.world-overworld-follower.is-shiny-fallback{filter:hue-rotate(38deg) saturate(1.35) drop-shadow(0 1px 1px #293b2c66)}
+.people-mini-follower-toggle{
+ display:block;width:100%;margin-top:5px;padding:4px 5px;
+ border:1px solid #dfe4d7;border-radius:5px;background:#f1f4eb;
+ color:#56674c;font:700 8px var(--mono);cursor:pointer;
+}
+.people-mini-follower-toggle.is-following{border-color:#c9a66b;background:#fff3dc;color:#8a5b1e}
+.npc-pokemon-appearance{margin-top:8px;color:#74816f;font:9px var(--mono)}
+.npc-pokemon-follower-action{
+ display:inline-flex;align-items:center;justify-content:center;margin-top:8px;
+ padding:6px 9px;border:1px solid #d6dfcd;border-radius:6px;
+ background:#eef3e8;color:#476044;font:700 9px var(--mono);cursor:pointer;
+}
+.npc-pokemon-follower-action.is-active{border-color:#c9a66b;background:#fff3dc;color:#8a5b1e}
