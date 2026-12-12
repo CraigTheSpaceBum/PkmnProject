@@ -2539,7 +2539,8 @@ function handleClick(e){
  const action=btn.dataset.action;
  if(action==='toggle-npc-follower'){
   const npc=state.npcs.find(person=>String(person.id)===String(btn.dataset.id)),index=Number(btn.dataset.pokemonIndex),pokemonName=npc?npcPokemonNameAt(npc,index):'';
-  if(!npc||!pokemonName||!Number.isInteger(index)||index<0||index>=Math.min(6,(npc.team||[]).length)){toast('Choose a Pokémon from this NPC’s party first.');return}
+  const sourceParty=Array.isArray(npc?.source?.trainerParty)?npc.source.trainerParty:[],partyCount=sourceParty.length&&!npc?.teamUserEdited?sourceParty.length:(npc?.team||[]).length;
+  if(!npc||!pokemonName||!Number.isInteger(index)||index<0||index>=Math.min(6,partyCount)){toast('Choose a Pokémon from this NPC’s party first.');return}
   const returning=activeNpcFollowerIndex(npc)===index;
   if(returning){
    npc.followingPokemonIndex=null;
