@@ -1486,3 +1486,77 @@ body.map-experience-active .hoenn-stage-scroll{padding:0}
 /* Emerald connected maps are a single continuous tile surface: never draw per-map frames or grid backplates between adjoining layouts. */
 .hoenn-map-tile{border:0!important;border-radius:0!important;box-shadow:none!important;background:transparent!important;background-image:none!important}
 .hoenn-map-tile>.hoenn-map-canvas{inset:0;width:100%;height:100%;display:block}
+
+
+/* 2026-12-12: accurate People & Trainers sprite frames, transparent Hoenn portraits, and shiny mini-party art. */
+.sprite-portrait.emerald-portrait,
+.sprite-portrait.emerald-portrait .sprite-frame {
+  background-color: transparent !important;
+}
+.sprite-portrait.emerald-portrait {
+  background: transparent !important;
+  padding: 0 !important;
+}
+.people-list .mini-portrait .sprite-frame,
+.people-mini-overworld-portrait .sprite-frame {
+  width: auto !important;
+  height: 100%;
+  max-width: 100%;
+  justify-self: center;
+}
+.people-mini-overworld-portrait {
+  display: grid !important;
+  place-items: center;
+}
+.people-mini-overworld-portrait .sprite-frame {
+  background-position: left top;
+  background-size: var(--sheet-w) 100%;
+  background-repeat: no-repeat;
+}
+.people-mini-team-card {
+  position: relative;
+  min-height: 100px;
+  padding: 10px 4px 8px;
+}
+.people-mini-team-card.is-shiny {
+  border-color: #e4cc78;
+  box-shadow: inset 0 0 0 1px #f5e8b4;
+}
+.people-mini-pokemon-sprite {
+  display: grid !important;
+  place-items: center;
+  width: 64px !important;
+  height: 64px !important;
+  background: transparent !important;
+  background-image: none !important;
+  background-size: auto !important;
+  filter: none !important;
+}
+.people-mini-pokemon-sprite img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  image-rendering: pixelated;
+  background: transparent !important;
+}
+.people-mini-shiny-star {
+  position: absolute;
+  z-index: 2;
+  top: 5px;
+  right: 6px;
+  display: grid;
+  place-items: center;
+  width: 17px;
+  height: 17px;
+  border: 1px solid #e1c35d;
+  border-radius: 50%;
+  background: #fff8dc;
+  color: #b58a16;
+  font: 700 12px/1 var(--sans);
+  text-shadow: 0 1px 0 #fff;
+}
+.people-mini-pokemon-fallback {
+  width: 64px;
+  height: 64px;
+}
