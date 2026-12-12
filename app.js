@@ -175,7 +175,11 @@ function npcOverworldSprite(npc){
  }
  return npcSprite(npc);
 }
-const face = (npc, className='portrait') => { const avatar=npcSprite(npc),f=spriteFrame(avatar,npc)||[16,32,160,32],emeraldSheet=String(npc?.game||npc?.source?.game||'').toLowerCase().includes('emerald')||avatar.startsWith('assets/sprites/emerald-people/'); return `<span class="${className} sprite-portrait${emeraldSheet?' emerald-portrait':''}"><i class="sprite-frame" style="--sprite:url('${esc(avatar)}');--sheet-w:${f[2]/f[0]*100}%;aspect-ratio:${f[0]}/${f[1]}"></i></span>`; };
+const face = (npc, className='portrait') => {
+ const avatar=npcOverworldSprite(npc),f=spriteFrame(avatar,npc)||[16,32,160,32],pose=npcSpritePose(npc,avatar);
+ const emeraldSheet=String(npc?.game||npc?.source?.game||'').toLowerCase().includes('emerald')||avatar.startsWith('assets/sprites/emerald-people/')||avatar.startsWith('pokeemerald/');
+ return `<span class="${className} sprite-portrait${emeraldSheet?' emerald-portrait':''}"><i class="sprite-frame" style="--sprite:url('${esc(avatar)}');--sheet-w:${f[2]/f[0]*100}%;aspect-ratio:${f[0]}/${f[1]};--idle-frame:${pose.idlePosition};--sprite-flip:${pose.flip}"></i></span>`;
+};
 const speciesFor = name => catalog?.species.find(s => speciesKey(s.name) === speciesKey(name));
 const pokemonSpriteMarkup = (sprite, name, className='pokemon-thumb') => sprite
  ? `<span class="${className} pokemon-sprite-sheet" role="img" aria-label="${esc(name||'Pokémon')}" style="--pokemon-sprite:url('${esc(sprite)}')"></span>`
@@ -1008,10 +1012,10 @@ function renderMap(){
  }).join('');
  const selected=places.find(p=>p.name===state.selectedTown);
  const residents=selected?state.npcs.filter(n=>n.currentLocation===state.selectedTown).slice(0,10).map((n,i)=>{
-  const dx=((hash(n.id)%19)-9),dy=((i*7)%17)-8,cx=selected.x+dx,cy=selected.y+dy+10,busy=i%3===0?'busy':'',f=n.avatar&&spriteFrame(n.avatar);
+  const dx=((hash(n.id)%19)-9),dy=((i*7)%17)-8,cx=selected.x+dx,cy=selected.y+dy+10,busy=i%3===0?'busy':'',avatar=npcOverworldSprite(n),f=spriteFrame(avatar,n),pose=npcSpritePose(n,avatar);
   if(!f)return `<circle class="map-dot ${busy}" cx="${cx}" cy="${cy}" r="2.6"><title>${esc(n.name)}</title></circle>`;
-  const w=f[0]*.75,h=f[1]*.75;
-  return `<g class="map-npc ${busy}"><title>${esc(n.name)}</title><svg x="${cx-w/2}" y="${cy-h+3}" width="${w}" height="${h}" viewBox="0 0 ${f[0]} ${f[1]}" preserveAspectRatio="none"><image href="${esc(n.avatar)}" width="${f[2]}" height="${f[3]}"/></svg><circle class="map-npc-pip" cx="${cx}" cy="${cy+3}" r="1.7"/></g>`;
+  const w=f[0]*.75,h=f[1]*.75,frameX=pose.idleIndex*f[0];
+  return `<g class="map-npc ${busy}"><title>${esc(n.name)} · facing ${pose.facing}</title><svg x="${cx-w/2}" y="${cy-h+3}" width="${w}" height="${h}" viewBox="${frameX} 0 ${f[0]} ${f[1]}" preserveAspectRatio="none"><image href="${esc(avatar)}" x="0" y="0" width="${f[2]}" height="${f[3]}"/></svg><circle class="map-npc-pip" cx="${cx}" cy="${cy+3}" r="1.7"/></g>`;
  }).join(''):'';
  return `<svg class="map-svg ${activeRegion==='kanto'?'kanto-overview-map':''}" viewBox="0 0 920 520" role="img" aria-label="Interactive ${mapAsset.label} map. Select any town or route to open its FireRed overworld">${images}${residents}${routeMarkers}${markers}</svg>`;
 }
@@ -1053,23 +1057,29 @@ function mapPosition(npc,mapName,layout,occupied=new Set()){
  }
  npc.mapPosition={map:mapName,x,y};npc.patrolOrigin={map:mapName,x,y};npc.isWalking=false;npc.facingDirection=fireRedInitialFacing(npc,npc.facingDirection||'south');occupied.add(`${x},${y}`);return npc.mapPosition;
 }
+function npcSpritePose(npc,avatar){
+ const frame=spriteFrame(avatar,npc)||[16,32,160,32],count=Math.max(1,Math.round(frame[2]/Math.max(1,frame[0])));
+ const facing=['north','east','south','west'].includes(npc?.facingDirection)?npc.facingDirection:'south';
+ const idleIndex={south:0,north:1,west:2,east:2}[facing];
+ const walkingFrames={south:[3,4],north:[5,6],west:[7,8],east:[7,8]}[facing];
+ const clamp=index=>Math.min(count-1,Math.max(0,index));
+ const pct=index=>`${(clamp(index)/Math.max(1,count-1))*100}%`;
+ return {frame,count,facing,idleIndex,idlePosition:pct(idleIndex),walkFrameA:pct(walkingFrames[0]),walkFrameB:pct(walkingFrames[1]),flip:facing==='east'?-1:1};
+}
 function npcSpritePoseVars(npc,avatar){
- const frame=spriteFrame(avatar,npc)||[16,32,160,32],count=Math.max(1,Math.round(frame[2]/frame[0]));
- const facing=['north','east','south','west'].includes(npc.facingDirection)?npc.facingDirection:'south';
- const idle={south:0,north:1,west:2,east:2}[facing];
- const walking={south:[3,4],north:[5,6],west:[7,8],east:[7,8]}[facing];
- const pct=index=>`${(Math.min(count-1,Math.max(0,index))/Math.max(1,count-1))*100}%`;
- return `--idle-frame:${pct(idle)};--walk-frame-a:${pct(walking[0])};--walk-frame-b:${pct(walking[1])};--sprite-flip:${facing==='east'?-1:1}`;
+ const pose=npcSpritePose(npc,avatar);
+ return `--idle-frame:${pose.idlePosition};--walk-frame-a:${pose.walkFrameA};--walk-frame-b:${pose.walkFrameB};--sprite-flip:${pose.flip}`;
 }
 function applyNpcSpritePose(el,npc,avatar=npcOverworldSprite(npc)){
- const frame=spriteFrame(avatar,npc)||[16,32,160,32],count=Math.max(1,Math.round(frame[2]/frame[0]));
- const facing=['north','east','south','west'].includes(npc.facingDirection)?npc.facingDirection:'south';
- const idle={south:0,north:1,west:2,east:2}[facing],walkingFrames={south:[3,4],north:[5,6],west:[7,8],east:[7,8]}[facing];
- const pct=index=>`${(Math.min(count-1,Math.max(0,index))/Math.max(1,count-1))*100}%`;
- const character=el.querySelector('.world-overworld-character');
- if(character){character.style.setProperty('--idle-frame',pct(idle));character.style.setProperty('--walk-frame-a',pct(walkingFrames[0]));character.style.setProperty('--walk-frame-b',pct(walkingFrames[1]));character.style.setProperty('--sprite-flip',facing==='east'?-1:1)}
- el.dataset.facing=facing;
- el.classList.toggle('is-walking',!!npc.isWalking&&count>=9);
+ const pose=npcSpritePose(npc,avatar),character=el.querySelector('.world-overworld-character');
+ if(character){
+  character.style.setProperty('--idle-frame',pose.idlePosition);
+  character.style.setProperty('--walk-frame-a',pose.walkFrameA);
+  character.style.setProperty('--walk-frame-b',pose.walkFrameB);
+  character.style.setProperty('--sprite-flip',pose.flip);
+ }
+ el.dataset.facing=pose.facing;
+ el.classList.toggle('is-walking',!!npc.isWalking&&pose.count>=9);
 }
 function renderSceneNpc(npc,pos,layout){
  const avatar=npcOverworldSprite(npc),frame=spriteFrame(avatar,npc)||[16,32,160,32],tile=32;
