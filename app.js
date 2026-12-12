@@ -175,7 +175,7 @@ function npcOverworldSprite(npc){
  }
  return npcSprite(npc);
 }
-const face = (npc, className='portrait') => { const avatar=npcSprite(npc),f=spriteFrame(avatar,npc)||[16,32,160,32]; if(avatar.startsWith('assets/sprites/emerald-people/'))return `<span class="${className} sprite-portrait emerald-portrait"><img src="${esc(avatar)}" alt="${esc(npc.name||'Resident')}" loading="lazy" /></span>`; return `<span class="${className} sprite-portrait"><i class="sprite-frame" style="--sprite:url('${esc(avatar)}');--sheet-w:${f[2]/f[0]*100}%;aspect-ratio:${f[0]}/${f[1]}"></i></span>`; };
+const face = (npc, className='portrait') => { const avatar=npcSprite(npc),f=spriteFrame(avatar,npc)||[16,32,160,32],emeraldSheet=String(npc?.game||npc?.source?.game||'').toLowerCase().includes('emerald')||avatar.startsWith('assets/sprites/emerald-people/'); return `<span class="${className} sprite-portrait${emeraldSheet?' emerald-portrait':''}"><i class="sprite-frame" style="--sprite:url('${esc(avatar)}');--sheet-w:${f[2]/f[0]*100}%;aspect-ratio:${f[0]}/${f[1]}"></i></span>`; };
 const speciesFor = name => catalog?.species.find(s => speciesKey(s.name) === speciesKey(name));
 const pokemonSpriteMarkup = (sprite, name, className='pokemon-thumb') => sprite
  ? `<span class="${className} pokemon-sprite-sheet" role="img" aria-label="${esc(name||'Pokémon')}" style="--pokemon-sprite:url('${esc(sprite)}')"></span>`
@@ -363,7 +363,7 @@ function canonicalActorProfile(actor){
  const teamLevels=rows.length?rows.map(row=>Number(row.level)||5):[...(actor.teamLevels||[])];
  const teamMoves=team.map((name,index)=>rows[index]?.moves?.length?[...rows[index].moves]:(actor.teamMoves?.[index]?.length?[...actor.teamMoves[index]]:defaultMovesForSpecies(name,teamLevels[index]||5)));
  if(rows.length){source.trainerParty=rows.map((row,index)=>({...row,moves:teamMoves[index]||[],heldItem:row.heldItem||''}));if(rows[0].trainerId)source.trainerId=rows[0].trainerId;if(rows[0].trainerName)source.trainerName=rows[0].trainerName;}
- const person={...actor,source,isTrainer:isBattleTrainerProfile(actor,source,rows),trainerId:profileTrainerId(actor.id),money:initialNpcMoney(actor),pcPokemon:[],currentMap:source.map||'',mapPosition:null,team,teamLevels,teamMoves,teamSource:rows.length?'Original FireRed trainer party':'',teamNote:rows.length?'Original FireRed trainer party, levels, held items, nature and individual values.':'',badges:[],badgesEdited:false,facingDirection:fireRedInitialFacing({source},'south'),isWalking:false,items:[...(actor.items||[])],traits:[...(actor.traits||[])],memories:[...(actor.memories||[])],stats:{...(actor.stats||{})}};
+ const person={...actor,source,isTrainer:isBattleTrainerProfile(actor,source,rows),trainerId:profileTrainerId(actor.id),money:initialNpcMoney(actor),pcPokemon:[],currentMap:source.map||'',mapPosition:null,team,teamLevels,teamMoves,teamSource:rows.length?'Original FireRed trainer party':'',teamNote:rows.length?'Original FireRed trainer party, levels, held items, nature and individual values.':'',badges:awardValues(actor.badges||[]),badgesEdited:false,facingDirection:fireRedInitialFacing({source},'south'),isWalking:false,items:[...(actor.items||[])],traits:[...(actor.traits||[])],memories:[...(actor.memories||[])],stats:{...(actor.stats||{})}};
  person.badges=initialActorBadges(person);
  const isProfessorOak=String(person.name||'').split(' · ')[0].trim().toLowerCase()==='professor oak';
  person.trainerFrontPic=(person.isTrainer||isProfessorOak)?trainerBattlePic(person):'';
@@ -414,7 +414,12 @@ function initialActorBadges(actor) {
   if(isEliteOrChampion)badges.forEach(b=>earned.add(normalizeAwardName(b)));
   // Preserve the FireRed Surf gate for the original Elite Four swimmer.
   if(/elite four/i.test(actor.occupation||'') && actorHasMove(actor,'Surf'))earned.add(normalizeAwardName('Soul'));
-  return badges.filter(b=>earned.has(normalizeAwardName(b)));
+  const earnedFrontier=FRONTIER_SYMBOLS.filter(symbol=>{
+    const base=symbol.name.replace(/ Symbol$/,'');
+    const aliases=[symbol.name,base,'Battle '+symbol.name,'Battle '+base,'Battle Frontier '+symbol.name,'Battle Frontier '+base,symbol.key,symbol.facility,symbol.facility+' Symbol'];
+    return aliases.some(alias=>earned.has(normalizeAwardName(alias)));
+  }).map(symbol=>symbol.name);
+  return [...badges.filter(b=>earned.has(normalizeAwardName(b))),...hoennBadges.filter(b=>earned.has(normalizeAwardName(b))),...earnedFrontier];
 }
 function enforceNpcPartyLimit(npc){
  const team=Array.isArray(npc.team)?npc.team:[];
@@ -1300,18 +1305,14 @@ function memoryFor(npc){return npc.memories?.at(-1)||`${npc.name} is enjoying th
 function actionFor(npc){const h=Math.floor(state.minute/60);if(h<6||h>=22)return 'Resting at home';if(h>=9&&h<17&&npc.workLocation===npc.currentLocation)return 'At work';if(npc.isTrainer&&h>=15&&h<19)return 'Training with their team';return choose(['Catching up with a neighbor','Taking the scenic route','Running an errand','Looking after a Pokémon'],hash(npc.id+state.day+Math.floor(state.minute/30)))}
 function renderFeed(){return `<div class="panel feed-panel"><div class="panel-header"><div class="panel-title">World journal</div><div class="live-label"><span></span>LIVE FEED</div></div><div class="feed-list">${state.feed.slice(0,5).map(e=>`<div class="feed-item"><div class="feed-time">${formatClock(e.time)}</div><div class="feed-copy"><span class="feed-icon">${esc(e.icon||'·')}</span>${e.text}</div></div>`).join('')}</div></div>`}
 
-function peopleMiniPokemonSprite(name){
- const map=window.PALLET_HEARTGOLD_OVERWORLD_GFX||{},raw=speciesKey(name);
- let gfx=map[raw];
- if(!Number.isInteger(gfx)){
-  const base=raw.replace(/^(alolan|galarian|hisuian|paldean)/,'').replace(/(alolan|galarian|hisuian|paldean|mega|gigantamax|gmax|totem|blaze|aqua|combat|white|black|origin|bloodmoon)$/,'');
-  gfx=map[base];
- }
- if(Number.isInteger(gfx)){
-  const src='hg-engine-HeartGold-Generations-Full-Version/data/graphics/overworlds/'+String(gfx).padStart(4,'0')+'.png';
-  return '<span class="people-mini-pokemon-sprite" role="img" aria-label="'+esc(name)+'" title="'+esc(name)+'" style="--people-mini-pokemon-sheet:url(\''+src+'\')"></span>';
- }
- return '<span class="people-mini-pokemon-fallback" role="img" aria-label="'+esc(name)+'" title="'+esc(name)+'">◒</span>';
+function peopleMiniPokemonSprite(name,record={}){
+ const species=speciesFor(name)||speciesFor(String(name||'').replace(/^(?:alolan|galarian|hisuian|paldean)\s+/i,''));
+ const dex=Number(species?.pokedex?.nationalDex||species?.dex),shiny=record?.shiny===true||record?.shiny===1||String(record?.shiny||'').toLowerCase()==='true';
+ const sprite=dex>0?POKEAPI_SPRITE_ROOT+'/'+(shiny?'shiny/':'')+dex+'.png':String(species?.sprite||'');
+ if(!sprite)return '<span class="people-mini-pokemon-fallback" role="img" aria-label="'+esc(name)+'" title="'+esc(name)+'">◒</span>';
+ const fallback=String(species?.sprite||''),fallbackAttr=fallback&&fallback!==sprite?' data-fallback="'+esc(fallback)+'"':'';
+ const onError="if(this.dataset.fallback){this.src=this.dataset.fallback;delete this.dataset.fallback}else{this.remove()}";
+ return '<span class="people-mini-pokemon-sprite" role="img" aria-label="'+esc((shiny?'Shiny ':'')+name)+'" title="'+esc((shiny?'Shiny ':'')+name)+'"><img src="'+esc(sprite)+'" alt="" loading="lazy"'+fallbackAttr+' onerror="'+onError+'"></span>';
 }
 function renderPeopleMiniProfile(n){
  if(!n)return '<div class="section-panel empty-state">Hover over a person or trainer to preview their profile.</div>';
@@ -1319,13 +1320,18 @@ function renderPeopleMiniProfile(n){
  const location=n.currentLocation||n.home||n.region||'Unknown',team=Array.isArray(n.team)?n.team:[];
  const teamHtml=team.length?team.slice(0,6).map((pokemon,i)=>{
   const name=typeof pokemon==='string'?pokemon:(pokemon?.species||pokemon?.name||'Unknown Pokémon');
-  const level=Number(n.teamLevels?.[i]||n.teamPokemon?.[i]?.level)||5;
-  return '<div class="people-mini-team-card">'+peopleMiniPokemonSprite(name)+'<b>'+esc(name)+'</b><small>Lv. '+level+'</small></div>';
+  const savedRecord=n.teamPokemon?.[i]||{},sourceRecord=n.source?.trainerParty?.[i]||{};
+  const shinyValue=savedRecord.shiny??sourceRecord.shiny??(typeof pokemon==='object'?pokemon?.shiny:undefined);
+  const shiny=shinyValue===true||shinyValue===1||String(shinyValue||'').toLowerCase()==='true';
+  const spriteRecord={...sourceRecord,...(typeof pokemon==='object'?pokemon:{}),...savedRecord,shiny};
+  const level=Number(n.teamLevels?.[i]||savedRecord.level||sourceRecord.level)||5;
+  return '<div class="people-mini-team-card'+(shiny?' is-shiny':'')+'">'+peopleMiniPokemonSprite(name,spriteRecord)+(shiny?'<span class="people-mini-shiny-star" title="Shiny Pokémon" aria-label="Shiny Pokémon">★</span>':'')+'<b>'+esc(name)+'</b><small>Lv. '+level+'</small></div>';
  }).join(''):'<div class="people-mini-empty">No Pokémon are assigned to this trainer.</div>';
+ const earnedAwards=n.badgesEdited?awardValues(n.badges||[]):[...awardValues(n.badges||[]),...awardValues(n.earnedBadges||[]),...awardValues(n.source?.badges||[]),...awardValues(n.source?.earnedBadges||[])];
  const awards=[
-  ['KANTO BADGES',badgeRowHTML(n.badges||[])],
-  ['HOENN BADGES',hoennBadgeRowHTML(n.badges||[])],
-  ['BATTLE FRONTIER',frontierBadgeRowHTML(n.badges||[])]
+  ['KANTO BADGES',badgeRowHTML(earnedAwards)],
+  ['HOENN BADGES',hoennBadgeRowHTML(earnedAwards)],
+  ['BATTLE FRONTIER',frontierBadgeRowHTML(earnedAwards)]
  ].map(([label,html])=>'<div class="people-mini-award"><b>'+label+'</b>'+html+'</div>').join('');
  const wellness=[['ENERGY',stats.energy],['MOOD',stats.mood],['SOCIAL',stats.social],['SKILL',stats.skill]].map(([label,value])=>{
   const score=Math.max(0,Math.min(100,Number(value)||0));
