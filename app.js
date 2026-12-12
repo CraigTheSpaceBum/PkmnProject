@@ -185,6 +185,157 @@ const pokemonSpriteMarkup = (sprite, name, className='pokemon-thumb') => sprite
  ? `<span class="${className} pokemon-sprite-sheet" role="img" aria-label="${esc(name||'Pokémon')}" style="--pokemon-sprite:url('${esc(sprite)}')"></span>`
  : `<span class="team-orb">${esc(String(name||'?').slice(0,1))}</span>`;
 const POKEAPI_SPRITE_ROOT = 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon';
+
+const HEARTGOLD_FOLLOWER_ROOT = 'hg-engine-HeartGold-Generations-Full-Version/data/graphics/overworlds/';
+const HEARTGOLD_SHINY_FOLLOWER_CACHE = new Map();
+function heartGoldFollowerKey(value){
+ return String(value||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/♀/g,'f').replace(/♂/g,'m').replace(/[^a-z0-9]/g,'');
+}
+function activeNpcFollowerIndex(npc){
+ const raw=npc?.followingPokemonIndex,index=Number(raw);
+ return raw===null||raw===undefined||raw===''||!Number.isInteger(index)?-1:index;
+}
+function npcPokemonNameAt(npc,index){
+ const member=npc?.team?.[index];
+ return typeof member==='string'?member:(member?.species||member?.name||npc?.source?.trainerParty?.[index]?.species||'');
+}
+function heartGoldFollowerFormKey(value){
+ let key=String(value||'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'');
+ key=key.replace(/^(alolan|alola)-?/,'alola').replace(/^(galarian|galar)-?/,'galar').replace(/^(hisuian|hisui)-?/,'hisui').replace(/^(paldean|paldea)-?/,'paldea');
+ return key;
+}
+function heartGoldFollowerGender(npc,index,species,record,sourceRecord){
+ if(record?.isFemale===true||record?.female===true||sourceRecord?.isFemale===true||sourceRecord?.female===true)return 'female';
+ if(record?.isMale===true||record?.male===true||sourceRecord?.isMale===true||sourceRecord?.male===true)return 'male';
+ const explicit=[record?.gender,record?.genderLabel,sourceRecord?.gender,sourceRecord?.genderLabel].find(value=>value!==undefined&&value!==null&&String(value).trim()!=='');
+ const value=String(explicit||'').trim().toLowerCase();
+ if(/^(female|f|♀)$/.test(value))return 'female';
+ if(/^(male|m|♂)$/.test(value))return 'male';
+ if(/genderless|no gender/.test(value))return 'genderless';
+ const genderType=String(species?.genderType||'').toLowerCase();
+ if(genderType==='female')return 'female';
+ if(genderType==='male')return 'male';
+ if(genderType==='genderless')return 'genderless';
+ const malePercent=species?.malePercent;
+ if(malePercent!==undefined&&malePercent!==null&&Number.isFinite(Number(malePercent))){
+  const roll=(hash(String(npc?.id||npc?.name||'npc')+'|'+heartGoldFollowerKey(species?.name||npcPokemonNameAt(npc,index))+'|'+index+'|gender')%10000)/100;
+  return roll<Number(malePercent)?'male':'female';
+ }
+ return 'male';
+}
+function heartGoldFollowerInfo(npc,index,memberName,recordOverride){
+ const member=npc?.team?.[index],sourceRecord=npc?.source?.trainerParty?.[index]||{};
+ const objectRecord=member&&typeof member==='object'?member:{};
+ const record={...sourceRecord,...objectRecord,...(npc?.teamPokemon?.[index]||{}),...(recordOverride||{})};
+ const rawName=String(memberName||npcPokemonNameAt(npc,index)||record.species||'');
+ const prefix=rawName.match(/^(Alolan|Galarian|Hisuian|Paldean)\s+(.+)$/i);
+ const baseName=prefix?prefix[2]:rawName;
+ const key=heartGoldFollowerKey(baseName);
+ const species=speciesFor(baseName)||speciesFor(rawName)||(catalog?.species||[]).find(item=>heartGoldFollowerKey(item.name)===key)||null;
+ const gender=heartGoldFollowerGender(npc,index,species,record,sourceRecord);
+ const shinyValue=record.shiny??sourceRecord.shiny??objectRecord.shiny;
+ const shiny=shinyValue===true||shinyValue===1||String(shinyValue||'').toLowerCase()==='true';
+ const mapping=window.PALLET_HEARTGOLD_FOLLOWER_SPRITES?.[key];
+ const formValue=record.formIdentifier||record.formName||record.form||sourceRecord.formIdentifier||sourceRecord.form||prefix?.[1]||'';
+ const formKey=heartGoldFollowerFormKey(formValue);
+ const formGfx=Number(mapping?.forms?.[formKey]||0);
+ let gfx=formGfx||Number(mapping?.gfx||0);
+ if(gender==='female'&&!formGfx&&mapping?.femaleGfx)gfx=Number(mapping.femaleGfx);
+ const isHeartGold=!!mapping&&gfx>0&&!(gfx===297&&key!=='bulbasaur');
+ const dex=Number(species?.pokedex?.nationalDex||species?.nationalDex||species?.dex||0);
+ const fallbackNormal=String(species?.sprite||'')||(dex>0?POKEAPI_SPRITE_ROOT+'/'+dex+'.png':'');
+ const fallbackShiny=dex>0?POKEAPI_SPRITE_ROOT+'/shiny/'+dex+'.png':fallbackNormal;
+ const src=isHeartGold?HEARTGOLD_FOLLOWER_ROOT+String(gfx).padStart(4,'0')+'.png':(shiny?fallbackShiny:fallbackNormal);
+ const genderLabel=gender==='female'?'♀ Female':gender==='male'?'♂ Male':'Genderless';
+ return {name:rawName,species,gender,genderLabel,shiny,gfx,isHeartGold,src,large:!!mapping?.large,noShadow:!!mapping?.noShadow};
+}
+function parseHeartGoldPalette(source){
+ const lines=String(source||'').trim().split(/\r?\n/),count=Number(lines[2])||0;
+ return lines[0]==='JASC-PAL'?lines.slice(3,3+count).map(line=>line.trim().split(/\s+/).map(Number).slice(0,3)): [];
+}
+function heartGoldShinyFollowerSprite(gfx){
+ const key=String(gfx);
+ if(HEARTGOLD_SHINY_FOLLOWER_CACHE.has(key))return HEARTGOLD_SHINY_FOLLOWER_CACHE.get(key);
+ const task=(async()=>{
+  try{
+   const id=String(gfx).padStart(4,'0'),base=HEARTGOLD_FOLLOWER_ROOT+id;
+   const imagePromise=new Promise((resolve,reject)=>{const image=new Image();image.onload=()=>resolve(image);image.onerror=reject;image.src=base+'.png';});
+   const palettePromise=Promise.all([
+    fetch(base+'-tsure_poke0.pal').then(response=>{if(!response.ok)throw new Error('Normal palette unavailable');return response.text()}),
+    fetch(base+'-tsure_poke1.pal').then(response=>{if(!response.ok)throw new Error('Shiny palette unavailable');return response.text()})
+   ]);
+   const [sourceImage,paletteText]=await Promise.all([imagePromise,palettePromise]);
+   const normalPalette=parseHeartGoldPalette(paletteText[0]),shinyPalette=parseHeartGoldPalette(paletteText[1]);
+   if(!normalPalette.length||!shinyPalette.length||shinyPalette.every(color=>color.every(channel=>channel===0)))return null;
+   const canvas=document.createElement('canvas');
+   canvas.width=sourceImage.naturalWidth;canvas.height=sourceImage.naturalHeight;
+   const context=canvas.getContext('2d',{willReadFrequently:true});
+   if(!context)return null;
+   context.drawImage(sourceImage,0,0);
+   const pixels=context.getImageData(0,0,canvas.width,canvas.height),data=pixels.data;
+   const paletteLength=Math.min(normalPalette.length,shinyPalette.length);
+   for(let offset=0;offset<data.length;offset+=4){
+    if(data[offset+3]===0)continue;
+    let bestIndex=-1,bestDistance=Infinity;
+    for(let paletteIndex=0;paletteIndex<paletteLength;paletteIndex++){
+     const color=normalPalette[paletteIndex];
+     if(!color||color[0]>250&&color[1]<20&&color[2]>250)continue;
+     const dr=data[offset]-color[0],dg=data[offset+1]-color[1],db=data[offset+2]-color[2];
+     const distance=dr*dr+dg*dg+db*db;
+     if(distance<bestDistance){bestDistance=distance;bestIndex=paletteIndex;}
+    }
+    if(bestIndex>=0&&bestDistance<2500){
+     const color=shinyPalette[bestIndex];
+     data[offset]=color[0];data[offset+1]=color[1];data[offset+2]=color[2];
+    }
+   }
+   context.putImageData(pixels,0,0);
+   return canvas.toDataURL('image/png');
+  }catch(error){return null;}
+ })();
+ HEARTGOLD_SHINY_FOLLOWER_CACHE.set(key,task);
+ return task;
+}
+function npcFollowerBehindTile(pos,direction,mapName){
+ const offset={south:[0,-1],north:[0,1],west:[1,0],east:[-1,0]}[direction]||[0,-1];
+ return {map:mapName,x:Math.max(0,Number(pos.x)+offset[0]),y:Math.max(0,Number(pos.y)+offset[1])};
+}
+function npcFollowerTile(npc,pos,mapName){
+ const current={map:String(mapName),x:Number(pos.x),y:Number(pos.y)};
+ let history=Array.isArray(npc.followerHistory)?npc.followerHistory:[];
+ if(!history.length||history[0]?.map!==current.map){
+  npc.followerHistory=[current,{...current}];
+  npc.followerPosition=npcFollowerBehindTile(pos,npc.facingDirection||'south',current.map);
+  return npc.followerPosition;
+ }
+ if(Number(history[0].x)!==current.x||Number(history[0].y)!==current.y){
+  history=[current,...history].slice(0,3);
+  npc.followerHistory=history;
+  const previous=history[1]||current;
+  npc.followerPosition={map:current.map,x:Number(previous.x),y:Number(previous.y)};
+ }else if(npc.followerPosition?.map!==current.map){
+  npc.followerPosition=npcFollowerBehindTile(pos,npc.facingDirection||'south',current.map);
+ }
+ return npc.followerPosition||npcFollowerBehindTile(pos,npc.facingDirection||'south',current.map);
+}
+function heartGoldFollowerFrame(npc){
+ const facing=String(npc?.facingDirection||'south').toLowerCase();
+ const base={south:0,north:2,west:4,east:6}[facing]??0;
+ return Math.min(7,base+(npc?.isWalking?1:0));
+}
+function updateNpcFollowerSprite(npc,pos,mapName,container){
+ const index=activeNpcFollowerIndex(npc);
+ if(index<0)return;
+ const followerPos=npcFollowerTile(npc,pos,mapName);
+ const elements=container?[...container.querySelectorAll('.world-overworld-follower')]:[];
+ const element=elements.find(item=>item.dataset.npcId===String(npc.id)&&item.dataset.map===String(mapName));
+ if(!element)return;
+ element.style.left=((followerPos.x+.5)*32)+'px';
+ element.style.top=((followerPos.y+1)*32)+'px';
+ element.style.zIndex=String(10+followerPos.y);
+ element.style.setProperty('--follower-frame',String(heartGoldFollowerFrame(npc)));
+}
+
 function dexSpriteMarkup(sprite, name, dex, className='pokemon-catalog-sprite') {
  const number = Number(dex);
  const primaryFallback = Number.isFinite(number) && number > 0 ? POKEAPI_SPRITE_ROOT + '/' + number + '.png' : '';
@@ -1233,6 +1384,23 @@ function applyNpcSpritePose(el,npc,avatar=npcOverworldSprite(npc)){
  el.dataset.facing=pose.facing;
  el.classList.toggle('is-walking',!!npc.isWalking&&pose.count>=9);
 }
+function renderSceneFollower(npc,pos,mapName){
+ const index=activeNpcFollowerIndex(npc);
+ if(index<0||!npcPokemonNameAt(npc,index))return '';
+ const info=heartGoldFollowerInfo(npc,index,npcPokemonNameAt(npc,index));
+ if(!info.src)return '';
+ const followerPos=npcFollowerTile(npc,pos,mapName),size=info.isHeartGold&&info.large?64:32;
+ const frame=heartGoldFollowerFrame(npc),classes='world-overworld-follower'+(info.isHeartGold?' is-heartgold':' is-fallback')+(info.shiny?' is-shiny':'')+(info.noShadow?' no-shadow':'');
+ const markup='<span class="'+classes+'" data-npc-id="'+esc(npc.id)+'" data-map="'+esc(mapName)+'" data-gfx="'+(info.gfx||0)+'" data-shiny="'+(info.shiny?'1':'0')+'" title="'+esc((info.shiny?'Shiny ':'')+info.name+' · '+info.genderLabel)+'" aria-label="'+esc((info.shiny?'Shiny ':'')+info.name+' following '+npc.name)+'" style="left:'+((followerPos.x+.5)*32)+'px;top:'+((followerPos.y+1)*32)+'px;width:'+size+'px;height:'+size+'px;z-index:'+(10+followerPos.y)+';--follower-frame:'+frame+';background-image:url(&quot;'+esc(info.src)+'&quot;)"></span>';
+ if(info.isHeartGold&&info.shiny){
+  heartGoldShinyFollowerSprite(info.gfx).then(source=>{
+   const followers=[...document.querySelectorAll('.world-overworld-follower[data-gfx="'+info.gfx+'"][data-shiny="1"]')];
+   if(!source){followers.forEach(element=>element.classList.add('is-shiny-fallback'));return}
+   followers.forEach(element=>{element.style.backgroundImage='url("'+source+'")';element.classList.remove('is-shiny-fallback')});
+  }).catch(()=>{});
+ }
+ return markup;
+}
 function renderSceneNpc(npc,pos,layout){
  const avatar=npcOverworldSprite(npc),frame=spriteFrame(avatar,npc)||[16,32,160,32],tile=32;
  npc.facingDirection=npc.facingDirection||fireRedInitialFacing(npc,'south');npc.isWalking=false;
@@ -1303,7 +1471,7 @@ function renderWorldScene(){
  const submaps=composite.maps.map(record=>{
   const mapResidents=state.npcs.filter(n=>(n.currentMap||n.source?.map)===record.id).sort((a,b)=>String(a.id).localeCompare(String(b.id))),occupied=new Set();
   const positions=new Map(mapResidents.map(n=>[n.id,mapPosition(n,record.id,record.layout,occupied)]));
-  const npcMarks=[...mapResidents].sort((a,b)=>positions.get(a.id).y-positions.get(b.id).y).map(n=>renderSceneNpc(n,positions.get(n.id),record.layout)).join('');
+  const npcMarks=[...mapResidents].sort((a,b)=>positions.get(a.id).y-positions.get(b.id).y).map(n=>{const pos=positions.get(n.id);return renderSceneFollower(n,pos,record.id)+renderSceneNpc(n,pos,record.layout)}).join('');
   const left=record.x*32,top=record.y*32,width=record.layout.width*32,height=record.layout.height*32;
   return '<div class="world-map-submap" data-world-map-id="'+esc(record.id)+'" data-world-map-type="'+esc(record.map.mapType||'')+'" data-world-x="'+record.x+'" data-world-y="'+record.y+'" title="'+esc(record.map.displayName||record.map.name)+'" style="left:'+left+'px;top:'+top+'px;width:'+width+'px;height:'+height+'px">'+
    '<div class="world-overworld-stage" style="width:'+width+'px;height:'+height+'px">'+
@@ -1362,6 +1530,7 @@ function updateWorldMapSpritePositions(){
    const pos=mapPosition(npc,mapName,layout,new Set()),avatar=npcSprite(npc);
    el.style.left=((pos.x+.5)*32)+'px';el.style.top=((pos.y+1)*32)+'px';el.style.zIndex=String(10+pos.y);
    applyNpcSpritePose(el,npc,avatar);
+   updateNpcFollowerSprite(npc,pos,mapName,submap);
   });
  });
 }
@@ -1493,6 +1662,7 @@ function updateHoennNpcSpritePositions(){
    const pos=hoennMapPosition(npc,mapId,width,height,new Set()),avatar=npcOverworldSprite(npc);
    el.style.left=((pos.x+.5)*32)+'px';el.style.top=((pos.y+1)*32)+'px';el.style.zIndex=String(10+pos.y);
    applyNpcSpritePose(el,npc,avatar);
+   updateNpcFollowerSprite(npc,pos,mapId,stage);
   });
  });
 }
@@ -1551,7 +1721,8 @@ function renderPeopleMiniProfile(n){
   const shiny=shinyValue===true||shinyValue===1||String(shinyValue||'').toLowerCase()==='true';
   const spriteRecord={...sourceRecord,...(typeof pokemon==='object'?pokemon:{}),...savedRecord,shiny};
   const level=Number(n.teamLevels?.[i]||savedRecord.level||sourceRecord.level)||5;
-  return '<div class="people-mini-team-card'+(shiny?' is-shiny':'')+'">'+peopleMiniPokemonSprite(name,spriteRecord)+(shiny?'<span class="people-mini-shiny-star" title="Shiny Pokémon" aria-label="Shiny Pokémon">★</span>':'')+'<b>'+esc(name)+'</b><small>Lv. '+level+'</small></div>';
+  const followerInfo=heartGoldFollowerInfo(n,i,name,spriteRecord),isFollowing=activeNpcFollowerIndex(n)===i;
+  return '<div class="people-mini-team-card'+(shiny?' is-shiny':'')+'">'+peopleMiniPokemonSprite(name,spriteRecord)+(shiny?'<span class="people-mini-shiny-star" title="Shiny Pokémon" aria-label="Shiny Pokémon">★</span>':'')+'<b>'+esc(name)+'</b><small>Lv. '+level+' · '+esc(followerInfo.genderLabel)+'</small><button type="button" class="people-mini-follower-toggle'+(isFollowing?' is-following':'')+'" data-action="toggle-npc-follower" data-id="'+esc(n.id)+'" data-pokemon-index="'+i+'">'+(isFollowing?'Return to party':'Summon to follow')+'</button></div>';
  }).join(''):'<div class="people-mini-empty">No Pokémon are assigned to this trainer.</div>';
  const earnedAwards=n.badgesEdited?awardValues(n.badges||[]):[...awardValues(n.badges||[]),...awardValues(n.earnedBadges||[]),...awardValues(n.source?.badges||[]),...awardValues(n.source?.earnedBadges||[])];
  const awards=[
@@ -2118,7 +2289,7 @@ function renderHoennScene(){
   const mapResidents=state.npcs.filter(n=>(n.currentMap||n.source?.map)===record.id).sort((a,b)=>String(a.id).localeCompare(String(b.id))),occupied=new Set();
   const marks=mapResidents.map(n=>{
    const pos=hoennMapPosition(n,record.id,record.width,record.height,occupied);
-   return renderSceneNpc(n,{x:pos.x,y:pos.y},null);
+   return renderSceneFollower(n,pos,record.id)+renderSceneNpc(n,{x:pos.x,y:pos.y},null);
   }).join('');
   const width=record.width*32,height=record.height*32,left=record.x*32,top=record.y*32;
   return '<div class="hoenn-stage hoenn-map-tile biome-'+biomeFor(record)+'" data-hoenn-map="'+esc(record.id)+'" data-world-map-id="'+esc(record.id)+'" data-world-map-type="'+esc(record.map.map_type||'')+'" data-world-x="'+record.x+'" data-world-y="'+record.y+'" title="'+esc(hoennMapDisplayName(record.id))+'" style="left:'+left+'px;top:'+top+'px;width:'+width+'px;height:'+height+'px">'+
@@ -2208,6 +2379,7 @@ function renderNpcPokemon(npc){
  const party=(useSourceParty?sourceParty.map((p,i)=>({name:p.species,level:p.level,heldItem:p.heldItem||'',moves:p.moves||npc.teamMoves?.[i]||[]})):(npc.team||[]).map((name,i)=>({name,level:npc.teamLevels?.[i]||5,heldItem:npc.teamPokemon?.[i]?.heldItem||'',moves:npc.teamMoves?.[i]||[]}))).slice(0,6);
  const cards=party.map((member,index)=>{
   const species=speciesFor(member.name),name=species?.name||String(member.name||'Unknown'),record=npc.teamPokemon?.[index]||makeSimulatedPokemonData(npc.id,name,index,member.level||5),level=Number(member.level)||Number(record.level)||5,stats=species?calculateGen3Stats(species,level,record):{},statLabels={hp:'HP',attack:'ATK',defense:'DEF',specialAttack:'SP.ATK',specialDefense:'SP.DEF',speed:'SPE'},moves=(member.moves||[]).map(move=>typeof move==='string'?move:move?.name||'').filter(Boolean).slice(0,4),heldItem=member.heldItem||record.heldItem||'';
+  const followerInfo=heartGoldFollowerInfo(npc,index,name,record),isFollowing=activeNpcFollowerIndex(npc)===index;
   const nature=GEN3_NATURES.find(value=>value.toLowerCase()===String(record.nature||'Hardy').toLowerCase())||'Hardy';
   const natureEffect=natureEffectLabel(nature),natureTooltip=natureEffect||'Neutral nature — no stat changes',ability=pokemonAbilityFor(species,record),types=(species?.types||[]).map(t=>dexTypeLabel(t,'micro')).join('')||'<span>Type data unavailable</span>';
   const statHtml=GEN3_STAT_KEYS.map(key=>'<span><i>'+statLabels[key]+'</i><b>'+(stats[key]??'—')+'</b></span>').join('');
@@ -2224,6 +2396,8 @@ function renderNpcPokemon(npc){
   const moveHtml='<div class="npc-party-moves"><div class="npc-party-moves-head"><small>KNOWN MOVES</small><button type="button" data-action="learn-pokemon-move" data-id="'+esc(npc.id)+'" data-pokemon-index="'+index+'">＋ Learn move</button></div><div class="npc-party-move-grid">'+moveSlots+'</div></div>';
   const details=species?'<div class="npc-species-extra">Catch rate: '+(species.catchRate??'—')+' · Base EXP: '+(species.expYield??'—')+'</div>':'<div class="npc-species-extra">Species details are not present in the bundled Pokédex data.</div>';
   return '<article class="npc-pokemon-card"><div class="npc-pokemon-card-top"><div class="npc-party-art">'+pokemonThumb(name,'npc-party-sprite')+'</div><div class="npc-party-heading"><strong>'+esc(name)+'</strong>'+progressHtml+'<div class="npc-type-chips">'+types+'</div></div></div>'+
+   '<div class="npc-pokemon-appearance">'+esc(followerInfo.genderLabel)+(followerInfo.shiny?' · ✦ Shiny':' · Standard')+'</div>'+
+   '<button type="button" class="npc-pokemon-follower-action'+(isFollowing?' is-active':'')+'" data-action="toggle-npc-follower" data-id="'+esc(npc.id)+'" data-pokemon-index="'+index+'">'+(isFollowing?'Return to party':'Summon to follow')+'</button>'+
    '<div class="npc-party-info-grid">'+
     '<div class="npc-party-info-card"><small>ABILITY</small><div class="npc-party-info-value">'+esc(ability)+'</div></div>'+
     '<div class="npc-party-info-card"><small>NATURE</small><div class="npc-party-info-value"><span class="npc-nature-value" title="'+esc(natureTooltip)+'" aria-label="'+esc(nature+' nature: '+natureTooltip)+'"><b>'+esc(nature)+'</b></span></div></div>'+
@@ -2363,6 +2537,25 @@ function handleClick(e){
  const btn=e.target.closest('[data-action],[data-view]');if(!btn)return;
  if(btn.dataset.view){navigate(btn.dataset.view);return}
  const action=btn.dataset.action;
+ if(action==='toggle-npc-follower'){
+  const npc=state.npcs.find(person=>String(person.id)===String(btn.dataset.id)),index=Number(btn.dataset.pokemonIndex),pokemonName=npc?npcPokemonNameAt(npc,index):'';
+  if(!npc||!pokemonName||!Number.isInteger(index)||index<0||index>=Math.min(6,(npc.team||[]).length)){toast('Choose a Pokémon from this NPC’s party first.');return}
+  const returning=activeNpcFollowerIndex(npc)===index;
+  if(returning){
+   npc.followingPokemonIndex=null;
+   npc.memories=[...(npc.memories||[]),'Returned '+pokemonName+' to the party.'].slice(-24);
+   addFeed('◌','<strong>'+esc(npc.name)+'</strong> returned '+esc(pokemonName)+' to the party.');
+   toast(pokemonName+' returned to '+npc.name+'’s party.');
+  }else{
+   npc.followingPokemonIndex=index;
+   npc.memories=[...(npc.memories||[]),'Summoned '+pokemonName+' to follow.'].slice(-24);
+   addFeed('✦','<strong>'+esc(npc.name)+'</strong> summoned '+esc(pokemonName)+' to follow.');
+   toast(pokemonName+' is now following '+npc.name+'.');
+  }
+  npc.followerHistory=[];npc.followerPosition=null;
+  state.selectedId=npc.id;
+  persist();openPersonProfile(npc.id);return;
+ }
  if(action==='learn-pokemon-move'){openPokemonMoveLearn(btn.dataset.id,Number(btn.dataset.pokemonIndex));return}
  if(action==='toggle-run'){
   state.running=!state.running;
@@ -2621,7 +2814,7 @@ async function handleModalSubmit(e){
   const message=forgotten?pokemonName+' forgot '+forgotten+' and learned '+selected+'.':pokemonName+' learned '+selected+'.';
   closeModal();persist();openPersonProfile(npc.id);toast(message);return;
  }
- if(form.id==='new-person-form'){const fd=new FormData(form),home=String(fd.get('home')),name=String(fd.get('name')||'New resident').trim(),requestedTeam=listField(fd.get('team')),team=requestedTeam.slice(0,6),personId=`user-${Date.now()}`,person={id:personId,trainerId:profileTrainerId(personId),money:2500,pcPokemon:[],name,age:clamp(fd.get('age'),1,120),occupation:String(fd.get('occupation')||'Resident').trim(),home,workLocation:home,currentLocation:home,family:String(fd.get('family')||'Independent').trim(),familyRole:'relative',currentMap:TOWN_MAPS[home]?.mapId||'PalletTown',mapPosition:null,traits:listField(fd.get('traits')),personality:'Curious',isTrainer:team.length>0||/trainer|gym|elite|leader/i.test(String(fd.get('occupation'))),team,teamLevels:team.map(()=>5),teamMoves:team.map(name=>defaultMovesForSpecies(name,5)),teamUserEdited:team.length>0,teamSource:team.length?'User-created party':'',badges:listField(fd.get('badges')).map(resolveBadgeSelection).filter(Boolean),items:listField(fd.get('items')),stats:{energy:75,mood:72,social:55,skill:40},memories:[`Arrived in ${home} on Day ${state.day}.`],ai:false};person.pcPokemon=parsePcPokemonInput(requestedTeam.slice(6).join(', '),personId,[]);person.teamPokemon=teamPokemonDataFor(person,person.team,person.teamLevels,[],false);state.npcs.unshift(person);state.selectedId=person.id;closeModal();navigate('people');persist();toast(`${person.name} joined the world.`)}if(form.id==='edit-form'){const fd=new FormData(form),n=state.npcs.find(x=>x.id===form.dataset.personId);if(!n)return;n.name=String(fd.get('name')||n.name).trim();n.age=clamp(fd.get('age'),1,120);n.occupation=String(fd.get('occupation')||'Resident').trim();n.money=Math.max(0,Math.floor(Number(fd.get('money'))||0));n.trainerId=n.trainerId||profileTrainerId(n.id);n.pcPokemon=parsePcPokemonInput(fd.get('pcPokemon'),n.id,n.pcPokemon||[]);n.home=fd.get('home');n.workLocation=n.home;n.currentLocation=n.home;if(!n.source?.map){n.currentMap=TOWN_MAPS[n.home]?.mapId||n.currentMap;n.mapPosition=null}n.family=String(fd.get('family')||'Independent').trim();n.familyRole=String(fd.get('familyRole')||'relative').trim();n.traits=listField(fd.get('traits'));n.personality=n.traits[0]||'Curious';const previousTeam=n.team||[],previousLevels=n.teamLevels||[],previousMoves=n.teamMoves||[],previousPokemon=n.teamPokemon||[],usedPrevious=new Set();const requestedTeam=listField(fd.get('team'));n.team=requestedTeam.slice(0,6);const pcSpecies=new Set((n.pcPokemon||[]).map(p=>speciesKey(p.species||p.name)));const overflow=requestedTeam.slice(6).filter(name=>{const key=speciesKey(name);if(pcSpecies.has(key))return false;pcSpecies.add(key);return true;});n.pcPokemon=[...(n.pcPokemon||[]),...parsePcPokemonInput(overflow.join(', '),n.id,[])].filter(record=>!n.team.some(name=>speciesKey(name)===speciesKey(record.species||record.name)));n.teamUserEdited=true;n.teamLevels=n.team.map(name=>{const i=previousTeam.findIndex((p,index)=>p.toLowerCase()===name.toLowerCase()&&!usedPrevious.has(index));if(i>=0){usedPrevious.add(i);return previousLevels[i]||5}return 5});n.teamPokemon=n.team.map((name,index)=>{const i=previousTeam.findIndex((p,oldIndex)=>p.toLowerCase()===name.toLowerCase()&&oldIndex===index);const fallback=previousTeam.findIndex((p,oldIndex)=>p.toLowerCase()===name.toLowerCase()&&!usedPrevious.has(oldIndex));const oldIndex=i>=0?i:fallback;if(oldIndex>=0&&previousPokemon[oldIndex])return {...clonePokemonData(previousPokemon[oldIndex]),species:name,level:n.teamLevels[index]};return makeSimulatedPokemonData(n.id,name,index,n.teamLevels[index])});const heldItemRows=parseHeldItemLines(fd.get('teamHeldItems'));n.teamPokemon=n.teamPokemon.map((record,index)=>{const key=String(n.team[index]||'').toLowerCase();return {...record,heldItem:heldItemRows.has(key)?heldItemRows.get(key):(record.heldItem||'')}});const moveRows=new Map(String(fd.get('teamMoves')||'').split(/\r?\n/).map(line=>{const split=line.indexOf(':');if(split<0)return null;const key=line.slice(0,split).trim().toLowerCase(),moves=line.slice(split+1).split(',').map(x=>x.trim()).filter(Boolean).slice(0,4);return key? [key,moves]:null;}).filter(Boolean));n.teamMoves=n.team.map(name=>{const row=moveRows.get(name.toLowerCase());if(row)return [...row];const i=previousTeam.indexOf(name);return i>=0&&previousMoves[i]?.length?[...previousMoves[i]]:defaultMovesForSpecies(name,n.teamLevels[n.team.indexOf(name)]||5)});n.teamSource='User-edited party';n.teamNote='Party edited by the world owner.';n.badges=listField(fd.get('badges')).map(resolveBadgeSelection).filter(Boolean);n.badgesEdited=true;n.items=listField(fd.get('items'));n.isTrainer=n.team.length>0||n.badges.length>0||/trainer|gym|elite|leader/i.test(n.occupation);n.stats.mood=clamp(fd.get('mood'),0,100);n.stats.energy=clamp(fd.get('energy'),0,100);n.ai=fd.get('ai')==='on';state.selectedId=n.id;closeModal();render();persist();toast(`${n.name}'s profile updated.`)}
+ if(form.id==='new-person-form'){const fd=new FormData(form),home=String(fd.get('home')),name=String(fd.get('name')||'New resident').trim(),requestedTeam=listField(fd.get('team')),team=requestedTeam.slice(0,6),personId=`user-${Date.now()}`,person={id:personId,trainerId:profileTrainerId(personId),money:2500,pcPokemon:[],name,age:clamp(fd.get('age'),1,120),occupation:String(fd.get('occupation')||'Resident').trim(),home,workLocation:home,currentLocation:home,family:String(fd.get('family')||'Independent').trim(),familyRole:'relative',currentMap:TOWN_MAPS[home]?.mapId||'PalletTown',mapPosition:null,traits:listField(fd.get('traits')),personality:'Curious',isTrainer:team.length>0||/trainer|gym|elite|leader/i.test(String(fd.get('occupation'))),team,teamLevels:team.map(()=>5),teamMoves:team.map(name=>defaultMovesForSpecies(name,5)),teamUserEdited:team.length>0,teamSource:team.length?'User-created party':'',badges:listField(fd.get('badges')).map(resolveBadgeSelection).filter(Boolean),items:listField(fd.get('items')),stats:{energy:75,mood:72,social:55,skill:40},memories:[`Arrived in ${home} on Day ${state.day}.`],ai:false};person.pcPokemon=parsePcPokemonInput(requestedTeam.slice(6).join(', '),personId,[]);person.teamPokemon=teamPokemonDataFor(person,person.team,person.teamLevels,[],false);state.npcs.unshift(person);state.selectedId=person.id;closeModal();navigate('people');persist();toast(`${person.name} joined the world.`)}if(form.id==='edit-form'){const fd=new FormData(form),n=state.npcs.find(x=>x.id===form.dataset.personId);if(!n)return;n.name=String(fd.get('name')||n.name).trim();n.age=clamp(fd.get('age'),1,120);n.occupation=String(fd.get('occupation')||'Resident').trim();n.money=Math.max(0,Math.floor(Number(fd.get('money'))||0));n.trainerId=n.trainerId||profileTrainerId(n.id);n.pcPokemon=parsePcPokemonInput(fd.get('pcPokemon'),n.id,n.pcPokemon||[]);n.home=fd.get('home');n.workLocation=n.home;n.currentLocation=n.home;if(!n.source?.map){n.currentMap=TOWN_MAPS[n.home]?.mapId||n.currentMap;n.mapPosition=null}n.family=String(fd.get('family')||'Independent').trim();n.familyRole=String(fd.get('familyRole')||'relative').trim();n.traits=listField(fd.get('traits'));n.personality=n.traits[0]||'Curious';const previousTeam=n.team||[],previousLevels=n.teamLevels||[],previousMoves=n.teamMoves||[],previousPokemon=n.teamPokemon||[],previousFollowerName=npcPokemonNameAt(n,activeNpcFollowerIndex(n)),usedPrevious=new Set();const requestedTeam=listField(fd.get('team'));n.team=requestedTeam.slice(0,6);const pcSpecies=new Set((n.pcPokemon||[]).map(p=>speciesKey(p.species||p.name)));const overflow=requestedTeam.slice(6).filter(name=>{const key=speciesKey(name);if(pcSpecies.has(key))return false;pcSpecies.add(key);return true;});n.pcPokemon=[...(n.pcPokemon||[]),...parsePcPokemonInput(overflow.join(', '),n.id,[])].filter(record=>!n.team.some(name=>speciesKey(name)===speciesKey(record.species||record.name)));n.teamUserEdited=true;n.teamLevels=n.team.map(name=>{const i=previousTeam.findIndex((p,index)=>p.toLowerCase()===name.toLowerCase()&&!usedPrevious.has(index));if(i>=0){usedPrevious.add(i);return previousLevels[i]||5}return 5});n.teamPokemon=n.team.map((name,index)=>{const i=previousTeam.findIndex((p,oldIndex)=>p.toLowerCase()===name.toLowerCase()&&oldIndex===index);const fallback=previousTeam.findIndex((p,oldIndex)=>p.toLowerCase()===name.toLowerCase()&&!usedPrevious.has(oldIndex));const oldIndex=i>=0?i:fallback;if(oldIndex>=0&&previousPokemon[oldIndex])return {...clonePokemonData(previousPokemon[oldIndex]),species:name,level:n.teamLevels[index]};return makeSimulatedPokemonData(n.id,name,index,n.teamLevels[index])});const heldItemRows=parseHeldItemLines(fd.get('teamHeldItems'));n.teamPokemon=n.teamPokemon.map((record,index)=>{const key=String(n.team[index]||'').toLowerCase();return {...record,heldItem:heldItemRows.has(key)?heldItemRows.get(key):(record.heldItem||'')}});const moveRows=new Map(String(fd.get('teamMoves')||'').split(/\r?\n/).map(line=>{const split=line.indexOf(':');if(split<0)return null;const key=line.slice(0,split).trim().toLowerCase(),moves=line.slice(split+1).split(',').map(x=>x.trim()).filter(Boolean).slice(0,4);return key? [key,moves]:null;}).filter(Boolean));n.teamMoves=n.team.map(name=>{const row=moveRows.get(name.toLowerCase());if(row)return [...row];const i=previousTeam.indexOf(name);return i>=0&&previousMoves[i]?.length?[...previousMoves[i]]:defaultMovesForSpecies(name,n.teamLevels[n.team.indexOf(name)]||5)});if(previousFollowerName){const nextFollowerIndex=n.team.findIndex(name=>heartGoldFollowerKey(name)===heartGoldFollowerKey(previousFollowerName));n.followingPokemonIndex=nextFollowerIndex>=0?nextFollowerIndex:null}else if(activeNpcFollowerIndex(n)>=n.team.length)n.followingPokemonIndex=null;n.followerHistory=[];n.followerPosition=null;n.teamSource='User-edited party';n.teamNote='Party edited by the world owner.';n.badges=listField(fd.get('badges')).map(resolveBadgeSelection).filter(Boolean);n.badgesEdited=true;n.items=listField(fd.get('items'));n.isTrainer=n.team.length>0||n.badges.length>0||/trainer|gym|elite|leader/i.test(n.occupation);n.stats.mood=clamp(fd.get('mood'),0,100);n.stats.energy=clamp(fd.get('energy'),0,100);n.ai=fd.get('ai')==='on';state.selectedId=n.id;closeModal();render();persist();toast(`${n.name}'s profile updated.`)}
  if(form.id==='memory-form'){const n=state.npcs.find(x=>x.id===form.dataset.personId);if(n){n.memories.push(formDataText(form,'memory'));n.memories=n.memories.slice(-24);addFeed('✎',`<strong>${esc(n.name)}</strong> added a new memory to their journal.`);closeModal();render();persist();toast('Memory saved to this world.')}}
  if(form.id==='ask-form')await askResident(form);
 }
