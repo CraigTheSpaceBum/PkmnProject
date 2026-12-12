@@ -1052,6 +1052,148 @@ function findWalkableTile(layout,x,y,occupied=new Set(),npc=null){
  for(const cell of cells){const key=`${cell[0]},${cell[1]}`;if(occupied.has(key)||!isWalkableForNpc(layout,cell[0],cell[1],npc))continue;const score=Math.abs(cell[0]-x)+Math.abs(cell[1]-y);if(score<bestScore){best=cell;bestScore=score;if(score===0)break}}
  return best;
 }
+
+function npcHasTeleport(npc){
+ const isTeleport=move=>String(typeof move==='string'?move:move?.name||'').replace(/[^a-z]/gi,'').toLowerCase()==='teleport';
+ const partyMoves=(npc?.teamMoves||[]).flatMap(moves=>Array.isArray(moves)?moves:[]);
+ const pokemonMoves=(npc?.teamPokemon||[]).flatMap(pokemon=>Array.isArray(pokemon?.moves)?pokemon.moves:[]);
+ const sourceParty=npc?.teamUserEdited?[]:(npc?.source?.trainerParty||[]);
+ return [...partyMoves,...pokemonMoves,...sourceParty.flatMap(pokemon=>Array.isArray(pokemon?.moves)?pokemon.moves:[])].some(isTeleport);
+}
+function travelMapIsOutdoor(map){return ['MAP_TYPE_TOWN','MAP_TYPE_ROUTE','MAP_TYPE_OCEAN_ROUTE'].includes(String(map?.mapType||''))}
+function gridTilePath(layout,start,goal,npc=null,unrestricted=false){
+ if(!layout||!start||!goal)return null;
+ const width=Number(layout.width),height=Number(layout.height);
+ if(!Number.isInteger(width)||!Number.isInteger(height)||width<1||height<1)return null;
+ const allowed=(x,y)=>x>=0&&y>=0&&x<width&&y<height&&(unrestricted||!layout.walkableSet||isWalkableForNpc(layout,x,y,npc));
+ let sx=Number(start.x),sy=Number(start.y),gx=Number(goal.x),gy=Number(goal.y);
+ if(![sx,sy,gx,gy].every(Number.isInteger))return null;
+ if(!allowed(gx,gy)){const p=unrestricted?null:findWalkableTile(layout,gx,gy,new Set(),npc);if(!p)return null;gx=p[0];gy=p[1]}
+ if(!allowed(sx,sy)){const p=unrestricted?null:findWalkableTile(layout,sx,sy,new Set(),npc);if(!p)return null;sx=p[0];sy=p[1]}
+ const startKey=sx+','+sy,goalKey=gx+','+gy;if(startKey===goalKey)return [{x:sx,y:sy}];
+ const queue=[[sx,sy]],previous=new Map([[startKey,null]]),directions=[[0,-1,'north'],[1,0,'east'],[0,1,'south'],[-1,0,'west']];let found=false;
+ for(let head=0;head<queue.length&&!found;head++){const [x,y]=queue[head];for(const [dx,dy,dir] of directions){const nx=x+dx,ny=y+dy,key=nx+','+ny;if(previous.has(key)||!allowed(nx,ny))continue;previous.set(key,{from:x+','+y,dir});queue.push([nx,ny]);if(key===goalKey){found=true;break}}}
+ if(!found)return null;
+ const path=[];let key=goalKey;while(key){const [x,y]=key.split(',').map(Number),r=previous.get(key);path.push({x,y,dir:r?.dir||''});key=r?.from||null}return path.reverse();
+}
+const FIRE_RED_ROUTE_EDGE_CACHE=new Map();
+function fireRedConnectionPair(fromMap,toMap,connection,npc){
+ const cacheKey=[fromMap?.name||fromMap?.displayName,toMap?.name||toMap?.displayName,connection.direction,connection.offset,npcCanSurf(npc)?'surf':'walk'].join(':');
+ if(FIRE_RED_ROUTE_EDGE_CACHE.has(cacheKey))return FIRE_RED_ROUTE_EDGE_CACHE.get(cacheKey);
+ const a=catalog.worldLayouts?.[fromMap?.layout],b=catalog.worldLayouts?.[toMap?.layout];
+ if(!a||!b)return null;
+ const dir=String(connection.direction||'').toLowerCase(),offset=Number(connection.offset)||0,opposite={up:'down',down:'up',left:'right',right:'left'}[dir];if(!opposite)return null;
+ const depth=(p,side,l)=>side==='up'?p[1]:side==='down'?l.height-1-p[1]:side==='left'?p[0]:l.width-1-p[0];
+ const sources=(a.walkableCells||[]).filter(p=>depth(p,dir,a)<=8&&isWalkableForNpc(a,p[0],p[1],npc));
+ const targets=(b.walkableCells||[]).filter(p=>depth(p,opposite,b)<=8&&isWalkableForNpc(b,p[0],p[1],npc));
+ let best=null,bestScore=Infinity;
+ for(const p of sources)for(const q of targets){
+  const align=dir==='up'||dir==='down'?Math.abs(p[0]-(q[0]+offset)):Math.abs(p[1]-(q[1]+offset));
+  const score=depth(p,dir,a)*4+depth(q,opposite,b)*4+align*2;
+  if(score<bestScore){bestScore=score;best={from:{x:p[0],y:p[1]},to:{x:q[0],y:q[1]},direction:dir}}
+  if(score===0){FIRE_RED_ROUTE_EDGE_CACHE.set(cacheKey,best);return best}
+ }
+ FIRE_RED_ROUTE_EDGE_CACHE.set(cacheKey,best);return best;
+}
+function findFireRedMapRoute(startName,destinationName,npc){
+ if(startName===destinationName)return [];
+ if(!catalog.worldMaps?.[destinationName])return null;
+ const queue=[startName],previous=new Map([[startName,null]]);let found=false;
+ for(let head=0;head<queue.length&&!found;head++){
+  const name=queue[head],map=catalog.worldMaps?.[name];if(!map||!travelMapIsOutdoor(map))continue;
+  for(const connection of map.connections||[]){
+   const targetName=String(connection.targetMap||''),target=catalog.worldMaps?.[targetName];
+   if(!target||previous.has(targetName)||!travelMapIsOutdoor(target))continue;
+   const pair=fireRedConnectionPair(map,target,connection,npc);if(!pair)continue;
+   previous.set(targetName,{fromMap:name,pair});queue.push(targetName);
+   if(targetName===destinationName){found=true;break}
+  }
+ }
+ if(!found)return null;
+ const edges=[];let cursor=destinationName;
+ while(cursor!==startName){const step=previous.get(cursor);if(!step)return null;edges.push({fromMap:step.fromMap,toMap:cursor,fromTile:step.pair.from,toTile:step.pair.to,direction:step.pair.direction});cursor=step.fromMap}
+ return edges.reverse();
+}
+function buildFireRedTravelPath(npc,destinationName){
+ const targetMap=catalog.worldMaps?.[destinationName],targetLayout=targetMap&&catalog.worldLayouts?.[targetMap.layout];if(!targetMap||!targetLayout)return null;
+ let mapName=npc.currentMap||npc.source?.map||TOWN_MAPS[npc.currentLocation]?.mapId||TOWN_MAPS[npc.home]?.mapId||'';
+ let map=catalog.worldMaps?.[mapName],layout=map&&catalog.worldLayouts?.[map.layout];if(!map||!layout)return null;
+ let position=mapPosition(npc,mapName,layout,new Set());const path=[];
+ const append=(id,points)=>{if(points?.length>1)points.slice(1).forEach(p=>path.push({map:id,x:p.x,y:p.y,dir:p.dir||''}))};
+ if(!travelMapIsOutdoor(map)){
+  let best=null;
+  for(const warp of map.warps||[]){
+   const exitMapName=String(warp.targetMap||''),exitMap=catalog.worldMaps?.[exitMapName],exitLayout=exitMap&&catalog.worldLayouts?.[exitMap.layout];
+   if(!exitMap||!exitLayout||!travelMapIsOutdoor(exitMap))continue;
+   const reverse=exitMap.warps?.[Number(warp.targetWarp)||0];
+   const exit=findWalkableTile(layout,Number(warp.x),Number(warp.y),new Set(),npc);
+   const arrival=reverse?findWalkableTile(exitLayout,Number(reverse.x),Number(reverse.y),new Set(),npc):findWalkableTile(exitLayout,exitLayout.width/2,exitLayout.height/2,new Set(),npc);
+   if(!exit||!arrival)continue;
+   const segment=gridTilePath(layout,position,{x:exit[0],y:exit[1]},npc);
+   if(segment&&(!best||segment.length<best.segment.length))best={exitMapName,exitMap,exitLayout,arrival,segment};
+  }
+  if(!best)return null;
+  append(mapName,best.segment);path.push({map:best.exitMapName,x:best.arrival[0],y:best.arrival[1],dir:'south'});
+  mapName=best.exitMapName;map=best.exitMap;layout=best.exitLayout;position={x:best.arrival[0],y:best.arrival[1]};
+ }
+ const route=findFireRedMapRoute(mapName,destinationName,npc);if(route===null)return null;
+ for(const edge of route){
+  const segment=gridTilePath(layout,position,edge.fromTile,npc);if(!segment)return null;append(mapName,segment);
+  path.push({map:edge.toMap,x:edge.toTile.x,y:edge.toTile.y,dir:edge.direction});
+  mapName=edge.toMap;map=catalog.worldMaps[mapName];layout=catalog.worldLayouts[map.layout];position=edge.toTile;
+ }
+ const goal=findWalkableTile(targetLayout,Math.floor(targetLayout.width/2),Math.floor(targetLayout.height/2),new Set(),npc);if(!goal)return null;
+ const final=gridTilePath(targetLayout,position,{x:goal[0],y:goal[1]},npc);if(!final)return null;append(destinationName,final);
+ return path;
+}
+function travelLocationForMap(npc,mapName){return String(npc?.currentRegion||'').toLowerCase()==='hoenn'?hoennMapDisplayName(mapName):(catalog.worldMaps?.[mapName]?.displayName||mapName)}
+function startNpcTravel(npc,destination,region){
+ const destinationRegion=region==='hoenn'?'hoenn':'kanto';
+ const destinationMap=destinationRegion==='hoenn'?(catalog.emeraldPlaces||[]).find(p=>p.game==='emerald'&&p.name===destination&&!String(p.id).includes('_'))?.id||(destination==='Battle Frontier'?'BattleFrontier_OutsideWest':''):(TOWN_MAPS[destination]?.mapId||'');
+ if(!destinationMap)return false;
+ if(npcHasTeleport(npc)){
+  npc.travelPath=[];npc.travelGoal=null;npc.travelPlanning=false;npc.currentRegion=destinationRegion;npc.currentLocation=destination;npc.currentMap=destinationMap;npc.mapPosition=null;npc.patrolOrigin=null;npc.isWalking=false;
+  npc.memories=[...(npc.memories||[]),'Used Pokémon Teleport to travel to '+destination+'.'].slice(-24);
+  addFeed('✦','<strong>'+esc(npc.name)+'</strong> used Teleport to reach '+esc(destination)+'.');return true;
+ }
+ if(destinationRegion!==(npc.currentRegion||(String(npc.game||'').toLowerCase()==='emerald'?'hoenn':'kanto')))return false;
+ if(destinationRegion==='hoenn'){
+  if(npc.travelPlanning)return false;npc.travelPlanning=true;
+  buildHoennTravelPath(npc,destinationMap).then(path=>{
+   const current=state?.npcs?.find(person=>String(person.id)===String(npc.id));if(!current)return;
+   current.travelPlanning=false;
+   if(!Array.isArray(path)){current.travelRetryAt=state.minute+180;queuePersist();return}
+   current.travelGoal={region:'hoenn',location:destination,mapId:destinationMap};current.travelPath=path;current.travelRetryAt=0;queuePersist();
+   if(!path.length){current.currentRegion='hoenn';current.currentLocation=destination;current.travelGoal=null}
+  }).catch(error=>{console.warn('Could not plan Emerald NPC travel',npc.name,error);npc.travelPlanning=false;npc.travelRetryAt=state.minute+180;queuePersist()});
+  return true;
+ }
+ if(npc.travelPlanning)return false;
+ const path=buildFireRedTravelPath(npc,destinationMap);if(!Array.isArray(path))return false;
+ npc.travelGoal={region:'kanto',location:destination,mapId:destinationMap};npc.travelPath=path;npc.travelRetryAt=0;
+ if(!path.length){npc.currentLocation=destination;npc.travelGoal=null}return true;
+}
+function advanceNpcTravel(npc){
+ if(!Array.isArray(npc.travelPath)||!npc.travelPath.length)return {moved:false,mapChanged:false};
+ const previousMap=npc.currentMap||'',limit=state.speed>=15?4:state.speed>=5?2:1;
+ let lastMap=previousMap,lastX=Number(npc.mapPosition?.x),lastY=Number(npc.mapPosition?.y),moved=false;
+ for(let i=0;i<limit&&npc.travelPath.length;i++){
+  const next=npc.travelPath.shift();if(!next)break;
+  if(lastMap===next.map&&Number.isFinite(lastX)&&Number.isFinite(lastY)){
+   const dx=next.x-lastX,dy=next.y-lastY;if(Math.abs(dx)+Math.abs(dy)===1)npc.facingDirection=dx>0?'east':dx<0?'west':dy>0?'south':'north';
+  }else if(next.dir)npc.facingDirection=next.dir;
+  npc.currentMap=next.map;npc.currentRegion=npc.travelGoal?.region||npc.currentRegion;
+  npc.mapPosition={map:next.map,x:Number(next.x),y:Number(next.y)};npc.patrolOrigin={map:next.map,x:Number(next.x),y:Number(next.y)};
+  npc.currentLocation=travelLocationForMap(npc,next.map);npc.isWalking=true;moved=true;lastX=Number(next.x);lastY=Number(next.y);lastMap=next.map;
+ }
+ if(!npc.travelPath.length&&npc.travelGoal){
+  const goal=npc.travelGoal;npc.currentRegion=goal.region;npc.currentLocation=goal.location;npc.currentMap=goal.mapId;
+  npc.travelGoal=null;npc.travelPlanning=false;npc.patrolOrigin=npc.mapPosition?{...npc.mapPosition}:null;
+  npc.memories=[...(npc.memories||[]),'Arrived in '+goal.location+'.'].slice(-24);addFeed('⌖','<strong>'+esc(npc.name)+'</strong> arrived in '+esc(goal.location)+'.');
+ }
+ return {moved,mapChanged:previousMap!==lastMap};
+}
+
 function mapPosition(npc,mapName,layout,occupied=new Set()){
  let pos=npc.mapPosition;
  if(pos?.map===mapName&&isWalkableForNpc(layout,Number(pos.x),Number(pos.y),npc)&&!occupied.has(`${pos.x},${pos.y}`)){
@@ -1236,6 +1378,7 @@ function wanderWorldMapResidentsOnMap(mapName){
  const vectors={north:{x:0,y:-1,dir:'north'},east:{x:1,y:0,dir:'east'},south:{x:0,y:1,dir:'south'},west:{x:-1,y:0,dir:'west'}},lookOrder=['north','east','south','west'];
  residents.forEach(n=>{
   const pos=n.mapPosition;if(!pos)return;
+  if(n.travelPath?.length){n.isWalking=false;return}
   const seed=hash(n.id+':'+state.day+':'+state.minute+':walk'),policy=fireRedMovementPolicy(n);
   if(policy.lookAround){
    if(seed%5===0){
@@ -1277,11 +1420,72 @@ function hoennMapPosition(npc,mapId,width,height,occupied=new Set()){
  npc.currentMap=mapId;npc.mapPosition={map:mapId,x,y};npc.patrolOrigin={map:mapId,x,y};npc.isWalking=false;
  npc.facingDirection=fireRedInitialFacing(npc,npc.facingDirection||'south');occupied.add(x+','+y);return npc.mapPosition;
 }
+
+function hoennConnectionPair(fromRecord,toRecord,connection){
+ const dir=String(connection.direction||'').toLowerCase(),offset=Number(connection.offset)||0;let from,to;
+ if(dir==='up'){to={x:Math.max(0,Math.min(toRecord.width-1,Math.floor(toRecord.width/2))),y:toRecord.height-1};from={x:Math.max(0,Math.min(fromRecord.width-1,to.x+offset)),y:0}}
+ else if(dir==='down'){to={x:Math.max(0,Math.min(toRecord.width-1,Math.floor(toRecord.width/2))),y:0};from={x:Math.max(0,Math.min(fromRecord.width-1,to.x+offset)),y:fromRecord.height-1}}
+ else if(dir==='left'){to={x:toRecord.width-1,y:Math.max(0,Math.min(toRecord.height-1,Math.floor(toRecord.height/2)))};from={x:0,y:Math.max(0,Math.min(fromRecord.height-1,to.y+offset))}}
+ else if(dir==='right'){to={x:0,y:Math.max(0,Math.min(toRecord.height-1,Math.floor(toRecord.height/2)))};from={x:fromRecord.width-1,y:Math.max(0,Math.min(fromRecord.height-1,to.y+offset))}}
+ else return null;
+ return {from,to,direction:dir};
+}
+function findHoennMapRoute(records,startId,destinationId){
+ const byKey=new Map(records.map(record=>[normalizeHoennMapKey(record.id),record]));
+ const start=byKey.get(normalizeHoennMapKey(startId)),destination=byKey.get(normalizeHoennMapKey(destinationId));
+ if(!start||!destination)return null;if(start.id===destination.id)return [];
+ const queue=[start],previous=new Map([[start.id,null]]);let found=false;
+ for(let head=0;head<queue.length&&!found;head++){const record=queue[head];for(const connection of record.map.connections||[]){
+  const target=byKey.get(normalizeHoennMapKey(connection.map));if(!target||previous.has(target.id))continue;
+  const pair=hoennConnectionPair(record,target,connection);if(!pair)continue;
+  previous.set(target.id,{from:record.id,pair});queue.push(target);if(target.id===destination.id){found=true;break}
+ }}
+ if(!found)return null;const edges=[];let cursor=destination.id;
+ while(cursor!==start.id){const step=previous.get(cursor);if(!step)return null;edges.push({fromMap:step.from,toMap:cursor,fromTile:step.pair.from,toTile:step.pair.to,direction:step.pair.direction});cursor=step.from}
+ return edges.reverse();
+}
+async function buildHoennTravelPath(npc,destinationMapId){
+ const groups=await hoennMapGroupsPromise,layoutIndex=await hoennLayoutsPromise;
+ const names=[...new Set([...(groups?.connections_include_order||[]),...(groups?.gMapGroup_TownsAndRoutes||[])])];
+ const resolveName=value=>names.find(name=>normalizeHoennMapKey(name)===normalizeHoennMapKey(value))||String(value||'').replace(/^MAP_/i,'');
+ getHoennConnectedLayout('LittlerootTown');
+ const composite=await hoennCompositeLayoutPromiseCache.get('LittlerootTown');
+ if(!composite?.maps?.length)return null;const records=composite.maps,path=[];
+ let mapId=resolveName(npc.currentMap||npc.source?.map||''),record=records.find(item=>normalizeHoennMapKey(item.id)===normalizeHoennMapKey(mapId));
+ const append=(id,points)=>{if(points?.length>1)points.slice(1).forEach(p=>path.push({map:id,x:p.x,y:p.y,dir:p.dir||''}))};
+ const positionFor=(id,w,h)=>npc.mapPosition?.map===id?{x:Number(npc.mapPosition.x),y:Number(npc.mapPosition.y)}:npc.source?.map===id?{x:Number(npc.source.x),y:Number(npc.source.y)}:{x:Math.floor(w/2),y:Math.floor(h/2)};
+ if(!record){
+  const sourceMap=await loadHoennMapJson(mapId).catch(()=>null);if(!sourceMap)return null;
+  const layoutById=new Map((layoutIndex.layouts||[]).map(layout=>[layout.id,layout])),sourceLayout=layoutById.get(sourceMap.layout);if(!sourceLayout)return null;
+  const start=positionFor(mapId,Number(sourceLayout.width),Number(sourceLayout.height)),exits=[];
+  for(const warp of sourceMap.warp_events||[]){
+   const targetId=resolveName(warp.dest_map),target=records.find(item=>normalizeHoennMapKey(item.id)===normalizeHoennMapKey(targetId));if(!target)continue;
+   const reverse=target.map.warp_events?.[Number(warp.dest_warp_id)||0],arrival=reverse?{x:Number(reverse.x),y:Number(reverse.y)}:{x:Math.floor(target.width/2),y:Math.floor(target.height/2)};
+   const segment=gridTilePath(sourceLayout,start,{x:Number(warp.x),y:Number(warp.y)},null,true);
+   if(segment)exits.push({target,arrival,segment});
+  }
+  if(!exits.length)return null;exits.sort((a,b)=>a.segment.length-b.segment.length);
+  const exit=exits[0];append(mapId,exit.segment);path.push({map:exit.target.id,x:exit.arrival.x,y:exit.arrival.y,dir:'south'});
+  record=exit.target;mapId=record.id;
+ }
+ const destination=records.find(item=>normalizeHoennMapKey(item.id)===normalizeHoennMapKey(destinationMapId));if(!destination)return null;
+ const route=findHoennMapRoute(records,mapId,destination.id);if(route===null)return null;
+ let position=path.length?{x:path[path.length-1].x,y:path[path.length-1].y}:positionFor(mapId,record.width,record.height);
+ for(const edge of route){
+  const from=records.find(item=>item.id===edge.fromMap),to=records.find(item=>item.id===edge.toMap);
+  const segment=gridTilePath({width:from.width,height:from.height},position,edge.fromTile,null,true);if(!segment)return null;
+  append(from.id,segment);path.push({map:to.id,x:edge.toTile.x,y:edge.toTile.y,dir:edge.direction});record=to;mapId=to.id;position=edge.toTile;
+ }
+ const goal={x:Math.floor(destination.width/2),y:Math.floor(destination.height/2)};
+ const final=gridTilePath({width:destination.width,height:destination.height},position,goal,null,true);if(!final)return null;append(destination.id,final);
+ return path;
+}
+
 function updateHoennNpcSpritePositions(){
  if(currentView!=='hoenn')return;
  root.querySelectorAll('.hoenn-map-tile[data-world-map-id]').forEach(stage=>{
   const mapId=stage.dataset.worldMapId,width=Number(stage.dataset.mapWidth)||Math.round(parseFloat(stage.style.width)/32)||24,height=Number(stage.dataset.mapHeight)||Math.round(parseFloat(stage.style.height)/32)||18;
-  const residents=state.npcs.filter(n=>n.source?.map===mapId),occupied=new Set();
+  const residents=state.npcs.filter(n=>(n.currentMap||n.source?.map)===mapId),occupied=new Set();
   residents.forEach(n=>hoennMapPosition(n,mapId,width,height,occupied));
   const byId=new Map(residents.map(n=>[String(n.id),n]));
   stage.querySelectorAll('.world-overworld-npc').forEach(el=>{
@@ -1299,10 +1503,11 @@ function wanderHoennResidents(){
  const vectors={north:{x:0,y:-1,dir:'north'},east:{x:1,y:0,dir:'east'},south:{x:0,y:1,dir:'south'},west:{x:-1,y:0,dir:'west'}},lookOrder=['north','east','south','west'];
  stages.forEach(stage=>{
   const mapId=stage.dataset.worldMapId,width=Number(stage.dataset.mapWidth)||Math.round(parseFloat(stage.style.width)/32)||24,height=Number(stage.dataset.mapHeight)||Math.round(parseFloat(stage.style.height)/32)||18;
-  const residents=state.npcs.filter(n=>n.source?.map===mapId).sort((a,b)=>String(a.id).localeCompare(String(b.id))),occupied=new Set();
+  const residents=state.npcs.filter(n=>(n.currentMap||n.source?.map)===mapId).sort((a,b)=>String(a.id).localeCompare(String(b.id))),occupied=new Set();
   residents.forEach(n=>{const p=hoennMapPosition(n,mapId,width,height,occupied);occupied.add(p.x+','+p.y)});
   residents.forEach(n=>{
    const pos=n.mapPosition;if(!pos)return;
+   if(n.travelPath?.length){n.isWalking=false;return}
    const seed=hash(n.id+':'+state.day+':'+state.minute+':emerald-walk'),policy=fireRedMovementPolicy(n);
    if(policy.lookAround){if(seed%5===0){const options=policy.faceDirections?.length?policy.faceDirections:lookOrder;if(policy.rotate){const at=Math.max(0,lookOrder.indexOf(n.facingDirection||'south')),step=policy.type==='ROTATE_COUNTERCLOCKWISE'?-1:1;n.facingDirection=lookOrder[(at+step+lookOrder.length)%lookOrder.length]}else if(options.length)n.facingDirection=options[(Math.floor(state.minute/15)+seed%options.length)%options.length]}n.isWalking=false;return}
    if(policy.stationary){n.isWalking=false;return}
@@ -1899,7 +2104,7 @@ function renderHoennScene(){
  const outdoor=sectionPlaces.find(p=>HOENN_OUTDOOR_MAPS.has(p.id))||sectionPlaces.find(p=>!p.id.includes('_'))||sectionPlaces[0]||place;
  const selectedRecord=composite.maps.find(record=>record.id===mapId)||composite.maps[0],map=selectedRecord.map;
  const isInterior=!['MAP_TYPE_TOWN','MAP_TYPE_CITY','MAP_TYPE_ROUTE'].includes(String(map.map_type||''))&&!HOENN_OUTDOOR_MAPS.has(mapId);
- const residents=state.npcs.filter(n=>n.source?.map===mapId).sort((a,b)=>String(a.id).localeCompare(String(b.id))),selected=residents.find(n=>n.id===state.selectedId)||residents[0];
+ const residents=state.npcs.filter(n=>(n.currentMap||n.source?.map)===mapId).sort((a,b)=>String(a.id).localeCompare(String(b.id))),selected=residents.find(n=>n.id===state.selectedId)||residents[0];
  const residentList=residents.length?residents.map(n=>'<button class="town-resident-row '+(n.id===state.selectedId?'selected':'')+'" data-action="inspect-person" data-id="'+esc(n.id)+'">'+face(n,'mini-portrait')+'<span><strong>'+esc(n.name)+'</strong><small>'+esc(n.occupation)+' · '+esc(n.source?.graphicsId||'Emerald resident')+'</small></span><i>↗</i></button>').join(''):'<div class="empty-state">No Emerald actors are recorded on this map.</div>';
  const mapConnections=(map.connections||[]).map(connection=>{
   const target=String(connection.map||'').replace(/^MAP_/i,'');
@@ -1910,7 +2115,7 @@ function renderHoennScene(){
  const hoennReturn=state.hoennMapReturn?'<button class="world-map-return-btn" data-action="return-hoenn-warp">← Return to '+esc(hoennMapDisplayName(state.hoennMapReturn.map))+'</button>':'';
  const biomeFor=record=>record.map.map_type==='MAP_TYPE_TOWN'||record.map.map_type==='MAP_TYPE_CITY'?'town':/Lava|Chimney/i.test(record.id)?'volcanic':'route';
  const tiles=composite.maps.map(record=>{
-  const mapResidents=state.npcs.filter(n=>n.source?.map===record.id).sort((a,b)=>String(a.id).localeCompare(String(b.id))),occupied=new Set();
+  const mapResidents=state.npcs.filter(n=>(n.currentMap||n.source?.map)===record.id).sort((a,b)=>String(a.id).localeCompare(String(b.id))),occupied=new Set();
   const marks=mapResidents.map(n=>{
    const pos=hoennMapPosition(n,record.id,record.width,record.height,occupied);
    return renderSceneNpc(n,{x:pos.x,y:pos.y},null);
@@ -2178,12 +2383,13 @@ function handleClick(e){
   const npc=state.npcs.find(n=>n.id===btn.dataset.id);if(!npc)return;
   const destination=btn.dataset.region==='hoenn'?'hoenn':'kanto',from=npc.currentRegion||(npc.game==='emerald'?'hoenn':'kanto');
   if(destination===from){toast(npc.name+' is already in '+(destination==='hoenn'?'Hoenn':'Kanto')+'.');return}
+  if(!npcHasTeleport(npc)){toast(npc.name+' needs a Pokémon that knows Teleport to travel between Kanto and Hoenn.');return}
   const location=destination==='hoenn'?'Slateport City':'Vermilion City';
-  npc.currentRegion=destination;npc.currentLocation=location;npc.currentMap=destination==='hoenn'?'SlateportCity':'VermilionCity';npc.mapPosition=null;npc.patrolOrigin=null;
-  npc.memories=[...(npc.memories||[]),'Travelled from '+(from==='hoenn'?'Hoenn':'Kanto')+' to '+(destination==='hoenn'?'Hoenn':'Kanto')+'.'].slice(-24);
+  npc.travelPath=[];npc.travelGoal=null;npc.travelPlanning=false;npc.currentRegion=destination;npc.currentLocation=location;npc.currentMap=destination==='hoenn'?'SlateportCity':'VermilionCity';npc.mapPosition=null;npc.patrolOrigin=null;npc.isWalking=false;
+  npc.memories=[...(npc.memories||[]),'Used Pokémon Teleport to travel from '+(from==='hoenn'?'Hoenn':'Kanto')+' to '+(destination==='hoenn'?'Hoenn':'Kanto')+'.'].slice(-24);
   state.selectedId=npc.id;state.overviewRegion=destination;state.selectedTown=location;currentView='overview';
-  addFeed('✈','<strong>'+esc(npc.name)+'</strong> travelled to '+(destination==='hoenn'?'Hoenn':'Kanto')+'.');
-  closeModal();persist();render();toast(npc.name+' travelled to '+(destination==='hoenn'?'Hoenn':'Kanto')+'.');return;
+  addFeed('✦','<strong>'+esc(npc.name)+'</strong> used Teleport to reach '+(destination==='hoenn'?'Hoenn':'Kanto')+'.');
+  closeModal();persist();render();toast(npc.name+' used Teleport to travel to '+(destination==='hoenn'?'Hoenn':'Kanto')+'.');return;
  }
  if(action==='remove-person'){
   const npc=state.npcs.find(person=>person.id===btn.dataset.id);if(!npc)return;
@@ -2440,12 +2646,12 @@ function syncHoennSimulationControls(){
 }
 function advanceWorld(){
  const busyHour=Math.floor(state.minute/60)>=9&&Math.floor(state.minute/60)<17,moveCount=busyHour?5:3;
- let hourlyEvent=false;
+ let hourlyEvent=false,travelMapChanged=false,sceneRendered=false;
+ state.npcs.forEach(npc=>{const result=advanceNpcTravel(npc);if(result.mapChanged)travelMapChanged=true});
  for(let i=0;i<moveCount;i++){
   const n=state.npcs[(state.seed+state.day*47+state.minute*13+i*29)%state.npcs.length];if(!n)continue;
+  if(n.travelPath?.length||n.travelGoal||n.travelPlanning||Number(n.travelRetryAt||0)>state.minute)continue;
   const region=n.currentRegion||(n.game==='emerald'?'hoenn':'kanto'),pool=region==='hoenn'?HOENN_TOWNS:towns;
-  const sourceMappedEmerald=region==='hoenn'&&String(n.game||n.source?.game||'').toLowerCase().includes('emerald')&&!!n.source?.map;
-  if(sourceMappedEmerald&&n.currentMap!==n.source.map){n.currentMap=n.source.map;n.mapPosition=null}
   const homeRegion=n.homeRegion||(n.game==='emerald'?'hoenn':'kanto'),workRegion=n.workRegion||homeRegion;
   const localHome=homeRegion===region?n.home:(region==='hoenn'?'Slateport City':'Vermilion City'),localWork=workRegion===region?n.workLocation:localHome;
   let next;
@@ -2453,19 +2659,17 @@ function advanceWorld(){
   else if(busyHour&&n.occupation!=='Trainer')next=localWork||localHome||pool[0];
   else if(n.isTrainer&&Math.floor(state.minute/60)>=15)next=choose(pool,hash(n.id+state.minute+state.day));
   else next=choose(pool,hash(n.name+state.minute+n.family));
-  if(next!==n.currentLocation&&hash(n.id+state.minute)%4===0){
-   n.currentLocation=next;
-   if(region==='hoenn'){
-    const isSourceMappedEmerald=sourceMappedEmerald;
-    if(!isSourceMappedEmerald){
-     const p=catalog.emeraldPlaces.find(p=>p.game==='emerald'&&p.name===next&&!p.id.includes('_'));if(p)n.currentMap=p.id;
-     n.mapPosition=null;
-    }else if(n.currentMap!==n.source.map){n.currentMap=n.source.map;n.mapPosition=null}
-   }else if(TOWN_MAPS[next]){n.currentMap=TOWN_MAPS[next].mapId;n.mapPosition=null}else n.mapPosition=null;
+  if(next&&next!==n.currentLocation&&hash(n.id+state.minute)%4===0){
+   const started=startNpcTravel(n,next,region);if(started&&npcHasTeleport(n))travelMapChanged=true;
+   if(!started)n.travelRetryAt=state.minute+180;
    if(hash(n.id+state.minute)%3===0){n.stats.social=Math.min(100,n.stats.social+1);n.stats.energy=Math.max(8,n.stats.energy-1)}
   }
  }
- if(currentView==='town'){wanderWorldMapResidents();updateWorldMapSpritePositions()}else if(currentView==='hoenn'){wanderHoennResidents()}
+ if(currentView==='town'||currentView==='hoenn'){
+  if(travelMapChanged){render();sceneRendered=true}
+  else if(currentView==='town'){wanderWorldMapResidents();updateWorldMapSpritePositions()}
+  else wanderHoennResidents();
+ }
  const resident=state.npcs[(state.seed+state.day*31+state.minute*11)%state.npcs.length];
  if(resident&&state.minute%60===0){
   hourlyEvent=true;const activity=actionFor(resident);
@@ -2474,7 +2678,7 @@ function advanceWorld(){
   resident.memories=resident.memories.slice(-24);addFeed(resident.isTrainer?'✳':'♧','<strong>'+esc(resident.name)+'</strong> is '+activity.toLowerCase()+' in '+esc(resident.currentLocation)+'.');
  }
  state.feed=state.feed.slice(0,40);
- if(currentView==='overview'||currentView==='people'||(currentView==='town'&&hourlyEvent))render();
+ if(!sceneRendered&&(currentView==='overview'||currentView==='people'||((currentView==='town'||currentView==='hoenn')&&hourlyEvent)))render();
  queuePersist();
 }
 function renderClock(){const mapClock=root.querySelector('#world-map-clock');if(mapClock)mapClock.textContent=`DAY ${String(state.day).padStart(2,'0')} · ${formatClock(state.minute)}`;document.querySelector('#footer-clock').textContent=`DAY ${String(state.day).padStart(2,'0')} · ${formatClock(state.minute)}`;const crumb=document.querySelector('#crumb-current');if(currentView==='overview')crumb.textContent=`DAY ${String(state.day).padStart(2,'0')} · ${formatClock(state.minute).toUpperCase()}`;else if(currentView==='hoenn')crumb.textContent=`${(catalog.emeraldPlaces.find(p=>p.id===state.selectedHoennMap)?.name||'HOENN').toUpperCase()} · OVERWORLD`;else if(currentView==='town')crumb.textContent=`${(catalog.worldMaps?.[sceneMapName()]?.displayName||state.selectedTown).toUpperCase()} · OVERWORLD`}
