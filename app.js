@@ -1063,8 +1063,9 @@ function npcSpritePose(npc,avatar){
  const idleIndex={south:0,north:1,west:2,east:2}[facing];
  const walkingFrames={south:[3,4],north:[5,6],west:[7,8],east:[7,8]}[facing];
  const clamp=index=>Math.min(count-1,Math.max(0,index));
+ const idleFrameIndex=clamp(idleIndex);
  const pct=index=>`${(clamp(index)/Math.max(1,count-1))*100}%`;
- return {frame,count,facing,idleIndex,idlePosition:pct(idleIndex),walkFrameA:pct(walkingFrames[0]),walkFrameB:pct(walkingFrames[1]),flip:facing==='east'?-1:1};
+ return {frame,count,facing,idleIndex:idleFrameIndex,idlePosition:pct(idleFrameIndex),walkFrameA:pct(walkingFrames[0]),walkFrameB:pct(walkingFrames[1]),flip:facing==='east'?-1:1};
 }
 function npcSpritePoseVars(npc,avatar){
  const pose=npcSpritePose(npc,avatar);
