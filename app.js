@@ -973,7 +973,8 @@ function renderMap(){
  const mapAsset=regionOptions[activeRegion];
  // Each FireRed region uses the same 240 × 160 coordinate space. Render one
  // selected region at a time and scale its markers against that image.
- const layout={x:122.5,y:58,w:675,h:450};
+ // Zoom Kanto to the full map window; route and town pins share this layout.
+ const layout=activeRegion==='kanto'?{x:0,y:-46.6667,w:920,h:613.3333}:{x:122.5,y:58,w:675,h:450};
  const mapPins={'Pallet Town':{x:67.55,y:123.55},'Viridian City':{x:67.55,y:99.55},'Pewter City':{x:67.55,y:67.55},'Cerulean City':{x:147.55,y:59.55},'Vermilion City':{x:147.55,y:107.55},'Lavender Town':{x:179.55,y:83.55},'Celadon City':{x:123.55,y:83.55},'Saffron City':{x:147.55,y:83.55},'Fuchsia City':{x:131.55,y:131.55},'Cinnabar Island':{x:67.55,y:147.55},'Indigo Plateau':{x:51.55,y:59.55},'One Island':{x:43.55,y:99.55},'Two Island':{x:107.55,y:107.55},'Three Island':{x:179.55,y:131.55},'Four Island':{x:59.55,y:67.55},'Five Island':{x:163.55,y:123.55},'Six Island':{x:171.55,y:75.55},'Seven Island':{x:75.55,y:99.55}};
  const places=towns.map((name,index)=>{
   const section=catalog.mapSections?.[sectionFor(name)];
