@@ -917,7 +917,7 @@ function auditNpcOverworldSprites(){
   if(el.dataset.spriteProbe)return;
   el.dataset.spriteProbe='1';
   const raw=el.style.getPropertyValue('--sprite')||getComputedStyle(el).backgroundImage||'';
-  const match=raw.match(/url\\(["']?(.*?)["']?\\)/);if(!match?.[1])return;
+  const match=raw.match(/url\(["']?(.*?)["']?\)/);if(!match?.[1])return;
   if(match[1].includes('pokeemerald/graphics/object_events/'))makeEmeraldSpriteTransparent(match[1]).then(url=>{if(el.isConnected)el.style.setProperty('--sprite',`url("${url}")`)});
   const npcId=el.closest('[data-id]')?.dataset.id||'';
   const npc=state.npcs.find(item=>String(item.id)===String(npcId));
