@@ -1972,7 +1972,7 @@ function ensureLegendaryRecords(){
  const saved=Array.isArray(state.legendaryRecords)?state.legendaryRecords:[];
  const byDex=new Map(saved.map(record=>[Number(record.dex),record]));
  const defaults=LEGENDARY_POKEMON_INDEX.flatMap(group=>group.dex.map(dex=>{
-  const species=catalog?.species?.find(item=>Number(item.pokedex?.nationalDex||item.dex)===dex),existing=byDex.get(dex)||{};
+  const species=legendarySpeciesForDex(dex),existing=byDex.get(dex)||{};
   const name=species?.name||'Pokémon #'+dex,region=LEGENDARY_REGION_FOR_DEX(dex);
   const record={dex,name,classification:group.classification,region,location:LEGENDARY_DEFAULT_LOCATIONS[dex]||'Not recorded yet',status:'Not caught',sightings:0,lastSeen:'',notes:'',thoughts:'',caughtByTrainer:'',...existing,dex,name,classification:group.classification,region};
   if(record.status==='Untracked')record.status='Not caught';
@@ -1988,7 +1988,7 @@ function legendaryRecordForDex(dex){
 }
 function renderLegendaryPokemon(){
  const records=ensureLegendaryRecords()||[],q=searchTerm.toLowerCase();
- const list=records.filter(record=>(legendaryFilter==='All'||record.classification===legendaryFilter)&&(!q||[record.name,record.classification,record.region,record.location,record.status,record.notes,record.thoughts].join(' ').toLowerCase().includes(q)));
+ const list=records.filter(record=>(legendaryFilter==='All'||record.classification===legendaryFilter)&&(!q||[record.name,record.classification,record.region,record.location,record.status,record.notes,record.thoughts,record.caughtByTrainer].join(' ').toLowerCase().includes(q)));
  const counts={All:records.length,Legendary:records.filter(x=>x.classification==='Legendary').length,Mythical:records.filter(x=>x.classification==='Mythical').length};
  const actions='<div class="search-wrap"><input class="search-control" data-search placeholder="Search Pokémon, region, location or notes…" value="'+esc(searchTerm)+'" /></div>';
  const filters=['All','Legendary','Mythical'].map(name=>'<button type="button" class="filter-pill '+(legendaryFilter===name?'active':'')+'" data-action="legendary-filter" data-filter="'+name+'">'+name+' <b>'+counts[name]+'</b></button>').join('');
