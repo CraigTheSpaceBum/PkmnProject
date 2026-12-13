@@ -114,10 +114,10 @@ const LEGENDARY_DEFAULT_LOCATIONS = {
 };
 const HEARTGOLD_OVERWORLD_ROOT = 'hg-engine-HeartGold-Generations-Full-Version/data/graphics/overworlds/';
 const LEGENDARY_KANTO_OVERWORLD_SPAWNS = [
- {dex:144,map:'SeafoamIslands_B4F',x:9,y:2,gfx:442},
- {dex:145,map:'PowerPlant',x:5,y:11,gfx:443},
- {dex:146,map:'MtEmber_Summit',x:9,y:6,gfx:444},
- {dex:150,map:'CeruleanCave_B1F',x:7,y:12,gfx:448}
+ {dex:144,map:'SeafoamIslands_B4F',x:9,y:2,gfx:442,level:50},
+ {dex:145,map:'PowerPlant',x:5,y:11,gfx:443,level:50},
+ {dex:146,map:'MtEmber_Summit',x:9,y:6,gfx:444,level:50},
+ {dex:150,map:'CeruleanCave_B1F',x:7,y:12,gfx:448,level:70}
 ];
 let legendaryFilter = 'All';
 const typePalette = ['#d7e5da','#e6ddc7','#ddd9eb','#eee2ce','#d6e4e2','#e7d9d0','#dce8ca'];
@@ -1965,7 +1965,28 @@ function renderInspector(n){
 function defaultMovesForSpecies(name,level=5){const species=catalog?.species?.find(x=>x.name.toLowerCase()===String(name).toLowerCase());const moves=species?.pokedex?.levelUpMoves||[];const learned=moves.filter(m=>Number(m.level||0)<=Number(level||5)).map(m=>m.name);return (learned.length?learned:moves.slice(0,4).map(m=>m.name)).slice(-4)}
 function legendarySpeciesForDex(dex){
  const number=Number(dex);
- return catalog?.species?.find(item=>Number(item.dex)===number)||catalog?.species?.find(item=>Number(item.pokedex?.nationalDex)===number)||null;
+ return catalog?.species?.find(item=>Number(item.pokedex?.nationalDex)===number)||window.PALLET_HEARTGOLD_DEX?.species?.find(item=>Number(item.pokedex?.nationalDex)===number)||catalog?.species?.find(item=>Number(item.dex)===number)||null;
+}
+function legendaryPokemonProfile(record,species){
+ const saved=record.pokemonProfile&&typeof record.pokemonProfile==='object'?record.pokemonProfile:{};
+ const encounter=LEGENDARY_KANTO_OVERWORLD_SPAWNS.find(item=>item.dex===Number(record.dex));
+ const level=clamp(saved.level??encounter?.level??50,1,100);
+ const generated=makeSimulatedPokemonData('legendary-'+record.dex,species?.name||record.name,0,level);
+ const profile={
+  ...generated,...saved,level,
+  nature:String(saved.nature||'Unknown'),
+  ability:String(saved.ability||species?.abilities?.[0]||''),
+  heldItem:String(saved.heldItem||''),
+  gender:String(saved.gender||species?.pokedex?.genderType||'Unknown'),
+  ivs:{...Object.fromEntries(GEN3_STAT_KEYS.map(key=>[key,31])),...(generated.ivs||{}),...(saved.ivs||{})},
+  evs:{...emptyGen3Values(),...(saved.evs||{})},
+  moves:Array.isArray(saved.moves)?saved.moves.slice(0,4):defaultMovesForSpecies(species?.name||record.name,level).slice(-4),
+  currentHp:saved.currentHp==null?null:clamp(saved.currentHp,0,9999)
+ };
+ while(profile.moves.length<4)profile.moves.push('');
+ if(profile.currentHp==null)profile.currentHp=calculateGen3Stats(species,level,profile).hp;
+ record.pokemonProfile=profile;
+ return profile;
 }
 function ensureLegendaryRecords(){
  if(!state)return;
@@ -1988,7 +2009,7 @@ function legendaryRecordForDex(dex){
 }
 function renderLegendaryPokemon(){
  const records=ensureLegendaryRecords()||[],q=searchTerm.toLowerCase();
- const list=records.filter(record=>(legendaryFilter==='All'||record.classification===legendaryFilter)&&(!q||[record.name,record.classification,record.region,record.location,record.status,record.notes,record.thoughts,record.caughtByTrainer].join(' ').toLowerCase().includes(q)));
+ const list=records.filter(record=>(legendaryFilter==='All'||record.classification===legendaryFilter)&&(!q||[record.name,record.classification,record.region,record.location,record.status,record.notes,record.thoughts,record.caughtByTrainer].join(' ').toLowerCase().includes(q))).sort((a,b)=>Number(a.dex)-Number(b.dex));
  const counts={All:records.length,Legendary:records.filter(x=>x.classification==='Legendary').length,Mythical:records.filter(x=>x.classification==='Mythical').length};
  const actions='<div class="search-wrap"><input class="search-control" data-search placeholder="Search Pokémon, region, location or notes…" value="'+esc(searchTerm)+'" /></div>';
  const filters=['All','Legendary','Mythical'].map(name=>'<button type="button" class="filter-pill '+(legendaryFilter===name?'active':'')+'" data-action="legendary-filter" data-filter="'+name+'">'+name+' <b>'+counts[name]+'</b></button>').join('');
