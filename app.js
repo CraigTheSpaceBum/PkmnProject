@@ -140,8 +140,16 @@ function emeraldObjectSpritePath(graphicsId){
  const miscFiles={BIRCHS_BAG:'birchs_bag.png',DEOXYS_TRIANGLE:'birth_island_stone.png',ITEM_BALL:'item_ball.png',BREAKABLE_ROCK:'breakable_rock.png',CUTTABLE_TREE:'cuttable_tree.png',MR_BRINEYS_BOAT:'mr_brineys_boat.png',SS_TIDAL:'ss_tidal.png',PUSHABLE_BOULDER:'pushable_boulder.png',SUBMARINE_SHADOW:'submarine_shadow.png',TRUCK:'truck.png',STATUE:'statue.png',FOSSIL:'fossil.png',MOVING_BOX:'moving_box.png',CABLE_CAR:'cable_car.png'};
  if(miscFiles[key])return 'pokeemerald/graphics/object_events/pics/misc/'+miscFiles[key];
  const aliases={SCIENTIST_1:'scientist_1.png',MART_EMPLOYEE:'mart_employee.png',RIVAL_BRENDAN_NORMAL:'ruby_sapphire_brendan/walking.png',RIVAL_MAY_NORMAL:'ruby_sapphire_may/walking.png',RIVAL_BRENDAN_MACH_BIKE:'brendan/mach_bike.png',RIVAL_MAY_MACH_BIKE:'may/mach_bike.png',RIVAL_BRENDAN_ACRO_BIKE:'brendan/acro_bike.png',RIVAL_MAY_ACRO_BIKE:'may/acro_bike.png',VAR_0:'ruby_sapphire_brendan/walking.png',VAR_3:'brendan/mach_bike.png',TUBER_M_SWIMMING:'tuber_m_swimming.png'};return 'pokeemerald/graphics/object_events/pics/people/'+(EMERALD_OBJECT_GRAPHIC_PATHS[key]||aliases[key]||key.toLowerCase()+'.png');
-}function npcSprite(npc){
+}const FIRERED_NAMED_OVERWORLD_SPRITES = Object.freeze({AGATHA:'agatha',LORELEI:'lorelei',BRUNO:'bruno',LANCE:'lance'});
+function npcSprite(npc){
  const avatar=String(npc?.avatar||'');
+ const game=String(npc?.game||npc?.source?.game||'').toLowerCase();
+ if(!game.includes('emerald')){
+  const graphicKey=String(npc?.source?.graphicsId||'').replace(/^OBJ_EVENT_GFX_/i,'').toUpperCase();
+  const personKey=String(npc?.name||'').split(' · ')[0].trim().toUpperCase();
+  const eliteSprite=FIRERED_NAMED_OVERWORLD_SPRITES[graphicKey]||FIRERED_NAMED_OVERWORLD_SPRITES[personKey];
+  if(eliteSprite)return 'assets/sprites/people/'+eliteSprite+'.png';
+ }
  if(avatar.startsWith('assets/sprites/emerald-people/')&&avatar.endsWith('.png'))return avatar;
  if(String(npc?.game||npc?.source?.game||'').toLowerCase().includes('emerald')){
   const graphicKey=String(npc?.source?.graphicsId||'').replace(/^OBJ_EVENT_GFX_/i,'').toUpperCase();
@@ -320,7 +328,7 @@ function npcFollowerTile(npc,pos,mapName){
 }
 function heartGoldFollowerFrame(npc){
  const facing=String(npc?.facingDirection||'south').toLowerCase();
- const base={south:0,north:2,west:4,east:6}[facing]??0;
+ const base={north:0,south:2,west:4,east:6}[facing]??0;
  return Math.min(7,base+(npc?.isWalking?1:0));
 }
 function updateNpcFollowerSprite(npc,pos,mapName,container){
@@ -514,11 +522,14 @@ function isExplicitNonBattleNpc(actor){
 }
 function canonicalActorProfile(actor){
  const source={...(actor.source||{})},rows=officialTrainerRows(actor);
- const team=rows.length?rows.map(row=>row.species):[...(actor.team||[])];
- const teamLevels=rows.length?rows.map(row=>Number(row.level)||5):[...(actor.teamLevels||[])];
+ const actorName=String(actor?.name||'').split(' · ')[0].trim().toLowerCase();
+ const elitePartySeed=/elite four/i.test(actor?.occupation||'')?(namedCast.find(row=>String(row[0]).toLowerCase()===actorName)?.[4]||[]):[];
+ const seededEliteParty=!rows.length&&!(actor.team||[]).length&&elitePartySeed.length>0;
+ const team=rows.length?rows.map(row=>row.species):[...((actor.team||[]).length?actor.team:elitePartySeed)];
+ const teamLevels=rows.length?rows.map(row=>Number(row.level)||5):team.map((_,index)=>Number(actor.teamLevels?.[index])||5);
  const teamMoves=team.map((name,index)=>rows[index]?.moves?.length?[...rows[index].moves]:(actor.teamMoves?.[index]?.length?[...actor.teamMoves[index]]:defaultMovesForSpecies(name,teamLevels[index]||5)));
  if(rows.length){source.trainerParty=rows.map((row,index)=>({...row,moves:teamMoves[index]||[],heldItem:row.heldItem||''}));if(rows[0].trainerId)source.trainerId=rows[0].trainerId;if(rows[0].trainerName)source.trainerName=rows[0].trainerName;}
- const person={...actor,source,isTrainer:isBattleTrainerProfile(actor,source,rows),trainerId:profileTrainerId(actor.id),money:initialNpcMoney(actor),pcPokemon:[],currentMap:source.map||'',mapPosition:null,team,teamLevels,teamMoves,teamSource:rows.length?'Original FireRed trainer party':'',teamNote:rows.length?'Original FireRed trainer party, levels, held items, nature and individual values.':'',badges:awardValues(actor.badges||[]),badgesEdited:false,facingDirection:fireRedInitialFacing({source},'south'),isWalking:false,items:[...(actor.items||[])],traits:[...(actor.traits||[])],memories:[...(actor.memories||[])],stats:{...(actor.stats||{})}};
+ const person={...actor,source,isTrainer:isBattleTrainerProfile(actor,source,rows),trainerId:profileTrainerId(actor.id),money:initialNpcMoney(actor),pcPokemon:[],currentMap:source.map||'',mapPosition:null,team,teamLevels,teamMoves,teamSource:rows.length?'Original FireRed trainer party':seededEliteParty?'Kanto Elite Four roster':'',teamNote:rows.length?'Original FireRed trainer party, levels, held items, nature and individual values.':seededEliteParty?'Starter roster assigned to this Elite Four profile; edit the party to customize it.':'',badges:awardValues(actor.badges||[]),badgesEdited:false,facingDirection:fireRedInitialFacing({source},'south'),isWalking:false,items:[...(actor.items||[])],traits:[...(actor.traits||[])],memories:[...(actor.memories||[])],stats:{...(actor.stats||{})}};
  person.badges=initialActorBadges(person);
  const isProfessorOak=String(person.name||'').split(' · ')[0].trim().toLowerCase()==='professor oak';
  person.trainerFrontPic=(person.isTrainer||isProfessorOak)?trainerBattlePic(person):'';
@@ -1389,7 +1400,7 @@ function renderSceneFollower(npc,pos,mapName){
  if(index<0||!npcPokemonNameAt(npc,index))return '';
  const info=heartGoldFollowerInfo(npc,index,npcPokemonNameAt(npc,index));
  if(!info.src)return '';
- const followerPos=npcFollowerTile(npc,pos,mapName),size=info.isHeartGold&&info.large?64:32;
+ const followerPos=npcFollowerTile(npc,pos,mapName),size=info.large?64:40;
  const frame=heartGoldFollowerFrame(npc),classes='world-overworld-follower'+(info.isHeartGold?' is-heartgold':' is-fallback')+(info.shiny?' is-shiny':'')+(info.noShadow?' no-shadow':'');
  const markup='<span class="'+classes+'" data-npc-id="'+esc(npc.id)+'" data-map="'+esc(mapName)+'" data-gfx="'+(info.gfx||0)+'" data-shiny="'+(info.shiny?'1':'0')+'" title="'+esc((info.shiny?'Shiny ':'')+info.name+' · '+info.genderLabel)+'" aria-label="'+esc((info.shiny?'Shiny ':'')+info.name+' following '+npc.name)+'" style="left:'+((followerPos.x+.5)*32)+'px;top:'+((followerPos.y+1)*32)+'px;width:'+size+'px;height:'+size+'px;z-index:'+(10+followerPos.y)+';--follower-frame:'+frame+';background-image:url(&quot;'+esc(info.src)+'&quot;)"></span>';
  if(info.isHeartGold&&info.shiny){
