@@ -858,6 +858,7 @@ function wire(){
   root.addEventListener('input',handleInput);
   root.addEventListener('change',handleChange);
   document.querySelector('#modal-root').addEventListener('input',handleLegendaryModalInput);
+  document.querySelector('#modal-root').addEventListener('toggle',handleLazyPcStorageToggle,true);
   document.querySelector('#modal-root').addEventListener('change',handleLegendaryModalChange);
   document.querySelector('#modal-root').addEventListener('click',handleModalClick);
   document.querySelector('#modal-root').addEventListener('submit',handleModalSubmit);
@@ -1097,29 +1098,50 @@ function makeEmeraldSpriteTransparent(src){
  }));
  return emeraldTransparentSpriteCache.get(src);
 }
+const npcSpriteProbeCache=new Map();
+function probeNpcSprite(src){
+ let cached=npcSpriteProbeCache.get(src);
+ if(cached)return cached;
+ const entry={status:'pending',promise:null};
+ entry.promise=new Promise(resolve=>{
+  const image=new Image();
+  image.onload=()=>{entry.status='ok';resolve(true)};
+  image.onerror=()=>{entry.status='error';resolve(false)};
+  image.src=src;
+ });
+ npcSpriteProbeCache.set(src,entry);
+ return entry;
+}
+function applyNpcSpriteFallback(el,npc){
+ el.dataset.spriteStatus='fallback';
+ const avatar=String(npc?.avatar||'');
+ const isEmeraldArt=!!el.closest('.hoenn-map-object')||String(npc?.game||npc?.source?.game||'').toLowerCase().includes('emerald');
+ const fallback=avatar.startsWith('assets/sprites/people/')?avatar:(isEmeraldArt?'pokeemerald/graphics/object_events/pics/people/man_1.png':'assets/sprites/people/man.png');
+ el.style.setProperty('--sprite',`url('${fallback}')`);
+ if(fallback.includes('pokeemerald/graphics/object_events/'))makeEmeraldSpriteTransparent(fallback).then(url=>{if(el.isConnected)el.style.setProperty('--sprite',`url("${url}")`)});
+ const fallbackFrame=spriteFrame(fallback,null)||[16,32,160,32];
+ el.style.setProperty('--sheet-w',`${fallbackFrame[2]/Math.max(1,fallbackFrame[0])*100}%`);
+}
 function auditNpcOverworldSprites(){
  const selectors='.world-overworld-npc .world-overworld-character,.hoenn-map-object .world-overworld-character,.hoenn-scene-portrait .sprite-frame,.mini-portrait .sprite-frame,.people-mini-overworld-portrait .sprite-frame,.town-resident-row .sprite-frame';
+ const npcById=new Map((state.npcs||[]).map(npc=>[String(npc.id),npc]));
  root.querySelectorAll(selectors).forEach(el=>{
   if(el.dataset.spriteProbe)return;
   el.dataset.spriteProbe='1';
   const raw=el.style.getPropertyValue('--sprite')||getComputedStyle(el).backgroundImage||'';
   const match=raw.match(/url\(["']?(.*?)["']?\)/);if(!match?.[1])return;
-  if(match[1].includes('pokeemerald/graphics/object_events/'))makeEmeraldSpriteTransparent(match[1]).then(url=>{if(el.isConnected)el.style.setProperty('--sprite',`url("${url}")`)});
+  const src=match[1];
+  if(src.includes('pokeemerald/graphics/object_events/'))makeEmeraldSpriteTransparent(src).then(url=>{if(el.isConnected)el.style.setProperty('--sprite',`url("${url}")`)});
   const npcId=el.closest('[data-id]')?.dataset.id||'';
-  const npc=state.npcs.find(item=>String(item.id)===String(npcId));
-  const probe=new Image();
-  probe.onload=()=>{el.dataset.spriteStatus='ok'};
-  probe.onerror=()=>{
-   el.dataset.spriteStatus='fallback';
-   const avatar=String(npc?.avatar||'');
-   const isEmeraldArt=!!el.closest('.hoenn-map-object')||String(npc?.game||npc?.source?.game||'').toLowerCase().includes('emerald');
-   const fallback=avatar.startsWith('assets/sprites/people/')?avatar:(isEmeraldArt?'pokeemerald/graphics/object_events/pics/people/man_1.png':'assets/sprites/people/man.png');
-   el.style.setProperty('--sprite',`url('${fallback}')`);
-   if(fallback.includes('pokeemerald/graphics/object_events/'))makeEmeraldSpriteTransparent(fallback).then(url=>{if(el.isConnected)el.style.setProperty('--sprite',`url("${url}")`)});
-   const fallbackFrame=spriteFrame(fallback,null)||[16,32,160,32];
-   el.style.setProperty('--sheet-w',`${fallbackFrame[2]/Math.max(1,fallbackFrame[0])*100}%`);
-  };
-  probe.src=match[1];
+  const npc=npcById.get(String(npcId));
+  const probe=probeNpcSprite(src);
+  if(probe.status==='ok'){el.dataset.spriteStatus='ok';return}
+  if(probe.status==='error'){applyNpcSpriteFallback(el,npc);return}
+  probe.promise.then(ok=>{
+   if(!el.isConnected)return;
+   if(ok)el.dataset.spriteStatus='ok';
+   else applyNpcSpriteFallback(el,npc);
+  });
  });
  // SVG mini-resident sprites use <image>, not CSS backgrounds; remove the
  // same Emerald palette background from these directional frame crops too.
@@ -2603,12 +2625,33 @@ function renderNpcPokemon(npc){
 }
 function renderNpcPcStorage(npc){
  const stored=Array.isArray(npc.pcPokemon)?npc.pcPokemon:[];
- const content=stored.length?`<div class="npc-pc-grid">${stored.map(record=>{const name=record.species||record.name||'Unknown Pokémon',level=Number(record.level)||5;return `<article class="npc-pc-card"><div class="npc-pc-art">${pokemonThumb(name,'npc-pc-sprite')}</div><div class="npc-pc-info"><b>${esc(name)}</b><small>Lv. ${level} · ${esc(record.nature||'Nature pending')}</small><span class="npc-pc-held">${heldItemHTML(record.heldItem||'')}</span></div></article>`}).join('')}</div>`:'<div class="compact-empty">No Pokémon are stored in this character’s PC. Use Edit profile to add Pokémon to their storage.</div>';
- return `<details class="npc-pc-storage"><summary><span>Pokémon stored in PC</span><b>${stored.length} stored</b></summary>${content}</details>`;
+ const summary='<summary><span>Pokémon stored in PC</span><b>'+stored.length+' stored</b></summary>';
+ if(!stored.length)return `<details class="npc-pc-storage">${summary}<div class="compact-empty">No Pokémon are stored in this character’s PC. Use Edit profile to add Pokémon to their storage.</div></details>`;
+ return `<details class="npc-pc-storage" data-lazy-pc-storage data-person-id="${esc(npc.id)}">${summary}<div class="npc-pc-content"><div class="compact-empty">Open to load stored Pokémon.</div></div></details>`;
+}
+function renderNpcPcStorageCards(npc){
+ const stored=Array.isArray(npc.pcPokemon)?npc.pcPokemon:[];
+ return `<div class="npc-pc-grid">${stored.map(record=>{const name=record.species||record.name||'Unknown Pokémon',level=Number(record.level)||5;return `<article class="npc-pc-card"><div class="npc-pc-art">${pokemonThumb(name,'npc-pc-sprite')}</div><div class="npc-pc-info"><b>${esc(name)}</b><small>Lv. ${level} · ${esc(record.nature||'Nature pending')}</small><span class="npc-pc-held">${heldItemHTML(record.heldItem||'')}</span></div></article>`}).join('')}</div>`;
+}
+function handleLazyPcStorageToggle(event){
+ const details=event.target;
+ if(!details?.matches?.('details[data-lazy-pc-storage]')||!details.open||details.dataset.loaded==='true')return;
+ const npc=state.npcs.find(person=>String(person.id)===String(details.dataset.personId));
+ const content=details.querySelector('.npc-pc-content');
+ if(!npc||!content)return;
+ details.dataset.loaded='true';
+ content.innerHTML=renderNpcPcStorageCards(npc);
 }
 function openPersonProfile(id){
- const npc=state.npcs.find(n=>n.id===id);if(!npc)return;
- state.selectedId=npc.id;persist();render();
+ const npc=state.npcs.find(n=>String(n.id)===String(id));if(!npc)return;
+ state.selectedId=npc.id;hoveredPersonId=null;
+ const selectionRows=currentView==='people'?root.querySelectorAll('.people-list .person-row'):root.querySelectorAll('.town-resident-row');
+ selectionRows.forEach(row=>row.classList.toggle('selected',String(row.dataset.id)===String(npc.id)));
+ if(currentView==='people'){
+  const inspector=root.querySelector('.person-inspector');
+  if(inspector)inspector.innerHTML=renderPeopleMiniProfile(npc);
+ }
+ queuePersist();
  const source=npc.source||{},mapName=npc.currentMap||source.map||'',mapTitle=catalog.worldMaps?.[mapName]?.displayName||source.region||npc.currentLocation||npc.home||'Unknown area';
  const sourceEvents=Array.isArray(source.events)?source.events:[];
  const isTrainer=isBattleTrainer(npc),profileId=npc.trainerId||profileTrainerId(npc.id);
@@ -3050,7 +3093,7 @@ function closeModal(){document.querySelector('#modal-root').innerHTML=''}
 function addFeed(icon,text){state.feed.unshift({time:state.minute,icon,text});state.feed=state.feed.slice(0,40)}
 function toast(message){const item=document.createElement('div');item.className='toast';item.textContent=message;document.querySelector('#toast-root').append(item);setTimeout(()=>item.remove(),3000)}
 
-function startClock(){clearInterval(eventTimer);eventTimer=setInterval(()=>{if(!state?.running)return;const before=state.minute;state.minute+=state.speed;if(state.minute>=1440){state.day++;state.minute%=1440;addFeed('☼',`<strong>Day ${state.day}</strong> begins across Kanto. The routines start again.`)}if(Math.floor(before/15)!==Math.floor(state.minute/15))advanceWorld();renderClock();if(Math.floor(before/60)!==Math.floor(state.minute/60)){if(currentView==='overview'||currentView==='town')render();queuePersist()}},1000)}
+function startClock(){clearInterval(eventTimer);eventTimer=setInterval(()=>{if(!state?.running)return;const before=state.minute;state.minute+=state.speed;if(state.minute>=1440){state.day++;state.minute%=1440;addFeed('☼',`<strong>Day ${state.day}</strong> begins across Kanto. The routines start again.`)}if(Math.floor(before/15)!==Math.floor(state.minute/15))advanceWorld();renderClock();if(Math.floor(before/60)!==Math.floor(state.minute/60)){if(!document.querySelector('#modal-root .modal')&&(currentView==='overview'||currentView==='town'))render();queuePersist()}},1000)}
 function syncHoennSimulationControls(){
  const running=!!state.running;
  root.querySelectorAll('[data-action="toggle-run"]').forEach(button=>{
@@ -3096,7 +3139,7 @@ function advanceWorld(){
   resident.memories=resident.memories.slice(-24);addFeed(resident.isTrainer?'✳':'♧','<strong>'+esc(resident.name)+'</strong> is '+activity.toLowerCase()+' in '+esc(resident.currentLocation)+'.');
  }
  state.feed=state.feed.slice(0,40);
- if(!sceneRendered&&(currentView==='overview'||currentView==='people'||((currentView==='town'||currentView==='hoenn')&&hourlyEvent)))render();
+ if(!sceneRendered&&!document.querySelector('#modal-root .modal')&&(currentView==='overview'||currentView==='people'||((currentView==='town'||currentView==='hoenn')&&hourlyEvent)))render();
  queuePersist();
 }
 function renderClock(){const mapClock=root.querySelector('#world-map-clock');if(mapClock)mapClock.textContent=`DAY ${String(state.day).padStart(2,'0')} · ${formatClock(state.minute)}`;document.querySelector('#footer-clock').textContent=`DAY ${String(state.day).padStart(2,'0')} · ${formatClock(state.minute)}`;const crumb=document.querySelector('#crumb-current');if(currentView==='overview')crumb.textContent=`DAY ${String(state.day).padStart(2,'0')} · ${formatClock(state.minute).toUpperCase()}`;else if(currentView==='hoenn')crumb.textContent=`${(catalog.emeraldPlaces.find(p=>p.id===state.selectedHoennMap)?.name||'HOENN').toUpperCase()} · OVERWORLD`;else if(currentView==='town')crumb.textContent=`${(catalog.worldMaps?.[sceneMapName()]?.displayName||state.selectedTown).toUpperCase()} · OVERWORLD`}
