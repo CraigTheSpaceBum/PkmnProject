@@ -24,45 +24,6 @@ const catalogPromise = (async () => {
     {id:'NavelRock_Top',name:'Navel Rock · Summit',district:'Navel Rock',region:'Hoenn',game:'emerald',mapSection:'MAPSEC_NAVEL_ROCK',connections:[{direction:'entrance',targetMap:'NavelRock_Entrance'}]}
   ];
   const emeraldPlaces=[...baseEmeraldPlaces,...supplementalEmeraldPlaces.filter(extra=>!baseEmeraldPlaces.some(place=>place.id===extra.id))];
-  if (window.PALLET_POKEDEX) data.species = (data.species || []).map(species => ({ ...species, pokedex: { ...(species.pokedex || {}), ...(window.PALLET_POKEDEX[String(species.dex)] || {}) } }));
-  const heartGoldSpecies = window.PALLET_HEARTGOLD_DEX?.species;
-  if (Array.isArray(heartGoldSpecies) && heartGoldSpecies.length) {
-    const existingByNationalDex = new Map((data.species || []).map(species => [Number(species.pokedex?.nationalDex || species.dex), species]));
-    data.species = heartGoldSpecies.map(species => {
-      const original = existingByNationalDex.get(Number(species.dex));
-      return {
-        ...species,
-        baseStats: original?.baseStats || species.baseStats,
-        types: original?.types?.length ? original.types : species.types,
-        abilities: original?.abilities?.length ? original.abilities : species.abilities,
-        catchRate: original?.catchRate ?? species.catchRate,
-        expYield: original?.expYield ?? species.expYield,
-        friendship: original?.friendship ?? species.friendship,
-        growthRate: original?.growthRate ?? species.growthRate,
-        pokedex: { ...(species.pokedex || {}), ...(original?.pokedex || {}) }
-      };
-    });
-  }
-
-  // Regional front sprites already present in the HeartGold Generations decomp.
-  // Add them to their base species instead of creating duplicate National Dex entries.
-  const regionalSpriteForms = [["Rattata","Alolan","rattata_alolan",["Dark","Normal"],"Alola"],["Raticate","Alolan","raticate_alolan",["Dark","Normal"],"Alola"],["Raichu","Alolan","raichu_alolan",["Electric","Psychic"],"Alola"],["Diglett","Alolan","diglett_alolan",["Ground","Steel"],"Alola"],["Dugtrio","Alolan","dugtrio_alolan",["Ground","Steel"],"Alola"],["Meowth","Alolan","meowth_alolan",["Dark"],"Alola"],["Persian","Alolan","persian_alolan",["Dark"],"Alola"],["Geodude","Alolan","geodude_alolan",["Rock","Electric"],"Alola"],["Graveler","Alolan","graveler_alolan",["Rock","Electric"],"Alola"],["Golem","Alolan","golem_alolan",["Rock","Electric"],"Alola"],["Grimer","Alolan","grimer_alolan",["Poison","Dark"],"Alola"],["Muk","Alolan","muk_alolan",["Poison","Dark"],"Alola"],["Exeggutor","Alolan","exeggutor_alolan",["Grass","Dragon"],"Alola"],["Marowak","Alolan","marowak_alolan",["Fire","Ghost"],"Alola"],["Vulpix","Alolan","vulpix_alolan",["Ice"],"Alola"],["Sandshrew","Alolan","sandshrew_alolan",["Ice","Steel"],"Alola"],["Sandslash","Alolan","sandslash_alolan",["Ice","Steel"],"Alola"],["Vulpix","Alolan","vulpix_alolan",["Ice"],"Alola"],["Ninetales","Alolan","ninetales_alolan",["Ice","Fairy"],"Alola"],["Articuno","Galarian","articuno_galarian",["Psychic","Flying"],"Galar"],["Corsola","Galarian","corsola_galarian",["Ghost"],"Galar"],["Darmanitan","Galarian","darmanitan_galarian",["Ice"],"Galar"],["Darmanitan","Galarian Zen Mode","darmanitan_zen_mode_galarian",["Ice","Fire"],"Galar"],["Darumaka","Galarian","darumaka_galarian",["Ice"],"Galar"],["Farfetch'd","Galarian","farfetchd_galarian",["Fighting"],"Galar"],["Linoone","Galarian","linoone_galarian",["Dark","Normal"],"Galar"],["Meowth","Galarian","meowth_galarian",["Steel"],"Galar"],["Moltres","Galarian","moltres_galarian",["Dark","Flying"],"Galar"],["Mr. Mime","Galarian","mr_mime_galarian",["Ice","Psychic"],"Galar"],["Ponyta","Galarian","ponyta_galarian",["Psychic"],"Galar"],["Rapidash","Galarian","rapidash_galarian",["Psychic","Fairy"],"Galar"],["Arcanine","Hisuian","arcanine_hisuian",["Fire","Rock"],"Hisui"],["Avalugg","Hisuian","avalugg_hisuian",["Ice","Rock"],"Hisui"],["Braviary","Hisuian","braviary_hisuian",["Psychic","Flying"],"Hisui"],["Decidueye","Hisuian","decidueye_hisuian",["Grass","Fighting"],"Hisui"],["Electrode","Hisuian","electrode_hisuian",["Electric","Grass"],"Hisui"],["Goodra","Hisuian","goodra_hisuian",["Steel","Dragon"],"Hisui"],["Growlithe","Hisuian","growlithe_hisuian",["Fire","Rock"],"Hisui"],["Lilligant","Hisuian","lilligant_hisuian",["Grass","Fighting"],"Hisui"],["Qwilfish","Hisuian","qwilfish_hisuian",["Dark","Poison"],"Hisui"]];
-  const normalizeSpeciesName = value => String(value || '').toLowerCase().replace(/[^a-z0-9]/g, '');
-  for (const [baseName, formLabel, spriteFolder, types, region] of regionalSpriteForms) {
-    const baseSpecies = (data.species || []).find(item => normalizeSpeciesName(item.name) === normalizeSpeciesName(baseName));
-    if (!baseSpecies) continue;
-    const identifier = spriteFolder;
-    const forms = Array.isArray(baseSpecies.forms) ? baseSpecies.forms : [];
-    if (forms.some(form => form.identifier === identifier)) continue;
-    baseSpecies.forms = [...forms, {
-      identifier,
-      name: formLabel + ' ' + baseSpecies.name,
-      sprite: ({sandshrew_alolan:'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/10101.png',sandslash_alolan:'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/10102.png',vulpix_alolan:'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/10103.png'})[spriteFolder] || 'hg-engine-HeartGold-Generations-Full-Version/data/graphics/sprites/' + spriteFolder + '/male/front.png',
-      types,
-      isRegional: true,
-      region
-    }];
-  }
   const townOverworld = data.townOverworld || window.PALLET_TOWN_OVERWORLD || (location.protocol === 'file:' ? {} : await fetch('./data/town-overworld.json').then(r => {
     if (!r.ok) throw new Error('The original FireRed town maps could not be loaded.');
     return r.json();
@@ -84,6 +45,70 @@ const catalogPromise = (async () => {
   });
   return { ...data, emeraldActors, emeraldPlaces, places: [...(data.places || []), ...emeraldPlaces], townOverworld, worldMaps: worldBundle.maps || {}, worldLayouts: worldBundle.layouts || {}, routeMapKeys: worldBundle.routeMapKeys || {} };
 })();
+
+const lazyDataScriptPromises = new Map();
+function loadLazyDataScript(src, globalName){
+ if(window[globalName])return Promise.resolve(window[globalName]);
+ if(lazyDataScriptPromises.has(src))return lazyDataScriptPromises.get(src);
+ const promise=new Promise((resolve,reject)=>{
+  const script=document.createElement('script');script.src=src;script.async=true;
+  script.onload=()=>window[globalName]?resolve(window[globalName]):reject(new Error('The data bundle did not expose '+globalName+'.'));
+  script.onerror=()=>reject(new Error('Could not load '+src+'.'));
+  document.head.appendChild(script);
+ });
+ lazyDataScriptPromises.set(src,promise);
+ promise.catch(()=>lazyDataScriptPromises.delete(src));
+ return promise;
+}
+let pokedexDetailsPromise=null,nationalDexPromise=null,pokedexDetailsReady=false,nationalDexReady=false;
+function ensurePokedexDetails(){
+ if(pokedexDetailsReady)return Promise.resolve(catalog?.species||[]);
+ if(!pokedexDetailsPromise){
+  pokedexDetailsPromise=loadLazyDataScript('./data/pokedex-data.js?v=20261212-lazy-dex-v1','PALLET_POKEDEX').then(()=>{
+   const dex=window.PALLET_POKEDEX||{};
+   catalog.species=(catalog.species||[]).map(species=>({...species,pokedex:{...(species.pokedex||{}),...(dex[String(species.dex)]||{})}}));
+   pokedexDetailsReady=true;return catalog.species;
+  }).catch(error=>{pokedexDetailsPromise=null;throw error});
+ }
+ return pokedexDetailsPromise;
+}
+function ensureNationalDex(){
+ if(nationalDexReady)return Promise.resolve(catalog?.species||[]);
+ if(!nationalDexPromise){
+  nationalDexPromise=(async()=>{
+   await ensurePokedexDetails();
+   await loadLazyDataScript('./data/heartgold-pokedex.js?v=20261212-lazy-dex-v1','PALLET_HEARTGOLD_DEX');
+   const heartGoldSpecies=window.PALLET_HEARTGOLD_DEX?.species;
+   if(!Array.isArray(heartGoldSpecies)||!heartGoldSpecies.length)throw new Error('The National Pokédex data is empty.');
+   const existingByNationalDex=new Map((catalog.species||[]).map(species=>[Number(species.pokedex?.nationalDex||species.dex),species]));
+   catalog.species=heartGoldSpecies.map(species=>{
+    const original=existingByNationalDex.get(Number(species.dex));
+    return {...species,baseStats:original?.baseStats||species.baseStats,types:original?.types?.length?original.types:species.types,abilities:original?.abilities?.length?original.abilities:species.abilities,catchRate:original?.catchRate??species.catchRate,expYield:original?.expYield??species.expYield,friendship:original?.friendship??species.friendship,growthRate:original?.growthRate??species.growthRate,pokedex:{...(species.pokedex||{}),...(original?.pokedex||{})}};
+   });
+   // Regional front sprites already present in the HeartGold Generations decomp.
+     // Add them to their base species instead of creating duplicate National Dex entries.
+     const regionalSpriteForms = [["Rattata","Alolan","rattata_alolan",["Dark","Normal"],"Alola"],["Raticate","Alolan","raticate_alolan",["Dark","Normal"],"Alola"],["Raichu","Alolan","raichu_alolan",["Electric","Psychic"],"Alola"],["Diglett","Alolan","diglett_alolan",["Ground","Steel"],"Alola"],["Dugtrio","Alolan","dugtrio_alolan",["Ground","Steel"],"Alola"],["Meowth","Alolan","meowth_alolan",["Dark"],"Alola"],["Persian","Alolan","persian_alolan",["Dark"],"Alola"],["Geodude","Alolan","geodude_alolan",["Rock","Electric"],"Alola"],["Graveler","Alolan","graveler_alolan",["Rock","Electric"],"Alola"],["Golem","Alolan","golem_alolan",["Rock","Electric"],"Alola"],["Grimer","Alolan","grimer_alolan",["Poison","Dark"],"Alola"],["Muk","Alolan","muk_alolan",["Poison","Dark"],"Alola"],["Exeggutor","Alolan","exeggutor_alolan",["Grass","Dragon"],"Alola"],["Marowak","Alolan","marowak_alolan",["Fire","Ghost"],"Alola"],["Vulpix","Alolan","vulpix_alolan",["Ice"],"Alola"],["Sandshrew","Alolan","sandshrew_alolan",["Ice","Steel"],"Alola"],["Sandslash","Alolan","sandslash_alolan",["Ice","Steel"],"Alola"],["Vulpix","Alolan","vulpix_alolan",["Ice"],"Alola"],["Ninetales","Alolan","ninetales_alolan",["Ice","Fairy"],"Alola"],["Articuno","Galarian","articuno_galarian",["Psychic","Flying"],"Galar"],["Corsola","Galarian","corsola_galarian",["Ghost"],"Galar"],["Darmanitan","Galarian","darmanitan_galarian",["Ice"],"Galar"],["Darmanitan","Galarian Zen Mode","darmanitan_zen_mode_galarian",["Ice","Fire"],"Galar"],["Darumaka","Galarian","darumaka_galarian",["Ice"],"Galar"],["Farfetch'd","Galarian","farfetchd_galarian",["Fighting"],"Galar"],["Linoone","Galarian","linoone_galarian",["Dark","Normal"],"Galar"],["Meowth","Galarian","meowth_galarian",["Steel"],"Galar"],["Moltres","Galarian","moltres_galarian",["Dark","Flying"],"Galar"],["Mr. Mime","Galarian","mr_mime_galarian",["Ice","Psychic"],"Galar"],["Ponyta","Galarian","ponyta_galarian",["Psychic"],"Galar"],["Rapidash","Galarian","rapidash_galarian",["Psychic","Fairy"],"Galar"],["Arcanine","Hisuian","arcanine_hisuian",["Fire","Rock"],"Hisui"],["Avalugg","Hisuian","avalugg_hisuian",["Ice","Rock"],"Hisui"],["Braviary","Hisuian","braviary_hisuian",["Psychic","Flying"],"Hisui"],["Decidueye","Hisuian","decidueye_hisuian",["Grass","Fighting"],"Hisui"],["Electrode","Hisuian","electrode_hisuian",["Electric","Grass"],"Hisui"],["Goodra","Hisuian","goodra_hisuian",["Steel","Dragon"],"Hisui"],["Growlithe","Hisuian","growlithe_hisuian",["Fire","Rock"],"Hisui"],["Lilligant","Hisuian","lilligant_hisuian",["Grass","Fighting"],"Hisui"],["Qwilfish","Hisuian","qwilfish_hisuian",["Dark","Poison"],"Hisui"]];
+     const normalizeSpeciesName = value => String(value || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+     for (const [baseName, formLabel, spriteFolder, types, region] of regionalSpriteForms) {
+       const baseSpecies = (catalog.species || []).find(item => normalizeSpeciesName(item.name) === normalizeSpeciesName(baseName));
+       if (!baseSpecies) continue;
+       const identifier = spriteFolder;
+       const forms = Array.isArray(baseSpecies.forms) ? baseSpecies.forms : [];
+       if (forms.some(form => form.identifier === identifier)) continue;
+       baseSpecies.forms = [...forms, {
+         identifier,
+         name: formLabel + ' ' + baseSpecies.name,
+         sprite: ({sandshrew_alolan:'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/10101.png',sandslash_alolan:'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/10102.png',vulpix_alolan:'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/10103.png'})[spriteFolder] || 'hg-engine-HeartGold-Generations-Full-Version/data/graphics/sprites/' + spriteFolder + '/male/front.png',
+         types,
+         isRegional: true,
+         region
+       }];
+     }
+   nationalDexReady=true;return catalog.species;
+  })().catch(error=>{nationalDexPromise=null;throw error});
+ }
+ return nationalDexPromise;
+}
 
 const towns = ['Pallet Town','Viridian City','Pewter City','Cerulean City','Vermilion City','Lavender Town','Celadon City','Saffron City','Fuchsia City','Cinnabar Island','Indigo Plateau','One Island','Two Island','Three Island','Four Island','Five Island','Six Island','Seven Island'];
 const TOWN_MAPS = {"Pallet Town":{"mapId":"PalletTown","width":24,"height":20,"landmarks":[{"x":6.0,"y":7.0,"kind":"house","label":"HOUSE"},{"x":15.0,"y":7.0,"kind":"house","label":"HOUSE"},{"x":16.0,"y":13.0,"kind":"lab","label":"LAB"}]},"Viridian City":{"mapId":"ViridianCity","width":48,"height":40,"landmarks":[{"x":26.0,"y":26.0,"kind":"center","label":"POKÉMON CENTER"},{"x":25.0,"y":11.0,"kind":"house","label":"HOUSE"},{"x":36.0,"y":10.0,"kind":"gym","label":"GYM"},{"x":25.0,"y":18.0,"kind":"house","label":"HOUSE"},{"x":36.0,"y":19.0,"kind":"mart","label":"MART"}]},"Pewter City":{"mapId":"PewterCity","width":48,"height":40,"landmarks":[{"x":21.0,"y":5.0,"kind":"museum","label":"MUSEUM"},{"x":15.0,"y":16.0,"kind":"gym","label":"GYM"},{"x":28.0,"y":18.0,"kind":"mart","label":"MART"},{"x":33.0,"y":11.0,"kind":"house","label":"HOUSE"},{"x":17.0,"y":25.0,"kind":"center","label":"POKÉMON CENTER"},{"x":9.0,"y":30.0,"kind":"house","label":"HOUSE"}]},"Cerulean City":{"mapId":"CeruleanCity","width":48,"height":40,"landmarks":[{"x":10.0,"y":9.5,"kind":"house","label":"HOUSE"},{"x":30.7,"y":9.3,"kind":"house","label":"HOUSE"},{"x":15.0,"y":17.0,"kind":"house","label":"HOUSE"},{"x":22.0,"y":19.0,"kind":"center","label":"POKÉMON CENTER"},{"x":31.0,"y":21.0,"kind":"gym","label":"GYM"},{"x":13.5,"y":28.0,"kind":"house","label":"HOUSE"},{"x":29.0,"y":28.0,"kind":"mart","label":"MART"},{"x":23.0,"y":28.0,"kind":"house","label":"HOUSE"},{"x":17.0,"y":11.0,"kind":"house","label":"HOUSE"}]},"Vermilion City":{"mapId":"VermilionCity","width":48,"height":40,"landmarks":[{"x":9.0,"y":6.0,"kind":"house","label":"HOUSE"},{"x":15.0,"y":6.0,"kind":"center","label":"POKÉMON CENTER"},{"x":12.0,"y":17.0,"kind":"house","label":"HOUSE"},{"x":19.0,"y":17.0,"kind":"house","label":"HOUSE"},{"x":29.0,"y":17.0,"kind":"mart","label":"MART"},{"x":28.0,"y":24.0,"kind":"house","label":"HOUSE"},{"x":14.0,"y":25.0,"kind":"gym","label":"GYM"}]},"Lavender Town":{"mapId":"LavenderTown","width":24,"height":20,"landmarks":[{"x":6.0,"y":5.0,"kind":"center","label":"POKÉMON CENTER"},{"x":10.0,"y":11.0,"kind":"house","label":"HOUSE"},{"x":5.0,"y":16.0,"kind":"house","label":"HOUSE"},{"x":10.0,"y":16.0,"kind":"house","label":"HOUSE"},{"x":20.0,"y":15.0,"kind":"mart","label":"MART"}]},"Celadon City":{"mapId":"CeladonCity","width":60,"height":40,"landmarks":[{"x":34.0,"y":21.0,"kind":"arcade","label":"GAME CORNER"},{"x":13.0,"y":14.0,"kind":"store","label":"DEPT. STORE"},{"x":30.0,"y":6.2,"kind":"house","label":"HOUSE"},{"x":48.0,"y":11.0,"kind":"center","label":"POKÉMON CENTER"},{"x":39.0,"y":20.0,"kind":"arcade","label":"GAME CORNER"},{"x":11.0,"y":30.0,"kind":"gym","label":"GYM"},{"x":37.0,"y":29.0,"kind":"house","label":"HOUSE"},{"x":41.0,"y":29.0,"kind":"house","label":"HOUSE"},{"x":49.0,"y":29.0,"kind":"house","label":"HOUSE"}]},"Saffron City":{"mapId":"SaffronCity","width":66,"height":55,"landmarks":[{"x":33.0,"y":30.0,"kind":"house","label":"HOUSE"},{"x":22.0,"y":14.0,"kind":"house","label":"HOUSE"},{"x":40.0,"y":12.0,"kind":"gym","label":"GYM"},{"x":46.0,"y":12.0,"kind":"gym","label":"GYM"},{"x":27.0,"y":21.0,"kind":"house","label":"HOUSE"},{"x":40.0,"y":21.0,"kind":"mart","label":"MART"},{"x":24.0,"y":38.0,"kind":"center","label":"POKÉMON CENTER"},{"x":43.0,"y":38.0,"kind":"house","label":"HOUSE"},{"x":47.0,"y":21.0,"kind":"house","label":"HOUSE"}]},"Fuchsia City":{"mapId":"FuchsiaCity","width":48,"height":40,"landmarks":[{"x":24.0,"y":5.0,"kind":"house","label":"HOUSE"},{"x":33.0,"y":31.0,"kind":"house","label":"HOUSE"},{"x":11.0,"y":15.0,"kind":"mart","label":"MART"},{"x":28.0,"y":16.0,"kind":"house","label":"HOUSE"},{"x":9.0,"y":32.0,"kind":"gym","label":"GYM"},{"x":14.0,"y":31.0,"kind":"house","label":"HOUSE"},{"x":25.0,"y":31.0,"kind":"center","label":"POKÉMON CENTER"},{"x":38.7,"y":29.3,"kind":"house","label":"HOUSE"},{"x":19.0,"y":31.0,"kind":"house","label":"HOUSE"}]},"Cinnabar Island":{"mapId":"CinnabarIsland","width":24,"height":20,"landmarks":[{"x":20.0,"y":4.0,"kind":"gym","label":"GYM"},{"x":8.0,"y":9.0,"kind":"lab","label":"LAB"},{"x":14.0,"y":11.0,"kind":"center","label":"POKÉMON CENTER"},{"x":19.0,"y":11.0,"kind":"mart","label":"MART"}]},"Indigo Plateau":{"mapId":"IndigoPlateau_Exterior","width":24,"height":20,"landmarks":[{"x":11.0,"y":6.0,"kind":"center","label":"POKÉMON CENTER"}]},"One Island":{"mapId":"OneIsland","width":24,"height":20,"landmarks":[{"x":14.0,"y":5.0,"kind":"center","label":"POKÉMON CENTER"},{"x":19.0,"y":9.0,"kind":"house","label":"HOUSE"},{"x":8.0,"y":11.0,"kind":"house","label":"HOUSE"},{"x":12.0,"y":18.0,"kind":"harbor","label":"HARBOR"}]},"Two Island":{"mapId":"TwoIsland","width":48,"height":20,"landmarks":[{"x":39.0,"y":9.0,"kind":"arcade","label":"GAME CORNER"},{"x":33.0,"y":9.0,"kind":"house","label":"HOUSE"},{"x":21.0,"y":7.0,"kind":"center","label":"POKÉMON CENTER"},{"x":10.0,"y":8.0,"kind":"harbor","label":"HARBOR"}]},"Three Island":{"mapId":"ThreeIsland","width":24,"height":40,"landmarks":[{"x":3.0,"y":31.0,"kind":"house","label":"HOUSE"},{"x":14.0,"y":27.0,"kind":"center","label":"POKÉMON CENTER"},{"x":18.0,"y":12.0,"kind":"mart","label":"MART"},{"x":4.0,"y":6.0,"kind":"house","label":"HOUSE"},{"x":12.0,"y":6.0,"kind":"house","label":"HOUSE"},{"x":12.0,"y":12.0,"kind":"house","label":"HOUSE"},{"x":13.0,"y":19.0,"kind":"house","label":"HOUSE"}]},"Four Island":{"mapId":"FourIsland","width":48,"height":40,"landmarks":[{"x":18.0,"y":20.0,"kind":"center","label":"POKÉMON CENTER"},{"x":12.0,"y":13.0,"kind":"house","label":"HOUSE"},{"x":25.0,"y":14.0,"kind":"house","label":"HOUSE"},{"x":38.0,"y":12.0,"kind":"house","label":"HOUSE"},{"x":33.0,"y":23.0,"kind":"house","label":"HOUSE"},{"x":25.0,"y":26.0,"kind":"house","label":"HOUSE"},{"x":10.0,"y":28.0,"kind":"harbor","label":"HARBOR"},{"x":22.0,"y":26.0,"kind":"mart","label":"MART"}]},"Five Island":{"mapId":"FiveIsland","width":24,"height":20,"landmarks":[{"x":12.0,"y":14.0,"kind":"harbor","label":"HARBOR"},{"x":18.0,"y":6.0,"kind":"center","label":"POKÉMON CENTER"},{"x":12.0,"y":6.0,"kind":"house","label":"HOUSE"},{"x":22.0,"y":9.0,"kind":"house","label":"HOUSE"}]},"Six Island":{"mapId":"SixIsland","width":24,"height":30,"landmarks":[{"x":11.0,"y":23.0,"kind":"harbor","label":"HARBOR"},{"x":11.0,"y":11.0,"kind":"center","label":"POKÉMON CENTER"},{"x":16.0,"y":17.0,"kind":"house","label":"HOUSE"},{"x":20.0,"y":11.0,"kind":"mart","label":"MART"}]},"Seven Island":{"mapId":"SevenIsland","width":24,"height":20,"landmarks":[{"x":11.0,"y":9.0,"kind":"house","label":"HOUSE"},{"x":5.0,"y":9.0,"kind":"mart","label":"MART"},{"x":12.0,"y":3.0,"kind":"center","label":"POKÉMON CENTER"},{"x":16.0,"y":13.0,"kind":"harbor","label":"HARBOR"}]}};
@@ -864,7 +889,23 @@ function wire(){
   document.querySelector('#modal-root').addEventListener('submit',handleModalSubmit);
 }
 function setActiveNavigation(){const active=(currentView==='town'||currentView==='hoenn')?'overview':currentView;document.querySelectorAll('[data-view]').forEach(x=>x.classList.toggle('active',x.dataset.view===active));}
-function navigate(view){if(!navViews.includes(view))return;if(view!=='people')hoveredPersonId=null;currentView=view;searchTerm='';setActiveNavigation();document.querySelector('#crumb-current').textContent=viewLabels[view];render()}
+let navigationRequestId=0;
+async function navigate(view){
+ if(!navViews.includes(view))return;
+ const request=++navigationRequestId;
+ if(view!=='people')hoveredPersonId=null;
+ currentView=view;searchTerm='';setActiveNavigation();
+ document.querySelector('#crumb-current').textContent=viewLabels[view];
+ if(view==='pokemon'||view==='legendary'){
+  root.innerHTML='<div class="section-panel empty-state">Loading National Pokédex data…</div>';
+  try{await ensureNationalDex()}catch(error){
+   if(request===navigationRequestId&&currentView===view){root.innerHTML='<div class="section-panel empty-state">The Pokédex data could not be loaded. Check your connection and reopen this section.</div>';toast(error.message||'Pokédex data could not be loaded.');}
+   return;
+  }
+  if(request!==navigationRequestId||currentView!==view)return;
+ }
+ render();
+}
 function mapForTown(town){return TOWN_MAPS[town]?.mapId||''}
 function openTownOverworld(town){const mapName=mapForTown(town);if(!mapName)return;state.selectedTown=town;openMapScene(mapName)}
 function openMapScene(mapName,spawnTile=null,preserveReturn=false){
@@ -1160,7 +1201,7 @@ function renderOverview(){
  const residents=activeResidents(),trainerCount=state.npcs.filter(n=>n.isTrainer).length,active=state.npcs.filter(n=>n.stats.energy>15).length,npc=residents.includes(selectedNPC())?selectedNPC():(residents[0]||selectedNPC());
  const controls=`<div class="clock-controls"><button data-action="speed" data-speed="1" class="${state.speed===1?'active':''}">1×</button><button data-action="speed" data-speed="5" class="${state.speed===5?'active':''}">5×</button><button data-action="speed" data-speed="15" class="${state.speed===15?'active':''}">15×</button></div><button class="btn ${state.running?'btn-light':'btn-lime'} btn-sm" data-action="toggle-run">${state.running?'Ⅱ Pause':'▶ Resume'}</button>`;
  return `${header(`DAY ${String(state.day).padStart(2,'0')} · ${formatClock(state.minute)}`,'A life between battles.',`Kanto and Hoenn are alive side by side. See what residents do when the trainer walks away.`,controls)}
-  <div class="stat-grid"><div class="stat-card"><div><div class="stat-label">Residents in sim</div><div class="stat-value">${state.npcs.length}</div><div class="stat-note">across ${towns.length} districts</div></div><div class="stat-icon">♧</div></div><div class="stat-card"><div><div class="stat-label">Out and about</div><div class="stat-value">${active}</div><div class="stat-note">living their daily routines</div></div><div class="stat-icon">◉</div></div><div class="stat-card"><div><div class="stat-label">Trainers</div><div class="stat-value">${trainerCount}</div><div class="stat-note">teams, items & badges</div></div><div class="stat-icon">✳</div></div><div class="stat-card"><div><div class="stat-label">World catalogue</div><div class="stat-value">${catalog.species.length}</div><div class="stat-note">Pokémon · ${catalog.items.length} items</div></div><div class="stat-icon">◒</div></div></div>
+  <div class="stat-grid"><div class="stat-card"><div><div class="stat-label">Residents in sim</div><div class="stat-value">${state.npcs.length}</div><div class="stat-note">across ${towns.length} districts</div></div><div class="stat-icon">♧</div></div><div class="stat-card"><div><div class="stat-label">Out and about</div><div class="stat-value">${active}</div><div class="stat-note">living their daily routines</div></div><div class="stat-icon">◉</div></div><div class="stat-card"><div><div class="stat-label">Trainers</div><div class="stat-value">${trainerCount}</div><div class="stat-note">teams, items & badges</div></div><div class="stat-icon">✳</div></div><div class="stat-card"><div><div class="stat-label">World catalogue</div><div class="stat-value">1,025</div><div class="stat-note">Pokémon · ${catalog.items.length} items</div></div><div class="stat-icon">◒</div></div></div>
   <div class="overview-grid"><div class="panel world-panel"><div class="panel-header"><div class="world-map-heading"><div class="panel-title">The living map</div><select class="map-region-select" data-overview-region aria-label="Choose which regional map to display"><option value="kanto" ${state.overviewRegion==='kanto'?'selected':''}>Kanto</option><option value="sevii123" ${state.overviewRegion==='sevii123'?'selected':''}>Sevii Islands · 1–3</option><option value="sevii45" ${state.overviewRegion==='sevii45'?'selected':''}>Sevii Islands · 4–5</option><option value="sevii67" ${state.overviewRegion==='sevii67'?'selected':''}>Sevii Islands · 6–7</option><option value="hoenn" ${state.overviewRegion==='hoenn'?'selected':''}>Hoenn</option><option value="faraway" ${state.overviewRegion==='faraway'?'selected':''}>Faraway Island</option><option value="southern" ${state.overviewRegion==='southern'?'selected':''}>Southern Island · Eon Ticket</option></select></div><button class="btn btn-light btn-sm" data-view="places">Explore places ↗</button></div>${renderMap()}<div class="map-footer"><div class="map-legend"><span><i class="legend-dot"></i>Residents</span><span><i class="legend-dot busy"></i>Busy</span><span><i class="legend-dot you"></i>Selected</span></div><div class="map-caption">${({kanto:'KANTO',sevii123:'SEVII ISLANDS · 1–3',sevii45:'SEVII ISLANDS · 4–5',sevii67:'SEVII ISLANDS · 6–7',hoenn:'HOENN',faraway:'FARAWAY ISLAND',southern:'SOUTHERN ISLAND · EON TICKET'})[state.overviewRegion]||'KANTO'}</div></div></div><div class="right-stack">${renderNowCard(npc)}${renderFeed()}</div></div>`;
 }
 function renderMap(){
@@ -2575,7 +2616,8 @@ function pokemonExperienceProgress(species,record,level){
  const growth=species?.growthRate||species?.pokedex?.growthRate||'Medium Fast',minimum=gen3ExperienceForLevel(growth,level),next=level>=100?minimum:gen3ExperienceForLevel(growth,level+1),stored=Number(record?.experience??record?.exp),current=Number.isFinite(stored)?Math.max(minimum,Math.min(next,stored)):minimum,percent=level>=100?100:(next>minimum?Math.max(0,Math.min(100,Math.round((current-minimum)/(next-minimum)*100))):0);
  return {current,minimum,next,percent,nextLevel:level>=100?100:level+1};
 }
-function openPokemonMoveLearn(npcId,pokemonIndex){
+async function openPokemonMoveLearn(npcId,pokemonIndex){
+ try{await ensurePokedexDetails()}catch(error){toast(error.message||'Pokémon move data could not be loaded.');return}
  const npc=state.npcs.find(person=>String(person.id)===String(npcId));if(!npc)return;
  const sourceParty=Array.isArray(npc.source?.trainerParty)?npc.source.trainerParty:[],name=(npc.team||[])[pokemonIndex]||sourceParty[pokemonIndex]?.species;
  if(!name){toast('That Pokémon party slot is empty.');return}
@@ -2730,6 +2772,24 @@ function openPersonProfile(id){
  </div>`;
 
  openModal(esc(npc.name),body,'<button class="btn btn-dark" data-close-modal>Done</button>','npc-profile-modal');
+ const profileModal=document.querySelector('.npc-profile-modal');
+ if(profileModal)profileModal.dataset.personId=String(npc.id);
+ if((npc.team||[]).length){
+  const profileId=String(npc.id);
+  ensurePokedexDetails().then(()=>{
+   const modal=document.querySelector('.npc-profile-modal');
+   if(!modal||modal.dataset.personId!==profileId)return;
+   if(!npc.teamUserEdited){
+    npc.teamMoves=(npc.team||[]).map((name,index)=>{
+     const saved=npc.teamMoves?.[index],sourceMoves=npc.source?.trainerParty?.[index]?.moves,level=Number(npc.teamLevels?.[index])||5;
+     return saved?.length?[...saved]:sourceMoves?.length?[...sourceMoves]:defaultMovesForSpecies(name,level);
+    });
+   }
+   const partySection=[...modal.querySelectorAll('.npc-profile-section')].find(section=>section.querySelector('.npc-profile-section-head h4')?.textContent.trim()==='Pokémon party');
+   const grid=partySection?.querySelector('.npc-pokemon-grid');
+   if(grid)grid.outerHTML=renderNpcPokemon(npc);
+  }).catch(error=>console.warn('Detailed Pokémon move data could not be loaded for this profile.',error));
+ }
 }
 
 function handleActionKeydown(e){if((e.key==='Enter'||e.key===' ')&&e.target.matches('[data-action][role="button"]')){e.preventDefault();handleClick({target:e.target})}}
@@ -2961,7 +3021,9 @@ function showDexMove(modal,moveName){
  panel.innerHTML=`<header><div><small>FIRERED MOVE DETAILS · ${esc(source)}</small><h4>${esc(move.name)}</h4></div><button type="button" class="dex-move-close" data-dex-move-close aria-label="Close move details">✕</button></header><div class="dex-move-detail-body"><div class="dex-move-detail-type">${dexTypeLabel(move.type)}<span>${esc(move.category||'Unknown category')}</span></div><div class="dex-move-detail-stats"><span><small>POWER</small><b>${move.power??'—'}</b></span><span><small>ACCURACY</small><b>${move.accuracy==null?'—':`${move.accuracy}%`}</b></span><span><small>PP</small><b>${move.pp??'—'}</b></span><span><small>EFFECT CHANCE</small><b>${move.effectChance?`${move.effectChance}%`:'—'}</b></span><span><small>PRIORITY</small><b>${move.priority??0}</b></span><span><small>LEARN METHOD</small><b>${esc(move.level!=null?`Level ${move.level}`:move.machine||source)}</b></span></div><p>${esc(move.description||'No move description is available in the original FireRed data.')}</p></div>`;
  panel.hidden=false;panel.scrollIntoView({behavior:'smooth',block:'nearest'});
 }
-function openSpecies(s,options={}){
+async function openSpecies(s,options={}){
+ try{await ensureNationalDex()}catch(error){toast(error.message||'National Pokédex data could not be loaded.');return}
+ s=catalog.species.find(item=>Number(item.dex)===Number(s.dex))||s;
  const d=s.pokedex||window.PALLET_POKEDEX?.[String(s.dex)]||{},owners=state.npcs.filter(n=>(n.team||[]).includes(s.name));
  const selectedForm=options.form?(s.forms||[]).find(form=>form.identifier===options.form):null;
  const displayName=selectedForm?.name||s.name,displayTypes=selectedForm?.types?.length?selectedForm.types:(s.types||[]);
