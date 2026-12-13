@@ -1086,14 +1086,19 @@
   const section=[...modal.querySelectorAll('.npc-profile-section')].find(node=>node.querySelector('.npc-profile-section-head h4')?.textContent.trim()==='Trainer record & awards');
   if(!section)return;
   modal.querySelectorAll('.npc-profile-fact').forEach(fact=>{if(fact.querySelector('small')?.textContent.trim()==='WALLET')fact.remove()});
-  const trainer=npc.trainerRecord||{},earned=earnedRibbonsForNpc(npc),badgeHtml=
+  const entries=entriesForNpc(npc),ribbonCountById=new Map(ribbons.map(ribbon=>[ribbon.id,0]));
+  entries.forEach(entry=>ribbons.forEach(ribbon=>{
+   if(ribbonHas(entry.record,ribbon))ribbonCountById.set(ribbon.id,(ribbonCountById.get(ribbon.id)||0)+1);
+  }));
+  const earned=[...ribbonCountById.values()].reduce((total,count)=>total+count,0);
+  const trainer=npc.trainerRecord||{},badgeHtml=
    '<div class="npc-profile-awards">'+
     '<div class="npc-profile-award-group"><div class="npc-profile-award-title">Kanto Gym Badges <span>8</span></div>'+badgeRowHTML(npc.badges||[])+'</div>'+
     '<div class="npc-profile-award-group"><div class="npc-profile-award-title">Hoenn Gym Badges <span>8</span></div>'+hoennBadgeRowHTML(npc.badges||[])+'</div>'+
     '<div class="npc-profile-award-group"><div class="npc-profile-award-title">Battle Frontier Symbols <span>7</span></div>'+frontierBadgeRowHTML(npc.badges||[])+'</div>'+
    '</div>';
   const ribbonHtml=ribbons.map(ribbon=>{
-   const count=ownerCount(npc,ribbon);
+   const count=ribbonCountById.get(ribbon.id)||0;
    return '<button type="button" class="npc-ribbon-tile '+(count?'has-ribbon':'')+'" data-action="show-ribbon-owners" data-id="'+esc(npc.id)+'" data-ribbon-id="'+ribbon.id+'" title="'+esc(ribbon.label+' · '+count+' Pokémon')+'"><svg viewBox="0 0 40 40" aria-hidden="true"><use href="assets/sprites/ribbons/heartgold-ribbons.svg#ribbon-'+ribbon.id+'"></use></svg><small>'+esc(ribbon.label)+'</small><b>'+count+'</b></button>';
   }).join('');
   const metrics=[['seen','Pokédex seen'],['captured','Pokémon captured'],['wins','Wins'],['losses','Losses'],['ties','Ties'],['championships','Championships']];
