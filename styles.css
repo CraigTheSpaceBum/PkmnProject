@@ -1655,3 +1655,211 @@ body.map-experience-active .hoenn-stage-scroll{padding:0}
  .npc-party-actions {gap:4px}
  .npc-party-actions>button {padding:5px 6px;font-size:7px}
 }
+
+
+/* 2026-12-12: Legendary and Mythical Pokémon field journal. */
+.legendary-summary-grid {
+ display:grid;
+ grid-template-columns:repeat(4,minmax(0,1fr));
+ gap:9px;
+ margin:0 0 13px;
+}
+.legendary-summary-stat {
+ display:grid;
+ gap:5px;
+ min-height:72px;
+ padding:11px 13px;
+ border:1px solid var(--line);
+ border-radius:10px;
+ background:#f8f7f2;
+}
+.legendary-summary-stat small {
+ color:#98a093;
+ font:8px var(--mono);
+ letter-spacing:.45px;
+}
+.legendary-summary-stat b {
+ color:#334538;
+ font:700 22px var(--display);
+}
+.legendary-directory .catalog-toolbar {justify-content:space-between}
+.legendary-record-grid {
+ display:grid;
+ grid-template-columns:repeat(auto-fill,minmax(260px,1fr));
+ gap:9px;
+ padding:14px;
+}
+.legendary-record-card {
+ display:flex;
+ align-items:center;
+ gap:11px;
+ min-width:0;
+ min-height:112px;
+ padding:10px;
+ border:1px solid #e5e7dd;
+ border-radius:10px;
+ background:#fffef9;
+ color:inherit;
+ text-align:left;
+ transition:border-color .15s,box-shadow .15s,transform .15s;
+}
+.legendary-record-card:hover {
+ border-color:#b9c79f;
+ box-shadow:0 5px 16px #344a2712;
+ transform:translateY(-1px);
+}
+.legendary-record-art {
+ display:grid;
+ place-items:center;
+ width:76px;
+ height:76px;
+ flex:none;
+ border-radius:11px;
+ background:#eff1e7;
+}
+.legendary-record-art img {
+ width:70px;
+ height:70px;
+ object-fit:contain;
+ image-rendering:pixelated;
+}
+.legendary-record-copy {
+ display:grid;
+ gap:5px;
+ min-width:0;
+ width:100%;
+}
+.legendary-record-meta {
+ display:flex;
+ justify-content:space-between;
+ align-items:center;
+ gap:6px;
+}
+.legendary-record-meta>i {
+ padding:3px 6px;
+ border-radius:5px;
+ background:#edf1e4;
+ color:#64764b;
+ font:700 7px var(--mono);
+ font-style:normal;
+ text-transform:uppercase;
+}
+.legendary-record-meta>i.mythical {
+ background:#f5ebdc;
+ color:#a07842;
+}
+.legendary-record-meta>small {
+ color:#9ca496;
+ font:7px var(--mono);
+ white-space:nowrap;
+}
+.legendary-record-copy>strong {
+ color:#37483b;
+ font:700 12px var(--display);
+}
+.legendary-record-types {
+ display:flex;
+ gap:4px;
+ flex-wrap:wrap;
+}
+.legendary-record-location {
+ overflow:hidden;
+ color:#758272;
+ font-size:8px;
+ text-overflow:ellipsis;
+ white-space:nowrap;
+}
+.legendary-record-footer {
+ display:flex;
+ justify-content:space-between;
+ align-items:center;
+ gap:5px;
+ border-top:1px solid #eef0e8;
+ padding-top:5px;
+}
+.legendary-record-footer small {
+ color:#a0a697;
+ font:7px var(--mono);
+}
+.legendary-profile-modal {width:min(720px,98vw)}
+.legendary-profile-modal .modal-body {display:grid;gap:12px}
+.legendary-profile-hero {
+ display:flex;
+ align-items:center;
+ gap:15px;
+ padding:11px;
+ border:1px solid #e7e9df;
+ border-radius:10px;
+ background:#fbfaf5;
+}
+.legendary-profile-art {
+ display:grid;
+ place-items:center;
+ width:88px;
+ height:88px;
+ flex:none;
+ border-radius:10px;
+ background:#edf0e5;
+}
+.legendary-profile-art img {
+ width:82px;
+ height:82px;
+ object-fit:contain;
+ image-rendering:pixelated;
+}
+.legendary-profile-hero h3 {
+ margin:5px 0 3px;
+ color:#334538;
+ font:700 20px var(--display);
+}
+.legendary-profile-hero p {
+ margin:0;
+ color:#8c9689;
+ font-size:10px;
+}
+.legendary-profile-description {
+ margin:0;
+ padding:0 2px;
+ color:#758174;
+ font-size:10px;
+ line-height:1.55;
+}
+.legendary-profile-modal .form-group textarea {resize:vertical;min-height:78px}
+
+/* Kanto encounter creatures use the actual HeartGold character sheets as clickable map NPCs.
+   These are fixed map characters, not party followers. The sheet stores eight 32px frames vertically. */
+.world-overworld-legendary {
+ background:transparent!important;
+ padding:0!important;
+ border:0!important;
+}
+.world-overworld-legendary-character {
+ display:block;
+ width:100%;
+ height:100%;
+ background-image:var(--heartgold-pokemon-sprite);
+ background-repeat:no-repeat;
+ background-size:100% 800%;
+ background-position:0 calc(var(--heartgold-pokemon-frame,2)*100%/7);
+ image-rendering:pixelated;
+ filter:drop-shadow(0 1px 2px #18251c99);
+ transition:filter .15s ease,transform .15s ease;
+}
+.world-overworld-legendary:hover .world-overworld-legendary-character,
+.world-overworld-legendary:focus-visible .world-overworld-legendary-character {
+ filter:drop-shadow(0 0 4px #e5f6a7) drop-shadow(0 1px 2px #18251c99);
+ transform:scale(1.08);
+}
+@media(max-width:900px) {
+ .legendary-summary-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
+ .legendary-record-grid {grid-template-columns:repeat(auto-fill,minmax(230px,1fr))}
+}
+@media(max-width:560px) {
+ .legendary-record-grid {grid-template-columns:minmax(0,1fr);padding:9px}
+ .legendary-record-card {min-height:100px}
+ .legendary-profile-hero {align-items:flex-start}
+ .legendary-profile-art {width:70px;height:70px}
+ .legendary-profile-art img {width:66px;height:66px}
+ .legendary-profile-modal {width:calc(100vw - 8px)}
+ .legendary-directory .catalog-toolbar {align-items:flex-start;flex-direction:column}
+}
