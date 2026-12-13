@@ -1601,6 +1601,12 @@ body.map-experience-active .hoenn-stage-scroll{padding:0}
 .world-overworld-follower.is-heartgold.no-shadow {
  filter:url('assets/sprites/heartgold-overworld-transparent-filter.svg?v=20261212-follower-alpha#remove-green-background');
 }
+.world-overworld-follower.is-heartgold.is-shiny-fallback {
+ filter:url('assets/sprites/heartgold-overworld-transparent-filter.svg?v=20261212-follower-alpha#remove-green-background') hue-rotate(38deg) saturate(1.35) drop-shadow(0 1px 1px #293b2c66);
+}
+.world-overworld-follower.is-heartgold.is-shiny-fallback.no-shadow {
+ filter:url('assets/sprites/heartgold-overworld-transparent-filter.svg?v=20261212-follower-alpha#remove-green-background') hue-rotate(38deg) saturate(1.35);
+}
 
 /* Make the summoned party member immediately identifiable in the full NPC profile. */
 .npc-pokemon-card.is-following {
