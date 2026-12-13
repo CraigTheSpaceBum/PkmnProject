@@ -1125,8 +1125,9 @@
    const movesHtml='<div class="npc-party-moves"><div class="npc-party-moves-head"><small>KNOWN MOVES</small><button type="button" data-action="learn-pokemon-move" data-id="'+esc(npc.id)+'" data-pokemon-index="'+index+'">＋ Learn move</button></div><div class="npc-party-move-grid">'+moveSlots+'</div></div>';
    const ribbonCount=ribbons.filter(ribbon=>ribbonHas(record,ribbon)).length;
    const battleStats='<details class="npc-gen3-block"><summary class="npc-gen3-heading"><b>GEN III BATTLE STATS</b><span class="npc-level-chip">LEVEL '+level+'</span></summary><div class="npc-gen3-details-body"><div class="npc-gen3-stats">'+statHtml+'</div><div class="npc-gen3-values"><div><small>INDIVIDUAL VALUES · IVs</small><span>'+esc(gen3ValueSummary(record.ivs))+'</span></div><div><small>EFFORT VALUES · EVs</small><span>'+esc(gen3ValueSummary(record.evs))+'</span></div></div><div class="npc-gen3-footnote">Stats calculated at level '+level+' using Generation III formulas. · '+ribbonCount+' ribbons recorded</div></div></details>';
-   const shiny='<div class="npc-party-shiny-row"><label><input type="checkbox" data-action="toggle-party-shiny" data-id="'+esc(npc.id)+'" data-pokemon-index="'+index+'" '+(record.shiny?'checked':'')+'><span>Shiny</span></label><button type="button" data-action="manage-pokemon-ribbons" data-id="'+esc(npc.id)+'" data-pokemon-index="'+index+'">Manage Ribbons</button></div>';
-   return '<article class="npc-pokemon-card"><div class="npc-pokemon-card-top"><div class="npc-party-art">'+spriteForParty(name,record,'npc-party-sprite')+'</div><div class="npc-party-heading"><strong>'+esc(name)+'</strong>'+progress+'<div class="npc-type-chips">'+types+'</div></div></div><div class="npc-party-info-grid">'+
+   const followerAction='<button type="button" class="npc-party-follower-toggle'+(isFollowing?' is-active':'')+'" data-action="toggle-npc-follower" data-id="'+esc(npc.id)+'" data-pokemon-index="'+index+'" aria-pressed="'+(isFollowing?'true':'false')+'">'+(isFollowing?'Unsummon':'Summon')+'</button>';
+   const shiny='<div class="npc-party-shiny-row"><label><input type="checkbox" data-action="toggle-party-shiny" data-id="'+esc(npc.id)+'" data-pokemon-index="'+index+'" '+(record.shiny?'checked':'')+'><span>Shiny</span></label><div class="npc-party-actions">'+followerAction+'<button type="button" data-action="manage-pokemon-ribbons" data-id="'+esc(npc.id)+'" data-pokemon-index="'+index+'">Manage Ribbons</button></div></div>';
+   return '<article class="npc-pokemon-card'+(isFollowing?' is-following':'')+'"><div class="npc-pokemon-card-top"><div class="npc-party-art">'+spriteForParty(name,record,'npc-party-sprite')+'</div><div class="npc-party-heading"><strong>'+esc(name)+'</strong>'+progress+'<div class="npc-type-chips">'+types+'</div></div></div><div class="npc-party-info-grid">'+
     '<div class="npc-party-info-card"><small>ABILITY</small><div class="npc-party-info-value">'+esc(ability)+'</div></div>'+
     '<div class="npc-party-info-card"><small>NATURE</small><div class="npc-party-info-value"><span class="npc-nature-value" title="'+esc(natureTooltip)+'"><b>'+esc(nature)+'</b></span></div></div>'+
     '<div class="npc-party-info-card"><small>GENDER</small><div class="npc-party-info-value">'+esc(gender)+'</div></div>'+
@@ -1157,6 +1158,11 @@
   modalRoot.addEventListener('click',event=>{
    const button=event.target.closest('[data-action]');if(!button)return;
    const action=button.dataset.action;
+   if(action==='toggle-npc-follower'){
+    event.preventDefault();event.stopImmediatePropagation();
+    if(typeof handleClick==='function')handleClick({target:button});
+    return;
+   }
    if(action==='manage-pokemon-ribbons'){
     event.preventDefault();event.stopImmediatePropagation();
     openRibbonManager(button.dataset.id,Number(button.dataset.pokemonIndex));return;
