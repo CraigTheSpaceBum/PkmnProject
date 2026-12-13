@@ -1980,7 +1980,7 @@ function legendaryPokemonProfile(record,species){
   ability:String(saved.ability||species?.abilities?.[0]||''),
   heldItem:String(saved.heldItem||''),
   gender:String(saved.gender||species?.pokedex?.genderType||'Unknown'),
-  ivs:{...Object.fromEntries(GEN3_STAT_KEYS.map(key=>[key,31])),...(generated.ivs||{}),...(saved.ivs||{})},
+  ivs:{...Object.fromEntries(GEN3_STAT_KEYS.map(key=>[key,31])),...(saved.ivs||{})},
   evs:{...emptyGen3Values(),...(saved.evs||{})},
   moves:Array.isArray(saved.moves)?saved.moves.map(move=>typeof move==='string'?move:move?.name||'').slice(0,4):defaultMovesForSpecies(species?.name||record.name,level).slice(-4),
   currentHp:saved.currentHp==null?null:clamp(saved.currentHp,0,9999)
@@ -1992,7 +1992,7 @@ function legendaryPokemonProfile(record,species){
 }
 function legendaryMapChoiceForRecord(record){
  const spawn=LEGENDARY_KANTO_OVERWORLD_SPAWNS.find(item=>item.dex===Number(record?.dex));
- if(record?.locationMapId&&record?.locationMapGame)return String(record.locationMapGame)+'|'+String(record.locationMapId);
+ if(record?.locationMapId){const game=record.locationMapGame||(catalog?.worldMaps?.[record.locationMapId]?'firered':'emerald');return String(game)+'|'+String(record.locationMapId)}
  if(spawn)return 'firered|'+spawn.map;
  const normalise=value=>String(value||'').toLowerCase().replace(/[^a-z0-9]/g,'');
  const wanted=normalise(record?.location);
