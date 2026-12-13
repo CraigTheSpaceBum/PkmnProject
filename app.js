@@ -2735,6 +2735,8 @@ function handleClick(e){
  if(action==='open-legendary-record-map'){
   const choice=String(btn.dataset.mapChoice||'').split('|'),game=choice[0],mapName=choice[1];
   if(!mapName){toast('Choose an overworld map first.');return}
+  const ownerForm=btn.closest('#legendary-profile-form'),record=legendaryRecordForDex(ownerForm?.dataset.dex);
+  if(record){record.locationMapGame=game;record.locationMapId=mapName;record.location=legendaryMapChoiceLabel(game+'|'+mapName);persist()}
   closeModal();
   if(game==='emerald'){ensureHoennPlace(mapName).then(place=>{if(place)openHoennScene(place.id);else toast('That Emerald map could not be opened.')}).catch(()=>toast('That Emerald map could not be opened.'))}
   else if(catalog.worldMaps?.[mapName])openMapScene(mapName);
