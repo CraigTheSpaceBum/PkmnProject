@@ -2651,7 +2651,7 @@ function openPersonProfile(id){
   const inspector=root.querySelector('.person-inspector');
   if(inspector)inspector.innerHTML=renderPeopleMiniProfile(npc);
  }
- queuePersist();
+ // Profile selection is transient UI state; don't serialize the entire world just to open a profile.
  const source=npc.source||{},mapName=npc.currentMap||source.map||'',mapTitle=catalog.worldMaps?.[mapName]?.displayName||source.region||npc.currentLocation||npc.home||'Unknown area';
  const sourceEvents=Array.isArray(source.events)?source.events:[];
  const isTrainer=isBattleTrainer(npc),profileId=npc.trainerId||profileTrainerId(npc.id);
