@@ -1592,3 +1592,60 @@ body.map-experience-active .hoenn-stage-scroll{padding:0}
  background:#eef3e8;color:#476044;font:700 9px var(--mono);cursor:pointer;
 }
 .npc-pokemon-follower-action.is-active{border-color:#c9a66b;background:#fff3dc;color:#8a5b1e}
+
+
+/* 2026-12-12: transparent, correctly oriented and slightly enlarged HGSS followers. */
+.world-overworld-follower.is-heartgold {
+ filter:url('assets/sprites/heartgold-overworld-transparent-filter.svg?v=20261212-follower-alpha#remove-green-background') drop-shadow(0 1px 1px #293b2c66);
+}
+.world-overworld-follower.is-heartgold.no-shadow {
+ filter:url('assets/sprites/heartgold-overworld-transparent-filter.svg?v=20261212-follower-alpha#remove-green-background');
+}
+
+/* Make the summoned party member immediately identifiable in the full NPC profile. */
+.npc-pokemon-card.is-following {
+ border-color:#a6c67f!important;
+ background:linear-gradient(145deg,#fbfff5 0%,#f5faed 100%)!important;
+ box-shadow:0 0 0 1px #bdd79d,0 0 17px #91b96b66,inset 0 0 0 1px #dfedcf!important;
+}
+.npc-pokemon-card.is-following .npc-party-art {
+ filter:drop-shadow(0 0 8px #9dc879aa);
+}
+.npc-party-shiny-row {
+ flex-wrap:wrap;
+}
+.npc-party-actions {
+ display:inline-flex;
+ align-items:center;
+ justify-content:flex-end;
+ flex-wrap:wrap;
+ gap:6px;
+}
+.npc-party-actions>button {
+ border:1px solid #dfe5d5;
+ border-radius:6px;
+ background:#f1f5e8;
+ color:#62794a;
+ padding:5px 8px;
+ font:700 8px var(--mono);
+ cursor:pointer;
+}
+.npc-party-actions>button:hover {
+ background:#e7eedc;
+ border-color:#cbd8bc;
+}
+.npc-party-actions>.npc-party-follower-toggle {
+ border-color:#c7d9b4;
+ background:#edf5e4;
+ color:#4c6c3b;
+}
+.npc-party-actions>.npc-party-follower-toggle.is-active {
+ border-color:#9dbf79;
+ background:#e5f1d9;
+ color:#426d32;
+ box-shadow:0 0 8px #a5ce7c77;
+}
+@media(max-width:560px) {
+ .npc-party-actions {gap:4px}
+ .npc-party-actions>button {padding:5px 6px;font-size:7px}
+}
