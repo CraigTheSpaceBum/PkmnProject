@@ -856,6 +856,8 @@ function wire(){
   document.addEventListener('keydown',handleMapCameraKeydown);
   root.addEventListener('input',handleInput);
   root.addEventListener('change',handleChange);
+  document.querySelector('#modal-root').addEventListener('input',handleLegendaryModalInput);
+  document.querySelector('#modal-root').addEventListener('change',handleLegendaryModalChange);
   document.querySelector('#modal-root').addEventListener('click',handleModalClick);
   document.querySelector('#modal-root').addEventListener('submit',handleModalSubmit);
 }
@@ -1980,13 +1982,67 @@ function legendaryPokemonProfile(record,species){
   gender:String(saved.gender||species?.pokedex?.genderType||'Unknown'),
   ivs:{...Object.fromEntries(GEN3_STAT_KEYS.map(key=>[key,31])),...(generated.ivs||{}),...(saved.ivs||{})},
   evs:{...emptyGen3Values(),...(saved.evs||{})},
-  moves:Array.isArray(saved.moves)?saved.moves.slice(0,4):defaultMovesForSpecies(species?.name||record.name,level).slice(-4),
+  moves:Array.isArray(saved.moves)?saved.moves.map(move=>typeof move==='string'?move:move?.name||'').slice(0,4):defaultMovesForSpecies(species?.name||record.name,level).slice(-4),
   currentHp:saved.currentHp==null?null:clamp(saved.currentHp,0,9999)
  };
  while(profile.moves.length<4)profile.moves.push('');
  if(profile.currentHp==null)profile.currentHp=calculateGen3Stats(species,level,profile).hp;
  record.pokemonProfile=profile;
  return profile;
+}
+function legendaryMapChoiceForRecord(record){
+ const spawn=LEGENDARY_KANTO_OVERWORLD_SPAWNS.find(item=>item.dex===Number(record?.dex));
+ if(record?.locationMapId&&record?.locationMapGame)return String(record.locationMapGame)+'|'+String(record.locationMapId);
+ if(spawn)return 'firered|'+spawn.map;
+ const normalise=value=>String(value||'').toLowerCase().replace(/[^a-z0-9]/g,'');
+ const wanted=normalise(record?.location);
+ const fireRed=Object.entries(catalog?.worldMaps||{}).find(([id,map])=>normalise(map.displayName||map.name||id)===wanted||normalise(id)===wanted);
+ if(fireRed)return 'firered|'+fireRed[0];
+ const emerald=(catalog?.emeraldPlaces||[]).find(place=>normalise(place.name)===wanted||normalise(place.id)===wanted);
+ return emerald?'emerald|'+emerald.id:'';
+}
+function legendaryMapChoices(){
+ const fireRed=Object.entries(catalog?.worldMaps||{}).map(([id,map])=>({value:'firered|'+id,label:String(map.displayName||map.name||id)})).sort((a,b)=>a.label.localeCompare(b.label));
+ const emerald=(catalog?.emeraldPlaces||[]).map(place=>({value:'emerald|'+place.id,label:String(place.name||place.id)})).sort((a,b)=>a.label.localeCompare(b.label));
+ return {fireRed,emerald};
+}
+function legendaryMapChoiceLabel(choice){
+ if(!choice)return 'Choose an overworld map';
+ const [game,id]=String(choice).split('|');
+ if(game==='emerald')return hoennMapDisplayName(id);
+ return catalog?.worldMaps?.[id]?.displayName||catalog?.worldMaps?.[id]?.name||id||'Choose an overworld map';
+}
+function legendaryMapChoiceOptions(selected){
+ const choices=legendaryMapChoices();
+ const options=(items)=>items.map(item=>'<option value="'+esc(item.value)+'" '+(item.value===selected?'selected':'')+'>'+esc(item.label)+'</option>').join('');
+ return '<option value="">Choose an overworld map…</option><optgroup label="FireRed · Kanto & Sevii Islands">'+options(choices.fireRed)+'</optgroup><optgroup label="Emerald · Hoenn & Event Islands">'+options(choices.emerald)+'</optgroup>';
+}
+function refreshLegendaryStatPreview(form){
+ if(!form||form.id!=='legendary-profile-form')return;
+ const record=legendaryRecordForDex(form.dataset.dex),species=legendarySpeciesForDex(form.dataset.dex);
+ if(!record||!species)return;
+ const level=clamp(form.querySelector('[name="level"]')?.value,1,100);
+ const nature=String(form.querySelector('[name="nature"]')?.value||'Unknown');
+ const profile=record.pokemonProfile||legendaryPokemonProfile(record,species);
+ const stats=calculateGen3Stats(species,level,{...profile,nature});
+ const hp=form.querySelector('[name="currentHp"]');
+ if(hp){hp.max=String(stats.hp);if(Number(hp.value)>stats.hp)hp.value=String(stats.hp);}
+ const currentHp=hp?clamp(hp.value,0,stats.hp):stats.hp;
+ const values={hp:currentHp+' / '+stats.hp,attack:stats.attack,defense:stats.defense,specialAttack:stats.specialAttack,specialDefense:stats.specialDefense,speed:stats.speed};
+ Object.entries(values).forEach(([key,value])=>{const target=form.querySelector('[data-legendary-stat="'+key+'"]');if(target)target.textContent=String(value)});
+}
+function handleLegendaryModalInput(event){
+ const form=event.target.closest?.('#legendary-profile-form');
+ if(form&&['level','nature','currentHp'].includes(event.target.name))refreshLegendaryStatPreview(form);
+}
+function handleLegendaryModalChange(event){
+ const form=event.target.closest?.('#legendary-profile-form');
+ if(!form)return;
+ if(event.target.name==='locationMapChoice'){
+  const choice=String(event.target.value||''),button=form.querySelector('[data-action="open-legendary-record-map"]');
+  if(button){button.dataset.mapChoice=choice;button.disabled=!choice;button.textContent=choice?'Open '+legendaryMapChoiceLabel(choice)+' overworld ↗':'Choose a map above'}
+ }
+ if(['level','nature'].includes(event.target.name))refreshLegendaryStatPreview(form);
 }
 function ensureLegendaryRecords(){
  if(!state)return;
@@ -2032,13 +2088,32 @@ function openLegendaryProfile(dex){
  const statuses=['Not caught','Rumoured','Sighted','Located','Captured','Released'];
  const options=statuses.map(status=>'<option value="'+status+'" '+(record.status===status?'selected':'')+'>'+status+'</option>').join('');
  const sprite=POKEAPI_SPRITE_ROOT+'/'+Number(record.dex)+'.png';
+ const profile=legendaryPokemonProfile(record,species),calculatedStats=calculateGen3Stats(species,profile.level,profile),currentHp=clamp(profile.currentHp,0,calculatedStats.hp);
+ const genderValue=String(profile.gender||'Unknown').toLowerCase(),genderLabel=genderValue==='genderless'?'Genderless':genderValue==='male'?'Male':genderValue==='female'?'Female':'Unknown';
+ const natureOptions=['Unknown',...GEN3_NATURES].map(nature=>'<option value="'+esc(nature)+'" '+(profile.nature===nature?'selected':'')+'>'+esc(nature)+(natureEffectLabel(nature)?' '+esc(natureEffectLabel(nature)):'')+'</option>').join('');
+ const genderOptions=['Unknown','Genderless','Male','Female'].map(gender=>'<option value="'+gender+'" '+(genderLabel===gender?'selected':'')+'>'+gender+'</option>').join('');
+ const abilityOptions=(species.abilities||[]).filter(Boolean).map(ability=>'<option value="'+esc(ability)+'" '+(profile.ability===ability?'selected':'')+'>'+esc(ability)+'</option>').join('');
+ const statTiles=[['hp',currentHp+' / '+calculatedStats.hp,'HP'],['attack',calculatedStats.attack,'Attack'],['defense',calculatedStats.defense,'Defense'],['specialAttack',calculatedStats.specialAttack,'Sp. Atk'],['specialDefense',calculatedStats.specialDefense,'Sp. Def'],['speed',calculatedStats.speed,'Speed']].map(([key,value,label])=>'<div class="legendary-stat-tile"><small>'+label+'</small><b data-legendary-stat="'+key+'">'+value+'</b></div>').join('');
+ const moveInputs=Array.from({length:4},(_,index)=>'<div class="form-group"><label>Move '+(index+1)+'</label><input class="form-control" name="move'+(index+1)+'" maxlength="60" value="'+esc(profile.moves[index]||'')+'" placeholder="Move name…" /></div>').join('');
+ const mapChoice=legendaryMapChoiceForRecord(record),mapLabel=legendaryMapChoiceLabel(mapChoice);
+ const mapControl='<div class="legendary-location-control"><label>Known location / last known area</label><select class="form-control" name="locationMapChoice">'+legendaryMapChoiceOptions(mapChoice)+'</select><button type="button" class="btn btn-light legendary-open-map-button" data-action="open-legendary-record-map" data-map-choice="'+esc(mapChoice)+'" '+(mapChoice?'':'disabled')+'>'+(mapChoice?'Open '+esc(mapLabel)+' overworld ↗':'Choose a map above')+'</button><small class="form-hint">Select the relevant game map, then use the button to open its overworld.</small></div>';
  const body='<div class="legendary-profile-hero"><div class="legendary-profile-art">'+dexSpriteMarkup(sprite,record.name,record.dex,'legendary-pokemon-sprite')+'</div><div><div class="eyebrow">'+record.classification.toUpperCase()+' · NATIONAL DEX #'+String(record.dex).padStart(3,'0')+'</div><h3>'+esc(record.name)+'</h3><p>'+esc(record.region)+' · '+(species.types||[]).map(esc).join(' / ')+'</p></div></div><p class="legendary-profile-description">'+esc(description)+'</p>'+
   '<form id="legendary-profile-form" data-dex="'+record.dex+'"><div class="form-row"><div class="form-group"><label>Tracking status</label><select class="form-control" name="status">'+options+'</select></div><div class="form-group"><label>Sighting count</label><input class="form-control" name="sightings" type="number" min="0" max="9999" value="'+Math.max(0,Number(record.sightings)||0)+'" /></div></div>'+
   '<div class="form-group"><label>Caught by trainer</label><input class="form-control" name="caughtByTrainer" maxlength="100" value="'+esc(record.caughtByTrainer||'')+'" placeholder="Leave blank until this Pokémon is caught" /><small class="form-hint">Only enter a trainer after the Pokémon has been captured. A trainer name is required when status is Captured.</small></div>'+
-  '<div class="form-row"><div class="form-group"><label>Known location / last known area</label><input class="form-control" name="location" maxlength="180" value="'+esc(record.location||'')+'" placeholder="Region, route, cave, landmark…" /></div><div class="form-group"><label>Last seen</label><input class="form-control" name="lastSeen" maxlength="100" value="'+esc(record.lastSeen||'')+'" placeholder="Date, day, game or save…" /></div></div>'+
+  mapControl+
+  '<div class="form-group"><label>Last seen</label><input class="form-control" name="lastSeen" maxlength="100" value="'+esc(record.lastSeen||'')+'" placeholder="Date, day, game or save…" /></div>'+
+  '<section class="legendary-pokemon-build"><div class="legendary-build-heading"><div><b>POKÉMON PROFILE</b><small>Individual stats · editable build details</small></div><span>GEN III CALCULATION</span></div>'+
+  '<div class="form-row"><div class="form-group"><label>Level</label><input class="form-control" name="level" type="number" min="1" max="100" value="'+profile.level+'" /></div><div class="form-group"><label>Nature</label><select class="form-control" name="nature">'+natureOptions+'</select></div></div>'+
+  '<div class="form-row"><div class="form-group"><label>Held item</label><input class="form-control" name="heldItem" maxlength="100" value="'+esc(profile.heldItem)+'" placeholder="No held item" /></div><div class="form-group"><label>Ability</label>'+(abilityOptions?'<select class="form-control" name="ability">'+abilityOptions+'</select>':'<input class="form-control" name="ability" maxlength="100" value="'+esc(profile.ability)+'" />')+'</div></div>'+
+  '<div class="form-row"><div class="form-group"><label>Gender</label><select class="form-control" name="gender">'+genderOptions+'</select></div><div class="form-group"><label>Current HP</label><input class="form-control" name="currentHp" type="number" min="0" max="'+calculatedStats.hp+'" value="'+currentHp+'" /><small class="form-hint">Maximum HP is calculated from level, IVs and base stats.</small></div></div>'+
+  '<div class="legendary-stat-grid">'+statTiles+'</div>'+
+  '<div class="legendary-stat-footnote">Battle stats are calculated using Generation III formulas, the selected nature, 31 default IVs and 0 default EVs.</div>'+
+  '<div class="legendary-move-grid">'+moveInputs+'</div>'+
+  '<div class="legendary-profile-iv-ev"><span><small>IVs</small>'+esc(gen3ValueSummary(profile.ivs))+'</span><span><small>EVs</small>'+esc(gen3ValueSummary(profile.evs))+'</span></div>'+
+  '</section>'+
   '<div class="form-group"><label>Field notes · evidence, conditions, game version</label><textarea class="form-control" name="notes" rows="3" maxlength="3000" placeholder="Record encounter requirements, clues, sightings or map details…">'+esc(record.notes||'')+'</textarea></div>'+
   '<div class="form-group"><label>Thoughts / observations</label><textarea class="form-control" name="thoughts" rows="4" maxlength="3000" placeholder="What do you think this Pokémon is doing? What have you noticed?">'+esc(record.thoughts||'')+'</textarea></div></form>';
- const footer='<button class="btn btn-light" data-close-modal>Cancel</button>'+(spawn?'<button class="btn btn-light" type="button" data-action="open-legendary-map" data-map="'+spawn.map+'">Open encounter map ↗</button>':'')+'<button class="btn btn-dark" type="submit" form="legendary-profile-form">Save field record</button>';
+ const footer='<button class="btn btn-light" data-close-modal>Cancel</button><button class="btn btn-dark" type="submit" form="legendary-profile-form">Save field record</button>';
  openModal(esc(record.name)+' · Field record',body,footer,'legendary-profile-modal');
 }
 function renderPokemon(){
@@ -2657,6 +2732,15 @@ function handleClick(e){
  if(action==='legendary-filter'){legendaryFilter=['All','Legendary','Mythical'].includes(btn.dataset.filter)?btn.dataset.filter:'All';render();return}
  if(action==='legendary-detail'){openLegendaryProfile(Number(btn.dataset.dex));return}
  if(action==='open-legendary-map'){const mapName=btn.dataset.map;if(mapName){closeModal();openMapScene(mapName)}return}
+ if(action==='open-legendary-record-map'){
+  const choice=String(btn.dataset.mapChoice||'').split('|'),game=choice[0],mapName=choice[1];
+  if(!mapName){toast('Choose an overworld map first.');return}
+  closeModal();
+  if(game==='emerald'){ensureHoennPlace(mapName).then(place=>{if(place)openHoennScene(place.id);else toast('That Emerald map could not be opened.')}).catch(()=>toast('That Emerald map could not be opened.'))}
+  else if(catalog.worldMaps?.[mapName])openMapScene(mapName);
+  else toast('That FireRed map is unavailable.');
+  return;
+ }
  if(action==='toggle-npc-follower'){
   const npc=state.npcs.find(person=>String(person.id)===String(btn.dataset.id)),index=Number(btn.dataset.pokemonIndex),pokemonName=npc?npcPokemonNameAt(npc,index):'';
   const sourceParty=Array.isArray(npc?.source?.trainerParty)?npc.source.trainerParty:[],partyCount=sourceParty.length&&!npc?.teamUserEdited?sourceParty.length:(npc?.team||[]).length;
@@ -2916,7 +3000,17 @@ async function handleModalSubmit(e){
   const fd=new FormData(form),record=legendaryRecordForDex(form.dataset.dex);if(!record)return;
   const status=String(fd.get('status')||'Not caught'),caughtByTrainer=String(fd.get('caughtByTrainer')||'').trim();
   if(status==='Captured'&&!caughtByTrainer){toast('Enter the trainer who caught '+record.name+' before saving a Captured record.');return}
-  record.status=status;record.caughtByTrainer=['Captured','Released'].includes(status)?caughtByTrainer:'';record.sightings=clamp(fd.get('sightings'),0,9999);record.location=String(fd.get('location')||'').trim();record.lastSeen=String(fd.get('lastSeen')||'').trim();record.notes=String(fd.get('notes')||'').trim();record.thoughts=String(fd.get('thoughts')||'').trim();
+  const mapChoice=String(fd.get('locationMapChoice')||''),[mapGame,mapId]=mapChoice.split('|');
+  record.status=status;record.caughtByTrainer=['Captured','Released'].includes(status)?caughtByTrainer:'';
+  record.locationMapGame=mapId?mapGame:'';record.locationMapId=mapId||'';
+  if(mapId)record.location=legendaryMapChoiceLabel(mapChoice);
+  record.sightings=clamp(fd.get('sightings'),0,9999);record.lastSeen=String(fd.get('lastSeen')||'').trim();record.notes=String(fd.get('notes')||'').trim();record.thoughts=String(fd.get('thoughts')||'').trim();
+  const profile=record.pokemonProfile||legendaryPokemonProfile(record,legendarySpeciesForDex(record.dex));
+  profile.level=clamp(fd.get('level'),1,100);profile.nature=String(fd.get('nature')||'Unknown');profile.heldItem=String(fd.get('heldItem')||'').trim();profile.ability=String(fd.get('ability')||'').trim();profile.gender=String(fd.get('gender')||'Unknown');
+  profile.moves=[1,2,3,4].map(index=>String(fd.get('move'+index)||'').trim()).filter(Boolean).slice(0,4);
+  const computed=calculateGen3Stats(legendarySpeciesForDex(record.dex),profile.level,profile);
+  profile.currentHp=clamp(fd.get('currentHp'),0,computed.hp);
+  record.pokemonProfile=profile;
   const name=record.name;closeModal();persist();render();toast(name+' field record saved.');return;
  }
  if(form.id==='learn-pokemon-move-form'){
