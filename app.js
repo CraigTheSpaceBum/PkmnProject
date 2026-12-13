@@ -98,8 +98,28 @@ const namedCast = [
   ['Lorelei','Elite Four','Indigo Plateau',['Composed','Observant'],['Dewgong','Lapras']],['Bruno','Elite Four','Indigo Plateau',['Disciplined','Gentle'],['Machamp','Onix']],['Agatha','Elite Four','Indigo Plateau',['Witty','Mysterious'],['Gengar','Arbok']],['Lance','Elite Four','Indigo Plateau',['Proud','Protective'],['Dragonite','Gyarados']],['Bill','Pokémon researcher','Cerulean City',['Curious','Absent-minded'],['Jigglypuff']],['Mr. Fuji','Caretaker','Lavender Town',['Gentle','Patient'],['Cubone']],['Celio','Engineer','One Island',['Optimistic','Inventive'],['Porygon']],['Copycat','Collector','Saffron City',['Playful','Daydreamer'],['Clefairy']],['Fame Checker','Journalist','Pallet Town',['Curious','Witty'],['Pidgey']],['Day-Care Man','Breeder','Route 5',['Patient','Observant'],['Ditto']],['Nurse Joy','Pokémon Center nurse','Cerulean City',['Caring','Methodical'],['Chansey']],['S.S. Anne Captain','Sailor','Vermilion City',['Practical','Patient'],['Machop']],["Oak's Aide",'Research assistant','Viridian City',['Focused','Helpful'],['Pidgey']],['Silph Co. President','Executive','Saffron City',['Generous','Reserved'],['Growlithe']],['Mr. Psychic','Retired trainer','Saffron City',['Witty','Mysterious'],['Slowpoke']],['Ferry Master','Sailor','One Island',['Friendly','Reliable'],['Tentacool']],['Safari Warden','Park warden','Fuchsia City',['Protective','Practical'],['Kangaskhan']]
 ];
 
-const viewLabels = {overview:'LIVING WORLD',people:'PEOPLE & TRAINERS',pokemon:'POKÉDEX',places:'PLACES',items:'ITEMS',family:'FAMILY TREES'};
-const navViews = ['overview','people','pokemon','places','items','family'];
+const viewLabels = {overview:'LIVING WORLD',people:'PEOPLE & TRAINERS',pokemon:'POKÉDEX',legendary:'LEGENDARY POKÉMON',places:'PLACES',items:'ITEMS',family:'FAMILY TREES'};
+const navViews = ['overview','people','pokemon','legendary','places','items','family'];
+const LEGENDARY_POKEMON_INDEX = [
+ {classification:'Legendary',dex:[144,145,146,150,243,244,245,249,250,377,378,379,380,381,382,383,384,480,481,482,483,484,485,486,487,488,638,639,640,641,642,643,644,645,646,716,717,718,772,773,785,786,787,788,789,790,791,792,800,888,889,890,891,892,894,895,896,897,898,905,1001,1002,1003,1004,1007,1008,1014,1015,1016,1017,1020,1021,1022,1023,1024]},
+ {classification:'Mythical',dex:[151,251,385,386,489,490,491,492,493,494,647,648,649,719,720,721,801,802,807,808,809,893,1025]}
+];
+const LEGENDARY_REGION_FOR_DEX = dex => dex<=151?'Kanto':dex<=251?'Johto':dex<=386?'Hoenn':dex<=493?'Sinnoh':dex<=649?'Unova':dex<=721?'Kalos':dex<=809?'Alola':dex===905?'Hisui':dex<=898?'Galar':dex<=1025?'Paldea':'Unknown';
+const LEGENDARY_DEFAULT_LOCATIONS = {
+ 144:'Seafoam Islands B4F · Kanto / FireRed',
+ 145:'Power Plant · Kanto / FireRed',
+ 146:'Mt. Ember Summit · Sevii Islands / FireRed',
+ 150:'Cerulean Cave B1F · Kanto / FireRed',
+ 151:'Event-only · no standard FireRed encounter location'
+};
+const HEARTGOLD_OVERWORLD_ROOT = 'hg-engine-HeartGold-Generations-Full-Version/data/graphics/overworlds/';
+const LEGENDARY_KANTO_OVERWORLD_SPAWNS = [
+ {dex:144,map:'SeafoamIslands_B4F',x:9,y:2,gfx:442},
+ {dex:145,map:'PowerPlant',x:5,y:11,gfx:443},
+ {dex:146,map:'MtEmber_Summit',x:9,y:6,gfx:444},
+ {dex:150,map:'CeruleanCave_B1F',x:7,y:12,gfx:448}
+];
+let legendaryFilter = 'All';
 const typePalette = ['#d7e5da','#e6ddc7','#ddd9eb','#eee2ce','#d6e4e2','#e7d9d0','#dce8ca'];
 const formatClock = total => { const t=((total%1440)+1440)%1440,h=Math.floor(t/60),m=t%60; return `${h%12||12}:${String(m).padStart(2,'0')} ${h<12?'AM':'PM'}`; };
 const initials = name => name.replace(/[^A-Za-z ]/g,'').split(/\s+/).slice(0,2).map(x=>x[0]||'').join('').toUpperCase();
@@ -813,7 +833,7 @@ function loadState(catalog){
 let catalog, state, currentView='overview', peopleFilter='All', peopleRegion='All', peopleSort='name', peopleSortDirection='asc', hoveredPersonId=null, hoveredWorldMapId=null, searchTerm='', placeRegion='All', speciesRegion='All', emulator={connected:false,title:'',code:'',frame:0,lastAt:0}, eventTimer, saveTimer, renderTimer, ollamaModels=[];
 const root=document.querySelector('#view');
 
-catalogPromise.then(data=>{catalog=data;state=loadState(catalog);document.querySelector('#nav-people-count').textContent=String(state.npcs.length);document.querySelector('#nav-place-count').textContent=String(catalog.places.length);wire();render();startClock();connectEmulator();checkOllama(false);}).catch(error=>{root.innerHTML=`<div class="empty-state">${esc(error.message)}</div>`});
+catalogPromise.then(data=>{catalog=data;state=loadState(catalog);ensureLegendaryRecords();document.querySelector('#nav-people-count').textContent=String(state.npcs.length);document.querySelector('#nav-place-count').textContent=String(catalog.places.length);wire();render();startClock();connectEmulator();checkOllama(false);}).catch(error=>{root.innerHTML=`<div class="empty-state">${esc(error.message)}</div>`});
 
 function wire(){
   document.querySelectorAll('[data-view]').forEach(btn=>btn.addEventListener('click',()=>navigate(btn.dataset.view)));
@@ -868,8 +888,9 @@ function render(){
  if(camera&&camera.dataset.mapName)state.mapCameraScroll={map:camera.dataset.mapName,left:camera.scrollLeft,top:camera.scrollTop};
  document.querySelector('#nav-people-count').textContent=state.npcs.length;
  document.querySelector('#nav-place-count').textContent=catalog.places.length;
+ const legendaryCount=document.querySelector('#nav-legendary-count');if(legendaryCount)legendaryCount.textContent=String((state.legendaryRecords||[]).length||LEGENDARY_POKEMON_INDEX.reduce((total,group)=>total+group.dex.length,0));
  document.querySelector('#footer-clock').textContent='DAY '+String(state.day).padStart(2,'0')+' · '+formatClock(state.minute);
- root.innerHTML=currentView==='overview'?renderOverview():currentView==='town'?renderWorldScene():currentView==='hoenn'?renderHoennScene():currentView==='people'?renderPeople():currentView==='pokemon'?renderPokemon():currentView==='places'?renderPlaces():currentView==='items'?renderItems():renderFamily();
+ root.innerHTML=currentView==='overview'?renderOverview():currentView==='town'?renderWorldScene():currentView==='hoenn'?renderHoennScene():currentView==='people'?renderPeople():currentView==='pokemon'?renderPokemon():currentView==='legendary'?renderLegendaryPokemon():currentView==='places'?renderPlaces():currentView==='items'?renderItems():renderFamily();
  decoratePokemonArt();
  auditNpcOverworldSprites();
  if(currentView==='town')requestAnimationFrame(setupMapCamera);
@@ -1419,6 +1440,13 @@ function renderSceneNpc(npc,pos,layout){
  return '<button class="world-overworld-npc" type="button" data-action="inspect-person" data-id="'+esc(npc.id)+'" aria-label="Open '+esc(npc.name)+' profile" title="'+esc(npc.name)+' · '+esc(npc.occupation)+'" data-facing="'+esc(npc.facingDirection)+'" style="left:'+((pos.x+.5)*tile)+'px;top:'+((pos.y+1)*tile)+'px;width:'+width+'px;height:'+height+'px;z-index:'+(10+pos.y)+';--sprite:url(\''+esc(avatar)+'\');--sheet-w:'+sheetW+'%;'+npcSpritePoseVars(npc,avatar)+'"><i class="world-overworld-character" aria-hidden="true"></i></button>';
 }
 
+function renderLegendaryOverworldPokemon(mapName){
+ return LEGENDARY_KANTO_OVERWORLD_SPAWNS.filter(spawn=>spawn.map===mapName).map(spawn=>{
+  const record=legendaryRecordForDex(spawn.dex),species=catalog.species.find(item=>Number(item.pokedex?.nationalDex||item.dex)===spawn.dex),name=species?.name||'Legendary Pokémon';
+  const src=HEARTGOLD_OVERWORLD_ROOT+String(spawn.gfx).padStart(4,'0')+'.png',left=(spawn.x+.5)*32,top=(spawn.y+1)*32;
+  return '<button class="world-overworld-npc world-overworld-legendary" type="button" data-action="legendary-detail" data-dex="'+spawn.dex+'" aria-label="Inspect '+esc(name)+'" title="'+esc(name+' · HeartGold overworld encounter')+'" style="left:'+left+'px;top:'+top+'px;width:64px;height:64px;z-index:'+(10+spawn.y)+';--heartgold-pokemon-sprite:url(\''+esc(src)+'\');--heartgold-pokemon-frame:2"><i class="world-overworld-legendary-character" aria-hidden="true"></i></button>';
+ }).join('');
+}
 function renderWarpButtons(map,layout,sourceMapName=sceneMapName()){
  const seen=new Set();return (map.warps||[]).map(warp=>{
   const x=Number(warp.x),y=Number(warp.y),target=String(warp.targetMap||''),targetWarp=Number(warp.targetWarp)||0;
@@ -1482,7 +1510,7 @@ function renderWorldScene(){
  const submaps=composite.maps.map(record=>{
   const mapResidents=state.npcs.filter(n=>(n.currentMap||n.source?.map)===record.id).sort((a,b)=>String(a.id).localeCompare(String(b.id))),occupied=new Set();
   const positions=new Map(mapResidents.map(n=>[n.id,mapPosition(n,record.id,record.layout,occupied)]));
-  const npcMarks=[...mapResidents].sort((a,b)=>positions.get(a.id).y-positions.get(b.id).y).map(n=>{const pos=positions.get(n.id);return renderSceneFollower(n,pos,record.id)+renderSceneNpc(n,pos,record.layout)}).join('');
+  const npcMarks=[...mapResidents].sort((a,b)=>positions.get(a.id).y-positions.get(b.id).y).map(n=>{const pos=positions.get(n.id);return renderSceneFollower(n,pos,record.id)+renderSceneNpc(n,pos,record.layout)}).join('')+renderLegendaryOverworldPokemon(record.id);
   const left=record.x*32,top=record.y*32,width=record.layout.width*32,height=record.layout.height*32;
   return '<div class="world-map-submap" data-world-map-id="'+esc(record.id)+'" data-world-map-type="'+esc(record.map.mapType||'')+'" data-world-x="'+record.x+'" data-world-y="'+record.y+'" title="'+esc(record.map.displayName||record.map.name)+'" style="left:'+left+'px;top:'+top+'px;width:'+width+'px;height:'+height+'px">'+
    '<div class="world-overworld-stage" style="width:'+width+'px;height:'+height+'px">'+
@@ -1935,6 +1963,53 @@ function renderInspector(n){
  return `<div class="section-panel"><div class="inspector-top"><div class="resident-summary">${face(n,'portrait')}<div><div class="eyebrow">${n.isTrainer?'TRAINER':'RESIDENT'} · AGE ${n.age}</div><h3 style="margin:6px 0 0;font:650 17px var(--display)">${esc(n.name)}</h3><p style="margin:4px 0;color:#869187;font-size:10px">${esc(n.occupation)}</p></div></div><div class="chip-row" style="margin-top:13px"><span class="soft-chip">₽ ${Math.max(0,Number(n.money)||0).toLocaleString('en-CA')} Poké Dollars</span><span class="soft-chip">ID ${esc(n.trainerId||profileTrainerId(n.id))}</span>${(n.traits||[]).map(t=>`<span class="soft-chip">${esc(t)}</span>`).join('')}</div><div class="inspector-actions"><button class="btn btn-dark btn-sm" data-action="full-profile" data-id="${esc(n.id)}">Full profile ↗</button><button class="btn btn-light btn-sm" data-action="edit-person" data-id="${esc(n.id)}">Edit</button><button class="btn btn-light btn-sm" data-action="ask-npc" data-id="${esc(n.id)}">✳ Ask</button><button class="btn btn-light btn-sm" data-action="remove-person" data-id="${esc(n.id)}">Remove</button></div><div class="source-note">${esc(n.trainerId||profileTrainerId(n.id))} · ₽${Math.max(0,Number(n.money)||0).toLocaleString('en-CA')} · FIRERED SOURCE · ${esc(source.map||'Custom resident')} · ${esc(source.graphicsId||'CUSTOM SPRITE')}${Number.isFinite(Number(source.x))?` · TILE ${source.x}, ${source.y}`:''}</div></div><div class="inspector-section"><h4>Wellbeing</h4>${Object.entries({Energy:n.stats.energy,Mood:n.stats.mood,Social:n.stats.social,Skill:n.stats.skill}).map(([k,v])=>`<div class="stat-line"><span>${k}</span><span class="meter"><span style="width:${v}%"></span></span><em>${v}</em></div>`).join('')}</div><div class="inspector-section"><h4>Pokémon · ${teamCount}</h4><div class="team-list">${teamCount?n.team.map((p,i)=>`<div class="team-entry">${pokemonThumb(p,'team-entry-sprite')}<span>${esc(p)} <small>Lv. ${Number(n.teamLevels?.[i])||5} · ${esc(n.teamPokemon?.[i]?.nature||'Nature pending')}</small></span></div>`).join(''):'<span style="font-size:10px;color:#9da497">No Pokémon party is linked in the source event. Add one from Edit profile.</span>'}</div></div><div class="inspector-section"><h4>Badges · ${n.badges.length}</h4>${badgeRowHTML(n.badges||[])}<div class="chip-row" style="margin-top:8px">${n.badges.length?n.badges.map(b=>`<span class="soft-chip">${esc(b)}</span>`).join(''):'<span style="font-size:10px;color:#9da497">No badges earned</span>'}</div></div><div class="inspector-section"><h4>Carrying</h4><div class="chip-row">${n.items.map(x=>`<span class="soft-chip">${esc(x)}</span>`).join('')||'<span style="font-size:10px;color:#9da497">No items assigned</span>'}</div></div><div class="inspector-section"><h4>Recent memories</h4>${(n.memories||[]).slice(-3).reverse().map(m=>`<div class="memory-entry">${esc(m)}</div>`).join('')}<button class="btn btn-light btn-sm" style="margin-top:7px" data-action="add-memory" data-id="${esc(n.id)}">+ Add memory</button></div></div>`;
 }
 function defaultMovesForSpecies(name,level=5){const species=catalog?.species?.find(x=>x.name.toLowerCase()===String(name).toLowerCase());const moves=species?.pokedex?.levelUpMoves||[];const learned=moves.filter(m=>Number(m.level||0)<=Number(level||5)).map(m=>m.name);return (learned.length?learned:moves.slice(0,4).map(m=>m.name)).slice(-4)}
+function ensureLegendaryRecords(){
+ if(!state)return;
+ const saved=Array.isArray(state.legendaryRecords)?state.legendaryRecords:[];
+ const byDex=new Map(saved.map(record=>[Number(record.dex),record]));
+ const defaults=LEGENDARY_POKEMON_INDEX.flatMap(group=>group.dex.map(dex=>{
+  const species=catalog?.species?.find(item=>Number(item.pokedex?.nationalDex||item.dex)===dex),existing=byDex.get(dex)||{};
+  const name=species?.name||'Pokémon #'+dex,region=LEGENDARY_REGION_FOR_DEX(dex);
+  return {dex,name,classification:group.classification,region,location:LEGENDARY_DEFAULT_LOCATIONS[dex]||'Not recorded yet',status:'Untracked',sightings:0,lastSeen:'',notes:'',thoughts:'',...existing,dex,name,classification:group.classification,region};
+ }));
+ state.legendaryRecords=defaults;
+ return defaults;
+}
+function legendaryRecordForDex(dex){
+ const number=Number(dex);
+ return (state?.legendaryRecords||[]).find(record=>Number(record.dex)===number)||null;
+}
+function renderLegendaryPokemon(){
+ const records=ensureLegendaryRecords()||[],q=searchTerm.toLowerCase();
+ const list=records.filter(record=>(legendaryFilter==='All'||record.classification===legendaryFilter)&&(!q||[record.name,record.classification,record.region,record.location,record.status,record.notes,record.thoughts].join(' ').toLowerCase().includes(q)));
+ const counts={All:records.length,Legendary:records.filter(x=>x.classification==='Legendary').length,Mythical:records.filter(x=>x.classification==='Mythical').length};
+ const actions='<div class="search-wrap"><input class="search-control" data-search placeholder="Search Pokémon, region, location or notes…" value="'+esc(searchTerm)+'" /></div>';
+ const filters=['All','Legendary','Mythical'].map(name=>'<button type="button" class="filter-pill '+(legendaryFilter===name?'active':'')+'" data-action="legendary-filter" data-filter="'+name+'">'+name+' <b>'+counts[name]+'</b></button>').join('');
+ const cards=list.map(record=>{
+  const species=catalog.species.find(item=>Number(item.pokedex?.nationalDex||item.dex)===Number(record.dex)),description=species?.pokedex?.description||'',types=(species?.types||[]).map(type=>dexTypeLabel(type,'micro')).join('');
+  const spawn=LEGENDARY_KANTO_OVERWORLD_SPAWNS.find(item=>item.dex===record.dex);
+  const sprite=species?.sprite||'';
+  return '<button type="button" class="legendary-record-card" data-action="legendary-detail" data-dex="'+record.dex+'"><span class="legendary-record-art">'+(sprite?'<img src="'+esc(sprite)+'" alt="" loading="lazy">':'✦')+'</span><span class="legendary-record-copy"><span class="legendary-record-meta"><i class="'+(record.classification==='Mythical'?'mythical':'legendary')+'">'+record.classification+'</i><small>#'+String(record.dex).padStart(3,'0')+' · '+esc(record.region)+'</small></span><strong>'+esc(record.name)+'</strong><span class="legendary-record-types">'+types+'</span><small class="legendary-record-location">⌖ '+esc(record.location||'Location not recorded')+'</small><span class="legendary-record-footer"><small>'+esc(record.status||'Untracked')+' · '+Math.max(0,Number(record.sightings)||0)+' sightings</small><small>'+(spawn?'KANTO OVERWORLD ↗':'OPEN FIELD NOTES ↗')+'</small></span></span></button>';
+ }).join('');
+ return header('WORLD DATA · FIELD JOURNAL','Legendary Pokémon','Track Legendary and Mythical Pokémon across regions, record sightings, locations, field notes and personal thoughts.',actions)+
+  '<div class="legendary-summary-grid"><div class="legendary-summary-stat"><small>ALL TRACKED SPECIES</small><b>'+records.length+'</b></div><div class="legendary-summary-stat"><small>LEGENDARY</small><b>'+counts.Legendary+'</b></div><div class="legendary-summary-stat"><small>MYTHICAL</small><b>'+counts.Mythical+'</b></div><div class="legendary-summary-stat"><small>LOCATED / CAUGHT</small><b>'+records.filter(x=>['Located','Captured'].includes(x.status)).length+'</b></div></div>'+
+  '<div class="section-panel legendary-directory"><div class="catalog-toolbar"><div class="filter-pills">'+filters+'</div><span class="catalog-count">'+list.length+' RECORDS · '+legendaryFilter.toUpperCase()+'</span></div><div class="legendary-record-grid">'+(cards||'<div class="empty-state">No Legendary or Mythical Pokémon match that search.</div>')+'</div></div>';
+}
+function openLegendaryProfile(dex){
+ const record=legendaryRecordForDex(dex),species=catalog.species.find(item=>Number(item.pokedex?.nationalDex||item.dex)===Number(dex));
+ if(!record||!species)return;
+ const description=species.pokedex?.description||'No Pokédex description is available.';
+ const spawn=LEGENDARY_KANTO_OVERWORLD_SPAWNS.find(item=>item.dex===Number(dex));
+ const statuses=['Untracked','Rumoured','Sighted','Located','Captured','Released'];
+ const options=statuses.map(status=>'<option value="'+status+'" '+(record.status===status?'selected':'')+'>'+status+'</option>').join('');
+ const body='<div class="legendary-profile-hero"><div class="legendary-profile-art">'+(species.sprite?'<img src="'+esc(species.sprite)+'" alt="" />':'✦')+'</div><div><div class="eyebrow">'+record.classification.toUpperCase()+' · NATIONAL DEX #'+String(record.dex).padStart(3,'0')+'</div><h3>'+esc(record.name)+'</h3><p>'+esc(record.region)+' · '+(species.types||[]).map(esc).join(' / ')+'</p></div></div><p class="legendary-profile-description">'+esc(description)+'</p>'+
+  '<form id="legendary-profile-form" data-dex="'+record.dex+'"><div class="form-row"><div class="form-group"><label>Tracking status</label><select class="form-control" name="status">'+options+'</select></div><div class="form-group"><label>Sighting count</label><input class="form-control" name="sightings" type="number" min="0" max="9999" value="'+Math.max(0,Number(record.sightings)||0)+'" /></div></div>'+
+  '<div class="form-row"><div class="form-group"><label>Known location / last known area</label><input class="form-control" name="location" maxlength="180" value="'+esc(record.location||'')+'" placeholder="Region, route, cave, landmark…" /></div><div class="form-group"><label>Last seen</label><input class="form-control" name="lastSeen" maxlength="100" value="'+esc(record.lastSeen||'')+'" placeholder="Date, day, game or save…" /></div></div>'+
+  '<div class="form-group"><label>Field notes · evidence, conditions, game version</label><textarea class="form-control" name="notes" rows="3" maxlength="3000" placeholder="Record encounter requirements, clues, sightings or map details…">'+esc(record.notes||'')+'</textarea></div>'+
+  '<div class="form-group"><label>Thoughts / observations</label><textarea class="form-control" name="thoughts" rows="4" maxlength="3000" placeholder="What do you think this Pokémon is doing? What have you noticed?">'+esc(record.thoughts||'')+'</textarea></div></form>';
+ const footer='<button class="btn btn-light" data-close-modal>Cancel</button>'+(spawn?'<button class="btn btn-light" type="button" data-action="open-legendary-map" data-map="'+spawn.map+'">Open encounter map ↗</button>':'')+'<button class="btn btn-dark" type="submit" form="legendary-profile-form">Save field record</button>';
+ openModal(esc(record.name)+' · Field record',body,footer,'legendary-profile-modal');
+}
 function renderPokemon(){
  const q=searchTerm.toLowerCase(),list=catalog.species.filter(s=>!q||s.name.toLowerCase().includes(q)||String(s.pokedex?.nationalDex||s.dex).includes(q)||(s.types||[]).some(type=>type.toLowerCase().includes(q))||(s.abilities||[]).some(ability=>ability.toLowerCase().includes(q))||(s.forms||[]).some(form=>form.name.toLowerCase().includes(q)));
  const card=(species,form=null)=>{
@@ -2548,6 +2623,9 @@ function handleClick(e){
  const btn=e.target.closest('[data-action],[data-view]');if(!btn)return;
  if(btn.dataset.view){navigate(btn.dataset.view);return}
  const action=btn.dataset.action;
+ if(action==='legendary-filter'){legendaryFilter=['All','Legendary','Mythical'].includes(btn.dataset.filter)?btn.dataset.filter:'All';render();return}
+ if(action==='legendary-detail'){openLegendaryProfile(Number(btn.dataset.dex));return}
+ if(action==='open-legendary-map'){const mapName=btn.dataset.map;if(mapName){closeModal();openMapScene(mapName)}return}
  if(action==='toggle-npc-follower'){
   const npc=state.npcs.find(person=>String(person.id)===String(btn.dataset.id)),index=Number(btn.dataset.pokemonIndex),pokemonName=npc?npcPokemonNameAt(npc,index):'';
   const sourceParty=Array.isArray(npc?.source?.trainerParty)?npc.source.trainerParty:[],partyCount=sourceParty.length&&!npc?.teamUserEdited?sourceParty.length:(npc?.team||[]).length;
@@ -2803,6 +2881,11 @@ function parsePcPokemonInput(text,ownerId,previous=[]){
 async function handleModalSubmit(e){
  e.preventDefault();
  const form=e.target;
+ if(form.id==='legendary-profile-form'){
+  const fd=new FormData(form),record=legendaryRecordForDex(form.dataset.dex);if(!record)return;
+  record.status=String(fd.get('status')||'Untracked');record.sightings=clamp(fd.get('sightings'),0,9999);record.location=String(fd.get('location')||'').trim();record.lastSeen=String(fd.get('lastSeen')||'').trim();record.notes=String(fd.get('notes')||'').trim();record.thoughts=String(fd.get('thoughts')||'').trim();
+  const name=record.name;closeModal();persist();render();toast(name+' field record saved.');return;
+ }
  if(form.id==='learn-pokemon-move-form'){
   const fd=new FormData(form),npc=state.npcs.find(person=>String(person.id)===String(form.dataset.personId)),index=Number(form.dataset.pokemonIndex),selected=String(fd.get('move')||'').trim();
   if(!npc||!selected)return;
@@ -2890,7 +2973,7 @@ function renderClock(){const mapClock=root.querySelector('#world-map-clock');if(
 function persist(){try{localStorage.setItem('pallet-world-v2',JSON.stringify(state))}catch{toast('Browser storage is full. Export your world to keep a backup.')}}
 function queuePersist(){clearTimeout(saveTimer);saveTimer=setTimeout(persist,1100)}
 function exportWorld(){const blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`pallet-world-day-${state.day}.json`;a.click();URL.revokeObjectURL(url);toast('World export saved.')}
-function importWorld(e){const file=e.target.files?.[0];if(!file)return;const reader=new FileReader();reader.onload=()=>{try{const data=JSON.parse(String(reader.result));if(!Array.isArray(data.npcs)||!data.npcs.length)throw new Error('This is not a Pallet world export.');const byId=canonicalActorById(catalog);const base=makeWorld(catalog),saved=data.npcs.map(n=>{const hydrated=hydrateSavedNpc(n,byId),game=String(hydrated.game||hydrated.source?.game||'firered').toLowerCase();return {...hydrated,currentRegion:hydrated.currentRegion||(game.includes('emerald')?'hoenn':'kanto'),homeRegion:hydrated.homeRegion||(game.includes('emerald')?'hoenn':'kanto'),workRegion:hydrated.workRegion||(game.includes('emerald')?'hoenn':'kanto'),currentMap:hydrated.currentMap||TOWN_MAPS[hydrated.home]?.mapId||hydrated.source?.map||'',mapPosition:hydrated.mapPosition||null};}),ids=new Set(saved.map(n=>String(n.id))),removed=new Set(data.removedNpcIds||[]),missing=base.npcs.filter(n=>n.game==='emerald'&&!ids.has(String(n.id))&&!removed.has(String(n.id)));state={...base,...data,npcs:[...saved,...missing],removedNpcIds:[...removed]};persist();render();toast('World imported.')}catch(err){toast(err.message||'Could not read that world file.')}};reader.readAsText(file);e.target.value=''}
+function importWorld(e){const file=e.target.files?.[0];if(!file)return;const reader=new FileReader();reader.onload=()=>{try{const data=JSON.parse(String(reader.result));if(!Array.isArray(data.npcs)||!data.npcs.length)throw new Error('This is not a Pallet world export.');const byId=canonicalActorById(catalog);const base=makeWorld(catalog),saved=data.npcs.map(n=>{const hydrated=hydrateSavedNpc(n,byId),game=String(hydrated.game||hydrated.source?.game||'firered').toLowerCase();return {...hydrated,currentRegion:hydrated.currentRegion||(game.includes('emerald')?'hoenn':'kanto'),homeRegion:hydrated.homeRegion||(game.includes('emerald')?'hoenn':'kanto'),workRegion:hydrated.workRegion||(game.includes('emerald')?'hoenn':'kanto'),currentMap:hydrated.currentMap||TOWN_MAPS[hydrated.home]?.mapId||hydrated.source?.map||'',mapPosition:hydrated.mapPosition||null};}),ids=new Set(saved.map(n=>String(n.id))),removed=new Set(data.removedNpcIds||[]),missing=base.npcs.filter(n=>n.game==='emerald'&&!ids.has(String(n.id))&&!removed.has(String(n.id)));state={...base,...data,npcs:[...saved,...missing],removedNpcIds:[...removed]};ensureLegendaryRecords();persist();render();toast('World imported.')}catch(err){toast(err.message||'Could not read that world file.')}};reader.readAsText(file);e.target.value=''}
 
 function connectEmulator(){if(!('EventSource'in window))return;try{const es=new EventSource(apiPath('/api/live'));es.addEventListener('emulator',e=>{try{emulator=JSON.parse(e.data);updateEmulator();}catch{}});es.onerror=()=>{if(emulator.lastAt&&Date.now()-emulator.lastAt>5000){emulator.connected=false;updateEmulator()}}}catch{}}
 function updateEmulator(){const fresh=emulator.connected&&Date.now()-emulator.lastAt<5000;document.querySelector('#emu-light').classList.toggle('connected',fresh);document.querySelector('#emu-state').textContent=fresh?'FIRERED CONNECTED':'SIMULATION ONLY';document.querySelector('#emu-substate').textContent=fresh?`${emulator.code||'GBA'} · frame ${Number(emulator.frame||0).toLocaleString()}`:'mGBA link not detected';const chip=document.querySelector('#emulator-chip');chip.classList.toggle('emulator-live',fresh);document.querySelector('#emulator-chip-text').textContent=fresh?'ROM LIVE · mGBA':'SIM RUNNING';}
