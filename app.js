@@ -1515,7 +1515,7 @@ function renderSceneNpc(npc,pos,layout){
 function renderLegendaryOverworldPokemon(mapName){
  return LEGENDARY_KANTO_OVERWORLD_SPAWNS.filter(spawn=>spawn.map===mapName).map(spawn=>{
   const record=legendaryRecordForDex(spawn.dex),species=catalog.species.find(item=>Number(item.pokedex?.nationalDex||item.dex)===spawn.dex),name=species?.name||'Legendary Pokémon';
-  const src=HEARTGOLD_OVERWORLD_ROOT+String(spawn.gfx).padStart(4,'0')+'.png',left=(spawn.x+.5)*32,top=(spawn.y+1)*32;
+  const src=spawn.dex===150?'assets/sprites/mewtwo-overworld-transparent.png?v=20261214-mewtwo-alpha-v1':HEARTGOLD_OVERWORLD_ROOT+String(spawn.gfx).padStart(4,'0')+'.png',left=(spawn.x+.5)*32,top=(spawn.y+1)*32;
   return '<button class="world-overworld-npc world-overworld-legendary" type="button" data-action="legendary-detail" data-dex="'+spawn.dex+'" aria-label="Inspect '+esc(name)+'" title="'+esc(name+' · HeartGold overworld encounter')+'" style="left:'+left+'px;top:'+top+'px;width:64px;height:64px;z-index:'+(10+spawn.y)+';--heartgold-pokemon-sprite:url(\''+esc(src)+'\');--heartgold-pokemon-frame:2"><i class="world-overworld-legendary-character" aria-hidden="true"></i></button>';
  }).join('');
 }
