@@ -1861,7 +1861,7 @@ function renderFeed(){return `<div class="panel feed-panel"><div class="panel-he
 
 function peopleMiniPokemonSprite(name,record={}){
  const label=String(name||'Unknown Pokémon').trim();
- const baseName=label.replace(/^(?:alolan|galarian|hisuian|paldean)\\s+/i,'').replace(/\\s+(?:alolan|galarian|hisuian|paldean)$/i,'').trim();
+ const baseName=label.replace(/^(?:alolan|galarian|hisuian|paldean)\s+/i,'').replace(/\s+(?:alolan|galarian|hisuian|paldean)$/i,'').trim();
  const species=speciesFor(label)||speciesFor(baseName);
  if(!species)return '<span class="people-mini-pokemon-fallback" role="img" aria-label="'+esc(label)+'" title="'+esc(label)+'">◒</span>';
  const wantedKey=speciesKey(label);
