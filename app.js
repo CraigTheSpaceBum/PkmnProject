@@ -214,16 +214,20 @@ function emeraldObjectSpritePath(graphicsId){
  const miscFiles={BIRCHS_BAG:'birchs_bag.png',DEOXYS_TRIANGLE:'birth_island_stone.png',ITEM_BALL:'item_ball.png',BREAKABLE_ROCK:'breakable_rock.png',CUTTABLE_TREE:'cuttable_tree.png',MR_BRINEYS_BOAT:'mr_brineys_boat.png',SS_TIDAL:'ss_tidal.png',PUSHABLE_BOULDER:'pushable_boulder.png',SUBMARINE_SHADOW:'submarine_shadow.png',TRUCK:'truck.png',STATUE:'statue.png',FOSSIL:'fossil.png',MOVING_BOX:'moving_box.png',CABLE_CAR:'cable_car.png'};
  if(miscFiles[key])return 'pokeemerald/graphics/object_events/pics/misc/'+miscFiles[key];
  const aliases={SCIENTIST_1:'scientist_1.png',MART_EMPLOYEE:'mart_employee.png',RIVAL_BRENDAN_NORMAL:'ruby_sapphire_brendan/walking.png',RIVAL_MAY_NORMAL:'ruby_sapphire_may/walking.png',RIVAL_BRENDAN_MACH_BIKE:'brendan/mach_bike.png',RIVAL_MAY_MACH_BIKE:'may/mach_bike.png',RIVAL_BRENDAN_ACRO_BIKE:'brendan/acro_bike.png',RIVAL_MAY_ACRO_BIKE:'may/acro_bike.png',VAR_0:'ruby_sapphire_brendan/walking.png',VAR_3:'brendan/mach_bike.png',TUBER_M_SWIMMING:'tuber_m_swimming.png'};return 'pokeemerald/graphics/object_events/pics/people/'+(EMERALD_OBJECT_GRAPHIC_PATHS[key]||aliases[key]||key.toLowerCase()+'.png');
-}const FIRERED_NAMED_OVERWORLD_SPRITES = Object.freeze({AGATHA:'agatha',LORELEI:'lorelei',BRUNO:'bruno',LANCE:'lance',BLUE:'blue'});
+}const FIRERED_NAMED_OVERWORLD_SPRITES = Object.freeze({
+ AGATHA:'agatha.png',LORELEI:'lorelei.png',BRUNO:'bruno.png',LANCE:'lance.png',BLUE:'blue.png',
+ OLD_MAN_1:'old_man_1.png',OLD_MAN_2:'old_man_2.png',OLD_WOMAN:'old_woman.png',
+ PROF_OAK:'prof_oak.png',DAISY:'daisy.png'
+});
 function npcSprite(npc){
  const avatar=String(npc?.avatar||'');
  const game=String(npc?.game||npc?.source?.game||'').toLowerCase();
  if(!game.includes('emerald')){
   const graphicKey=String(npc?.source?.graphicsId||'').replace(/^OBJ_EVENT_GFX_/i,'').toUpperCase();
-  const personKey=String(npc?.name||'').split(' · ')[0].trim().toUpperCase();
-  const eliteKey=['AGATHA','LORELEI','BRUNO','LANCE','BLUE'].find(key=>graphicKey.includes(key)||personKey.includes(key));
-  const eliteSprite=FIRERED_NAMED_OVERWORLD_SPRITES[eliteKey||graphicKey]||FIRERED_NAMED_OVERWORLD_SPRITES[personKey];
-  if(eliteSprite)return 'assets/sprites/people/'+eliteSprite+'.png';
+  const personKey=String(npc?.name||'').split(' · ')[0].trim().toUpperCase().replace(/[^A-Z0-9]+/g,'_');
+  // Prefer the exact FireRed object-event graphic ID for named and older characters.
+  const spriteFile=FIRERED_NAMED_OVERWORLD_SPRITES[graphicKey]||FIRERED_NAMED_OVERWORLD_SPRITES[personKey];
+  if(spriteFile)return 'assets/sprites/people/'+spriteFile;
  }
  if(avatar.startsWith('assets/sprites/emerald-people/')&&avatar.endsWith('.png'))return avatar;
  if(String(npc?.game||npc?.source?.game||'').toLowerCase().includes('emerald')){
@@ -897,6 +901,7 @@ function wire(){
   document.querySelector('#import-file').addEventListener('change',importWorld);
   document.querySelector('#ollama-open').addEventListener('click',openOllamaSettings);
   document.querySelector('#settings-open').addEventListener('click',openWorldSettings);
+  document.addEventListener('click',handlePersonProfileClickCapture,true);
   root.addEventListener('click',handleClick);
   root.addEventListener('pointerover',handlePeoplePointerOver);
   root.addEventListener('pointerover',handleWorldMapPointerOver);
@@ -2731,7 +2736,7 @@ function handleLazyPcStorageToggle(event){
  details.dataset.loaded='true';
  content.innerHTML=renderNpcPcStorageCards(npc);
 }
-function openPersonProfile(id){
+function openPersonProfileInternal(id){
  const requested=String(id??'').trim();
  const npc=state.npcs.find(n=>String(n.id)===requested)||state.npcs.find(n=>String(n.name||'').trim().toLowerCase()===requested.toLowerCase());
  if(!npc){console.warn('Could not resolve person profile:',requested);toast('This person profile could not be found.');return;}
@@ -2841,6 +2846,70 @@ function openPersonProfile(id){
  }
 }
 
+function renderPersonProfileRecovery(npc){
+ const source=npc.source&&typeof npc.source==='object'?npc.source:{};
+ const stats=npc.stats&&typeof npc.stats==='object'?npc.stats:{};
+ const party=Array.isArray(npc.team)?npc.team:[];
+ const badges=Array.isArray(npc.badges)?npc.badges:[];
+ const items=Array.isArray(npc.items)?npc.items:[];
+ const memories=Array.isArray(npc.memories)?npc.memories.slice(-8).reverse():[];
+ let sprite=String(npc.avatar||'assets/sprites/people/man.png');
+ try{sprite=npcOverworldSprite(npc)||sprite}catch{}
+ const facts=[
+  ['Region',npc.currentRegion||'kanto'],
+  ['Home',npc.home||source.region||'Unknown'],
+  ['Current location',npc.currentLocation||npc.home||source.map||'Unknown'],
+  ['Occupation',npc.occupation||'Resident'],
+  ['Trainer ID',npc.trainerId||profileTrainerId(npc.id)],
+  ['Poké Dollars',Math.max(0,Number(npc.money)||0).toLocaleString('en-CA')]
+ ].map(([label,value])=>'<div class="npc-profile-fact"><small>'+esc(label)+'</small><strong>'+esc(value)+'</strong></div>').join('');
+ const statRows=[['Energy',stats.energy],['Mood',stats.mood],['Social',stats.social],['Skill',stats.skill]].map(([label,value])=>{
+  const score=Math.max(0,Math.min(100,Number(value??75)||0));
+  return '<div class="npc-vital-card"><div class="npc-vital-top"><b>'+label+'</b><strong>'+score+'%</strong></div><div class="npc-vital-track"><i class="good" style="width:'+score+'%"></i></div></div>';
+ }).join('');
+ const partyRows=party.map((member,index)=>{
+  const name=typeof member==='string'?member:(member?.species||member?.name||'Unknown Pokémon');
+  const moves=(npc.teamMoves?.[index]||[]).map(move=>typeof move==='string'?move:move?.name||'').filter(Boolean);
+  return '<div class="npc-pokemon-card"><div class="npc-party-heading"><strong>'+esc(name)+'</strong><span>Lv. '+(Number(npc.teamLevels?.[index])||Number(member?.level)||5)+'</span></div><small>'+esc(moves.join(' · ')||'Moves not recorded')+'</small></div>';
+ }).join('')||'<div class="compact-empty">No Pokémon party is linked to this character.</div>';
+ const badgeHtml=badges.map(value=>'<span class="soft-chip">'+esc(value)+'</span>').join('')||'<span class="compact-empty">No badges recorded.</span>';
+ const itemHtml=items.map(value=>'<span class="soft-chip">'+esc(value)+'</span>').join('')||'<span class="compact-empty">No carried items recorded.</span>';
+ const memoryHtml=memories.map(value=>'<div class="memory-entry">'+esc(value)+'</div>').join('')||'<div class="compact-empty">No memories recorded.</div>';
+ const sourceRows=[['Game',source.game||npc.game||'FireRed'],['Map',source.map||npc.currentMap||'—'],['Map ID',source.mapId||'—'],['Sprite graphic',source.graphicsId||'—'],['Trainer ID',source.trainerId||'—'],['Event script',source.script||'—'],['Local ID',source.localId||'—'],['Event flag',source.flag||'—']].map(([label,value])=>'<div class="npc-source-item"><small>'+esc(label)+'</small><b>'+esc(value)+'</b></div>').join('');
+ return '<div class="npc-profile-content"><section class="npc-profile-overview"><div class="npc-profile-hero"><div class="npc-profile-summary"><span class="npc-profile-portrait"><img src="'+esc(sprite)+'" alt="'+esc(npc.name||'Character')+' overworld sprite" style="width:100%;height:100%;object-fit:contain;image-rendering:pixelated" onerror="this.onerror=null;this.src=&quot;assets/sprites/people/man.png&quot;"></span><div class="npc-profile-name"><div class="npc-profile-kickers"><span class="npc-profile-game-chip">POKÉMON FIRERED · KANTO</span><span class="eyebrow">'+(npc.isTrainer?'TRAINER':'RESIDENT')+'</span></div><h3>'+esc(npc.name||'Unknown person')+'</h3><p>'+esc(npc.occupation||'Resident')+'</p></div></div><div class="npc-profile-actions"><button class="btn btn-dark btn-sm" data-action="edit-person" data-id="'+esc(npc.id)+'">Edit profile</button><button class="btn btn-light btn-sm" data-action="ask-npc" data-id="'+esc(npc.id)+'">✳ Ask</button><button class="btn btn-light btn-sm" data-action="add-memory" data-id="'+esc(npc.id)+'">+ Memory</button></div></div><div class="npc-profile-facts">'+facts+'</div></section><section class="npc-profile-section"><div class="npc-profile-section-head"><h4>Wellbeing</h4></div><div class="npc-vital-grid">'+statRows+'</div></section><section class="npc-profile-section"><div class="npc-profile-section-head"><h4>Pokémon party</h4><span>'+party.length+' ON RECORD</span></div><div class="npc-pokemon-grid">'+partyRows+'</div></section><section class="npc-profile-section"><div class="npc-profile-section-head"><h4>Kanto badges</h4></div><div class="chip-row">'+badgeHtml+'</div></section><section class="npc-profile-section"><div class="npc-profile-section-head"><h4>Carried items</h4></div><div class="chip-row">'+itemHtml+'</div></section><section class="npc-profile-section"><div class="npc-profile-section-head"><h4>Recent memories</h4></div>'+memoryHtml+'</section><section class="npc-profile-section"><div class="npc-profile-section-head"><h4>Original game event data</h4></div><div class="npc-source-grid">'+sourceRows+'</div></section></div>';
+}
+function openPersonProfile(id){
+ const requested=String(id??'').trim();
+ const npc=state.npcs.find(person=>String(person.id)===requested)||state.npcs.find(person=>String(person.name||'').trim().toLowerCase()===requested.toLowerCase());
+ if(!npc)return openPersonProfileInternal(id);
+ npc.source=npc.source&&typeof npc.source==='object'?npc.source:{};
+ npc.stats=npc.stats&&typeof npc.stats==='object'?npc.stats:{};
+ npc.stats={hunger:75,energy:75,mood:75,social:65,skill:60,...npc.stats};
+ npc.traits=Array.isArray(npc.traits)?npc.traits:[];
+ npc.items=Array.isArray(npc.items)?npc.items:[];
+ npc.memories=Array.isArray(npc.memories)?npc.memories:[];
+ npc.badges=Array.isArray(npc.badges)?npc.badges:[];
+ npc.team=Array.isArray(npc.team)?npc.team:[];
+ npc.teamLevels=Array.isArray(npc.teamLevels)?npc.teamLevels:[];
+ npc.teamMoves=Array.isArray(npc.teamMoves)?npc.teamMoves:[];
+ npc.teamPokemon=Array.isArray(npc.teamPokemon)?npc.teamPokemon:[];
+ npc.pcPokemon=Array.isArray(npc.pcPokemon)?npc.pcPokemon:[];
+ const baseName=String(npc.name||'').split(' · ')[0].trim().toLowerCase();
+ if(/elite four|rival trainer/i.test(String(npc.occupation||''))||['blue','bruno','agatha','lance','lorelei'].includes(baseName))npc.isTrainer=true;
+ try{return openPersonProfileInternal(npc.id)}
+ catch(error){
+  console.error('Full person profile renderer failed; opening recovered profile instead.',npc.id,error);
+  openModal(esc(npc.name||'Person profile'),renderPersonProfileRecovery(npc),'<button class="btn btn-dark" data-close-modal>Done</button>','npc-profile-modal');
+  toast('Opened a recovered profile for '+(npc.name||'this person')+'.');
+ }
+}
+function handlePersonProfileClickCapture(event){
+ const target=event.target?.closest?.('[data-action="select-person"],[data-action="inspect-person"],[data-action="full-profile"]');
+ if(!target||!root.contains(target)||event.__palletProfileOpened)return;
+ event.__palletProfileOpened=true;
+ event.preventDefault();
+ openPersonProfile(target.dataset.id||target.dataset.personId||'');
+}
 function handleActionKeydown(e){if((e.key==='Enter'||e.key===' ')&&e.target.matches('[data-action][role="button"]')){e.preventDefault();handleClick({target:e.target})}}
 function handleInput(e){if(e.target.matches('[data-search]')){const cursor=e.target.selectionStart;searchTerm=e.target.value;render();const next=root.querySelector('[data-search]');next?.focus();next?.setSelectionRange(cursor,cursor)}}
 function handleChange(e){
@@ -2927,7 +2996,7 @@ function handleClick(e){
   if(currentView==='hoenn')syncHoennSimulationControls();else render();
   persist();return;
  }
- if(action==='select-person'||action==='inspect-person'||action==='full-profile'){openPersonProfile(btn.dataset.id);return}
+ if(action==='select-person'||action==='inspect-person'||action==='full-profile'){if(!e.__palletProfileOpened)openPersonProfile(btn.dataset.id||btn.dataset.personId);return}
  if(action==='edit-person'){openEditPerson(btn.dataset.id);return}
  if(action==='new-person'){openNewPerson();return}
  if(action==='ask-npc'){openAsk(btn.dataset.id);return}
