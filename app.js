@@ -2302,7 +2302,7 @@ function returnHoennWarp(){
 }
 const hoennLayoutsPromise=fetch('./pokeemerald/data/layouts/layouts.json').then(r=>{if(!r.ok)throw new Error('Emerald layouts unavailable');return r.json()});
 const hoennMapGroupsPromise=fetch('./pokeemerald/data/maps/map_groups.json').then(r=>{if(!r.ok)throw new Error('Emerald map index unavailable');return r.json()});
-const hoennMapJsonCache=new Map(),hoennTileSetCache=new Map(),hoennRenderedTileCache=new Map();
+const hoennMapJsonCache=new Map(),hoennTileSetCache=new Map(),hoennRenderedTileCache=new Map(),hoennTilePaletteCache=new Map();
 const hoennCompositeLayoutCache=new Map(),hoennCompositeLayoutPromiseCache=new Map();
 const HOENN_OUTDOOR_MAPS=new Set(['BattleFrontier_OutsideWest','BattleFrontier_OutsideEast','FarawayIsland_Entrance','BirthIsland_Exterior','NavelRock_Exterior']);
 async function loadHoennMapJson(id){
@@ -2413,7 +2413,7 @@ function getHoennConnectedLayout(mapId){
  if(hoennCompositeLayoutCache.has(mapId))return hoennCompositeLayoutCache.get(mapId);
  if(!hoennCompositeLayoutPromiseCache.has(mapId)){
   const promise=buildHoennConnectedLayout(mapId).then(layout=>{
-   hoennCompositeLayoutCache.set(mapId,layout);
+   if(layout){hoennCompositeLayoutCache.set(mapId,layout);for(const record of layout.maps||[])hoennCompositeLayoutCache.set(record.id,layout)}else hoennCompositeLayoutCache.set(mapId,null);
    if(currentView==='hoenn'&&state.selectedHoennMap===mapId){render();persist()}
    return layout;
   }).catch(error=>{
@@ -2429,6 +2429,14 @@ function getHoennConnectedLayout(mapId){
 
 function emeraldTilesetSlug(value){return String(value||'').replace(/^gTileset_/,'').replace(/([a-z0-9])([A-Z])/g,'$1_$2').toLowerCase()}
 function parseEmeraldPalette(value){return String(value||'').trim().split(/\r?\n/).slice(3).map(line=>line.trim().split(/\s+/).map(Number)).filter(row=>row.length>=3).slice(0,16)}
+async function loadHoennTilePalettes(tileset,paletteIndexes){
+ const base='./pokeemerald/data/tilesets/'+tileset.key+'/palettes/';
+ await Promise.all([...paletteIndexes].map(async index=>{
+  const key=tileset.key+':'+index;
+  if(!hoennTilePaletteCache.has(key))hoennTilePaletteCache.set(key,fetch(base+String(index).padStart(2,'0')+'.pal').then(response=>{if(!response.ok)throw new Error('No palette '+key);return response.text()}).then(parseEmeraldPalette));
+  tileset.palettes[index]=await hoennTilePaletteCache.get(key);
+ }));
+}
 async function loadHoennTileset(type,name){
  const slug=emeraldTilesetSlug(name),key=type+'/'+slug;
  if(!hoennTileSetCache.has(key))hoennTileSetCache.set(key,(async()=>{
@@ -2440,8 +2448,7 @@ async function loadHoennTileset(type,name){
   const sheet=document.createElement('canvas');sheet.width=image.naturalWidth;sheet.height=image.naturalHeight;
   const ctx=sheet.getContext('2d',{willReadFrequently:true});ctx.imageSmoothingEnabled=false;ctx.drawImage(image,0,0);
   const pixels=ctx.getImageData(0,0,sheet.width,sheet.height).data;
-  const palettes=await Promise.all(Array.from({length:16},(_,i)=>fetch(base+'palettes/'+String(i).padStart(2,'0')+'.pal').then(r=>r.ok?r.text():'').then(parseEmeraldPalette).catch(()=>[])));
-  return {key,meta:new DataView(metaBuffer),pixels,sheetWidth:sheet.width,tileColumns:Math.floor(sheet.width/8),tileRows:Math.floor(sheet.height/8),palettes};
+  return {key,meta:new DataView(metaBuffer),pixels,sheetWidth:sheet.width,tileColumns:Math.floor(sheet.width/8),tileRows:Math.floor(sheet.height/8),palettes:[]};
  })());
  return hoennTileSetCache.get(key);
 }
@@ -2501,7 +2508,15 @@ function setupHoennMapCamera(stage,mapId,map){
 
 async function setupHoennTileMap(){
  const canvases=[...root.querySelectorAll('.hoenn-map-canvas')];if(!canvases.length)return;
- await Promise.allSettled(canvases.map(canvas=>setupHoennTileMapCanvas(canvas)));
+ const selected=canvases.find(canvas=>canvas.dataset.hoennMap===state.selectedHoennMap),selectedStage=selected?.closest('.hoenn-map-tile');
+ const centerX=Number(selectedStage?.dataset.worldX)||0,centerY=Number(selectedStage?.dataset.worldY)||0;
+ canvases.sort((a,b)=>{
+  const distance=canvas=>{const stage=canvas.closest('.hoenn-map-tile');return canvas.dataset.hoennMap===state.selectedHoennMap?-1:Math.abs((Number(stage?.dataset.worldX)||0)-centerX)+Math.abs((Number(stage?.dataset.worldY)||0)-centerY)};
+  return distance(a)-distance(b);
+ });
+ let cursor=0;
+ const worker=async()=>{while(cursor<canvases.length){const canvas=canvases[cursor++];await setupHoennTileMapCanvas(canvas)}};
+ await Promise.all(Array.from({length:Math.min(6,canvases.length)},worker));
 }
 async function setupHoennTileMapCanvas(canvas){
  if(!canvas)return;
@@ -2530,9 +2545,21 @@ async function setupHoennTileMapCanvas(canvas){
    loadHoennTileset('primary',layout.primary_tileset),loadHoennTileset('secondary',layout.secondary_tileset)
   ]);
   if(!canvas.isConnected||canvas.dataset.hoennMap!==id)return;
+  const blocks=new DataView(buffer),count=Math.floor(buffer.byteLength/2),expectedCells=width*height;
+  if(count<expectedCells)throw new Error('Incomplete map block data for '+id+' ('+count+'/'+expectedCells+' cells)');
+  const usedPalettes=new Map([[primary,new Set()],[secondary,new Set()]]);
+  for(let cell=0;cell<expectedCells;cell++){
+   const block=blocks.getUint16(cell*2,true)&1023,owner=block<512?primary:secondary,offset=(block&511)*16;
+   if(offset+16>owner.meta.byteLength)throw new Error('Invalid metatile reference in '+id);
+   for(let part=0;part<8;part++){
+    const descriptor=owner.meta.getUint16(offset+part*2,true),tileOwner=(descriptor&1023)>=512?secondary:primary;
+    usedPalettes.get(tileOwner).add((descriptor>>>12)&15);
+   }
+  }
+  await Promise.all([...usedPalettes].map(([tileset,indexes])=>loadHoennTilePalettes(tileset,indexes)));
+  if(!canvas.isConnected||canvas.dataset.hoennMap!==id)return;
   canvas.width=width*16;canvas.height=height*16;
   const ctx=canvas.getContext('2d');ctx.imageSmoothingEnabled=false;
-  const blocks=new DataView(buffer),count=Math.min(width*height,Math.floor(buffer.byteLength/2));
   for(let cell=0;cell<count;cell++){
    const block=blocks.getUint16(cell*2,true)&1023,ts=block<512?primary:secondary,offset=(block&511)*16;
    if(offset+16>ts.meta.byteLength)continue;
@@ -3319,7 +3346,10 @@ function advanceWorld(){
   resident.memories=resident.memories.slice(-24);addFeed(resident.isTrainer?'✳':'♧','<strong>'+esc(resident.name)+'</strong> is '+activity.toLowerCase()+' in '+esc(resident.currentLocation)+'.');
  }
  state.feed=state.feed.slice(0,40);
- if(!sceneRendered&&!document.querySelector('#modal-root .modal')&&(currentView==='overview'||currentView==='people'||((currentView==='town'||currentView==='hoenn')&&hourlyEvent)))render();
+ if(!sceneRendered&&!document.querySelector('#modal-root .modal')){
+  if(currentView==='hoenn'&&hourlyEvent){const journal=root.querySelector('.world-map-inspector-journal');if(journal)journal.innerHTML=renderFeed()}
+  else if(currentView==='overview'||currentView==='people'||(currentView==='town'&&hourlyEvent))render();
+ }
  queuePersist();
 }
 function renderClock(){const mapClock=root.querySelector('#world-map-clock');if(mapClock)mapClock.textContent=`DAY ${String(state.day).padStart(2,'0')} · ${formatClock(state.minute)}`;document.querySelector('#footer-clock').textContent=`DAY ${String(state.day).padStart(2,'0')} · ${formatClock(state.minute)}`;const crumb=document.querySelector('#crumb-current');if(currentView==='overview')crumb.textContent=`DAY ${String(state.day).padStart(2,'0')} · ${formatClock(state.minute).toUpperCase()}`;else if(currentView==='hoenn')crumb.textContent=`${(catalog.emeraldPlaces.find(p=>p.id===state.selectedHoennMap)?.name||'HOENN').toUpperCase()} · OVERWORLD`;else if(currentView==='town')crumb.textContent=`${(catalog.worldMaps?.[sceneMapName()]?.displayName||state.selectedTown).toUpperCase()} · OVERWORLD`}
