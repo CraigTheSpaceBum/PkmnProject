@@ -2068,3 +2068,12 @@ body.map-experience-active .hoenn-stage-scroll{padding:0}
  .legendary-build-heading {align-items:flex-start;flex-direction:column}
  .legendary-open-map-button {width:100%}
 }
+
+/* Mewtwo's HeartGold overworld sheet has a gray, not green, background matte. */
+.world-overworld-legendary[data-dex="150"] .world-overworld-legendary-character {
+  filter:url('assets/sprites/mewtwo-overworld-transparent-filter.svg?v=20261214-gray-alpha-v1#remove-gray-background') drop-shadow(0 1px 2px #18251c99);
+}
+.world-overworld-legendary[data-dex="150"]:hover .world-overworld-legendary-character,
+.world-overworld-legendary[data-dex="150"]:focus-visible .world-overworld-legendary-character {
+  filter:url('assets/sprites/mewtwo-overworld-transparent-filter.svg?v=20261214-gray-alpha-v1#remove-gray-background') drop-shadow(0 0 4px #e5f6a7) drop-shadow(0 1px 2px #18251c99);
+}
