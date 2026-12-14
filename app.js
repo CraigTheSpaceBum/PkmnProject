@@ -2597,7 +2597,7 @@ function renderHoennScene(){
   return '<div class="hoenn-stage hoenn-map-tile biome-'+biomeFor(record)+'" data-hoenn-map="'+esc(record.id)+'" data-world-map-id="'+esc(record.id)+'" data-world-map-type="'+esc(record.map.map_type||'')+'" data-world-x="'+record.x+'" data-world-y="'+record.y+'" title="'+esc(hoennMapDisplayName(record.id))+'" style="left:'+left+'px;top:'+top+'px;width:'+width+'px;height:'+height+'px">'+
    '<canvas class="hoenn-map-canvas" aria-hidden="true" data-hoenn-map="'+esc(record.id)+'"></canvas>'+
    '<div class="hoenn-map-object-layer" aria-hidden="true"></div>'+
-   '<div class="hoenn-legendary-layer" aria-label="Legendary encounters"></div>'+
+   '<div class="hoenn-legendary-layer" role="group" aria-label="Legendary encounters"></div>'+
    '<div class="hoenn-world-door-layer world-overworld-door-layer" data-hoenn-warp-layer></div>'+marks+
   '</div>';
  }).join('');
