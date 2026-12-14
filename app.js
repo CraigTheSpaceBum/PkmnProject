@@ -2121,14 +2121,14 @@ function frontierBadgeRowHTML(earned=[]){
 }
 
 function regionalLeagueBadgeRowHTML(region,earned=[]){
- const regionKey=String(region||'').toLowerCase(),have=awardSet(earned),entries=OTHER_REGION_GYM_BADGES.filter(entry=>String(entry.region||'').toLowerCase()===regionKey);
- return '<div class="badge-row regional-league-badge-row">'+entries.map(entry=>{
-  const has=have.has(normalizeAwardName(entry.badge)),sinnohIndex=regionKey==='sinnoh'?sinnohBadges.findIndex(name=>normalizeAwardName(name)===normalizeAwardName(entry.badge)):-1,sprite=regionKey==='johto'?JOHTO_BADGE_SPRITES[normalizeAwardName(entry.badge)]:'';
-  const art=sprite?'<img src="'+esc(sprite)+'" alt="" loading="lazy">':sinnohIndex>=0?'':esc(entry.badge.slice(0,2).toUpperCase());
-  const classes='regional-badge-art '+(sprite?'johto-badge-art ':'')+(sinnohIndex>=0?'sinnoh-badge-art ':'')+(has?'earned':'unearned');
-  const style=sinnohIndex>=0?' style="--badge-index:'+sinnohIndex+'"':'';
-  return '<span class="badge-display-item" title="'+esc(entry.badge)+' Badge · '+(has?'earned':'not earned')+'"><i class="'+classes+'"'+style+'>'+art+'</i><small>'+esc(entry.badge)+'</small></span>';
- }).join('')+'</div>';
+  const regionKey=String(region||'').toLowerCase(),have=awardSet(earned),entries=OTHER_REGION_GYM_BADGES.filter(entry=>String(entry.region||'').toLowerCase()===regionKey);
+  return '<div class="badge-row regional-league-badge-row">'+entries.map(entry=>{
+   const has=have.has(normalizeAwardName(entry.badge)),sinnohIndex=regionKey==='sinnoh'?sinnohBadges.findIndex(name=>normalizeAwardName(name)===normalizeAwardName(entry.badge)):-1,sprite=regionKey==='johto'?JOHTO_BADGE_SPRITES[normalizeAwardName(entry.badge)]:'',unovaModel=regionKey==='unova'?window.PALLET_UNOVA_BADGE_MODELS?.[normalizeAwardName(entry.badge)]:'';
+   const art=sprite?'<img src="'+esc(sprite)+'" alt="" loading="lazy">':unovaModel?'<model-viewer src="'+esc(unovaModel)+'" alt="'+esc(entry.badge)+' Badge" loading="lazy" reveal="auto" disable-zoom interaction-prompt="none" environment-image="neutral" shadow-intensity="0.25">'+esc(entry.badge)+' Badge</model-viewer>':sinnohIndex>=0?'':esc(entry.badge.slice(0,2).toUpperCase());
+   const classes='regional-badge-art '+(sprite?'johto-badge-art ':'')+(sinnohIndex>=0?'sinnoh-badge-art ':'')+(unovaModel?'unova-badge-art ':'')+(has?'earned':'unearned');
+   const style=sinnohIndex>=0?' style="--badge-index:'+sinnohIndex+'"':'';
+   return '<span class="badge-display-item" title="'+esc(entry.badge)+' Badge · '+(has?'earned':'not earned')+'"><i class="'+classes+'"'+style+'>'+art+'</i><small>'+esc(entry.badge)+'</small></span>';
+  }).join('')+'</div>';
 }
 
 function renderInspector(n){
