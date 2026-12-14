@@ -90,7 +90,7 @@ function leagueEligibleChallengers(entry,ownerNpc){
 function renderLeagueChallenge(entry,ownerNpc){
  const eligible=leagueEligibleChallengers(entry,ownerNpc);
  if(!eligible.length)return '<div class="league-challenge locked"><span>🔒 No eligible challenger yet</span><small>An NPC must earn the '+esc(entry.badge)+' Badge before requesting this title.</small></div>';
- return '<div class="league-challenge"><label>Badge holders eligible to challenge</label><div class="league-challenge-controls"><select class="select-control" data-league-challenger="'+esc(entry.id)+'"><option value="">Choose challenger…</option>'+eligible.map(npc=>'<option value="'+esc(npc.id)+'">'+esc(npc.name)+' · '+leaguePartyFor(entry,npc).length+' Pokémon</option>').join('')+'</select><button class="btn btn-dark btn-sm" data-action="league-challenge" data-entry-id="'+esc(entry.id)+'">Challenge title</button></div></div>';
+ return '<div class="league-challenge"><label>Badge holders eligible to challenge</label><div class="league-challenge-controls"><select class="select-control" data-league-challenger="'+esc(entry.id)+'"><option value="">Choose challenger…</option>'+eligible.map(npc=>'<option value="'+esc(npc.id)+'">'+esc(npc.name)+' · '+leaguePartyFor(entry,npc).length+' Pokémon</option>').join('')+'</select><button class="btn btn-dark btn-sm" data-action="league-challenge" data-entry-id="'+esc(entry.id)+'">Challenge title</button></div><small class="league-challenge-hint">The title bout is simulated using party levels, team size and trainer skill; it is not a turn-by-turn battle.</small></div>';
 }
 function renderLeagueCard(entry){
  const owner=leagueOwner(entry),npc=owner.npc,party=leaguePartyFor(entry,npc),ownerName=npc?.name||entry.name;
