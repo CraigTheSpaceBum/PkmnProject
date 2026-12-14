@@ -2077,3 +2077,28 @@ body.map-experience-active .hoenn-stage-scroll{padding:0}
 .world-overworld-legendary[data-dex="150"]:focus-visible .world-overworld-legendary-character {
   filter:url('assets/sprites/mewtwo-overworld-transparent-filter.svg?v=20261214-gray-alpha-v1#remove-gray-background') drop-shadow(0 0 4px #e5f6a7) drop-shadow(0 1px 2px #18251c99);
 }
+
+
+/* HeartGold legendary encounter sprites: remove each sheet's own PLTE background
+   colour so the matte stays transparent without damaging similarly coloured details. */
+.world-overworld-legendary[data-dex="249"] .world-overworld-legendary-character {
+ filter:url('assets/sprites/heartgold-legendary-overworld-matte-filters.svg?v=20261214-matte-filters-v1#remove-lugia-background') drop-shadow(0 1px 2px #18251c99);
+}
+.world-overworld-legendary[data-dex="250"] .world-overworld-legendary-character {
+ filter:url('assets/sprites/heartgold-legendary-overworld-matte-filters.svg?v=20261214-matte-filters-v1#remove-ho-oh-background') drop-shadow(0 1px 2px #18251c99);
+}
+.world-overworld-legendary[data-dex="386"] .world-overworld-legendary-character {
+ filter:url('assets/sprites/heartgold-legendary-overworld-matte-filters.svg?v=20261214-matte-filters-v1#remove-deoxys-background') drop-shadow(0 1px 2px #18251c99);
+}
+.world-overworld-legendary[data-dex="249"]:hover .world-overworld-legendary-character,
+.world-overworld-legendary[data-dex="249"]:focus-visible .world-overworld-legendary-character {
+ filter:url('assets/sprites/heartgold-legendary-overworld-matte-filters.svg?v=20261214-matte-filters-v1#remove-lugia-background') drop-shadow(0 0 4px #e5f6a7) drop-shadow(0 1px 2px #18251c99);
+}
+.world-overworld-legendary[data-dex="250"]:hover .world-overworld-legendary-character,
+.world-overworld-legendary[data-dex="250"]:focus-visible .world-overworld-legendary-character {
+ filter:url('assets/sprites/heartgold-legendary-overworld-matte-filters.svg?v=20261214-matte-filters-v1#remove-ho-oh-background') drop-shadow(0 0 4px #e5f6a7) drop-shadow(0 1px 2px #18251c99);
+}
+.world-overworld-legendary[data-dex="386"]:hover .world-overworld-legendary-character,
+.world-overworld-legendary[data-dex="386"]:focus-visible .world-overworld-legendary-character {
+ filter:url('assets/sprites/heartgold-legendary-overworld-matte-filters.svg?v=20261214-matte-filters-v1#remove-deoxys-background') drop-shadow(0 0 4px #e5f6a7) drop-shadow(0 1px 2px #18251c99);
+}

@@ -135,14 +135,21 @@ const LEGENDARY_DEFAULT_LOCATIONS = {
  145:'Power Plant · Kanto / FireRed',
  146:'Mt. Ember Summit · Sevii Islands / FireRed',
  150:'Cerulean Cave B1F · Kanto / FireRed',
- 151:'Event-only · no standard FireRed encounter location'
+ 151:'Viridian Forest · Kanto / FireRed',
+ 249:'Navel Rock Base · Sevii Islands / FireRed',
+ 250:'Navel Rock Summit · Sevii Islands / FireRed',
+ 386:'Birth Island · Sevii Islands / FireRed'
 };
 const HEARTGOLD_OVERWORLD_ROOT = 'hg-engine-HeartGold-Generations-Full-Version/data/graphics/overworlds/';
-const LEGENDARY_KANTO_OVERWORLD_SPAWNS = [
+const LEGENDARY_FIRERED_OVERWORLD_SPAWNS = [
  {dex:144,map:'SeafoamIslands_B4F',x:9,y:2,gfx:442,level:50},
  {dex:145,map:'PowerPlant',x:5,y:11,gfx:443,level:50},
  {dex:146,map:'MtEmber_Summit',x:9,y:6,gfx:444,level:50},
- {dex:150,map:'CeruleanCave_B1F',x:7,y:12,gfx:448,level:70}
+ {dex:150,map:'CeruleanCave_B1F',x:7,y:12,gfx:448,level:70},
+ {dex:151,map:'ViridianForest',x:21,y:19,gfx:449,level:30},
+ {dex:249,map:'NavelRock_Base',x:10,y:17,gfx:579,level:70},
+ {dex:250,map:'NavelRock_Summit',x:9,y:14,gfx:580,level:70},
+ {dex:386,map:'BirthIsland_Exterior',x:15,y:15,gfx:716,level:30}
 ];
 let legendaryFilter = 'All';
 const typePalette = ['#d7e5da','#e6ddc7','#ddd9eb','#eee2ce','#d6e4e2','#e7d9d0','#dce8ca'];
@@ -1513,10 +1520,10 @@ function renderSceneNpc(npc,pos,layout){
 }
 
 function renderLegendaryOverworldPokemon(mapName){
- return LEGENDARY_KANTO_OVERWORLD_SPAWNS.filter(spawn=>spawn.map===mapName).map(spawn=>{
+ return LEGENDARY_FIRERED_OVERWORLD_SPAWNS.filter(spawn=>spawn.map===mapName).map(spawn=>{
   const record=legendaryRecordForDex(spawn.dex),species=catalog.species.find(item=>Number(item.pokedex?.nationalDex||item.dex)===spawn.dex),name=species?.name||'Legendary Pokémon';
   const src=HEARTGOLD_OVERWORLD_ROOT+String(spawn.gfx).padStart(4,'0')+'.png',left=(spawn.x+.5)*32,top=(spawn.y+1)*32;
-  return '<button class="world-overworld-npc world-overworld-legendary" type="button" data-action="legendary-detail" data-dex="'+spawn.dex+'" aria-label="Inspect '+esc(name)+'" title="'+esc(name+' · HeartGold overworld encounter')+'" style="left:'+left+'px;top:'+top+'px;width:64px;height:64px;z-index:'+(10+spawn.y)+';--heartgold-pokemon-sprite:url(\''+esc(src)+'\');--heartgold-pokemon-frame:2"><i class="world-overworld-legendary-character" aria-hidden="true"></i></button>';
+  return '<button class="world-overworld-npc world-overworld-legendary" type="button" data-action="legendary-detail" data-dex="'+spawn.dex+'" aria-label="Inspect '+esc(name)+'" title="'+esc(name+' · FireRed encounter · animated HeartGold overworld sprite')+'" style="left:'+left+'px;top:'+top+'px;width:64px;height:64px;z-index:'+(10+spawn.y)+';--heartgold-pokemon-sprite:url(\''+esc(src)+'\');--heartgold-pokemon-frame:2"><i class="world-overworld-legendary-character" aria-hidden="true"></i></button>';
  }).join('');
 }
 function renderWarpButtons(map,layout,sourceMapName=sceneMapName()){
@@ -2040,7 +2047,7 @@ function legendarySpeciesForDex(dex){
 }
 function legendaryPokemonProfile(record,species){
  const saved=record.pokemonProfile&&typeof record.pokemonProfile==='object'?record.pokemonProfile:{};
- const encounter=LEGENDARY_KANTO_OVERWORLD_SPAWNS.find(item=>item.dex===Number(record.dex));
+ const encounter=LEGENDARY_FIRERED_OVERWORLD_SPAWNS.find(item=>item.dex===Number(record.dex));
  const level=clamp(saved.level??encounter?.level??50,1,100);
  const generated=makeSimulatedPokemonData('legendary-'+record.dex,species?.name||record.name,0,level);
  const profile={
@@ -2060,7 +2067,7 @@ function legendaryPokemonProfile(record,species){
  return profile;
 }
 function legendaryMapChoiceForRecord(record){
- const spawn=LEGENDARY_KANTO_OVERWORLD_SPAWNS.find(item=>item.dex===Number(record?.dex));
+ const spawn=LEGENDARY_FIRERED_OVERWORLD_SPAWNS.find(item=>item.dex===Number(record?.dex));
  if(record?.locationMapId){const game=record.locationMapGame||(catalog?.worldMaps?.[record.locationMapId]?'firered':'emerald');return String(game)+'|'+String(record.locationMapId)}
  if(spawn)return 'firered|'+spawn.map;
  const normalise=value=>String(value||'').toLowerCase().replace(/[^a-z0-9]/g,'');
@@ -2121,6 +2128,7 @@ function ensureLegendaryRecords(){
   const species=legendarySpeciesForDex(dex),existing=byDex.get(dex)||{};
   const name=species?.name||'Pokémon #'+dex,region=LEGENDARY_REGION_FOR_DEX(dex);
   const record={dex,name,classification:group.classification,region,location:LEGENDARY_DEFAULT_LOCATIONS[dex]||'Not recorded yet',status:'Not caught',sightings:0,lastSeen:'',notes:'',thoughts:'',caughtByTrainer:'',...existing,dex,name,classification:group.classification,region};
+  if(LEGENDARY_DEFAULT_LOCATIONS[dex]&&(!existing.location||existing.location==='Not recorded yet'||(dex===151&&existing.location==='Event-only · no standard FireRed encounter location')))record.location=LEGENDARY_DEFAULT_LOCATIONS[dex];
   if(record.status==='Untracked')record.status='Not caught';
   record.caughtByTrainer=String(record.caughtByTrainer||'').trim();
   return record;
@@ -2140,10 +2148,10 @@ function renderLegendaryPokemon(){
  const filters=['All','Legendary','Mythical'].map(name=>'<button type="button" class="filter-pill '+(legendaryFilter===name?'active':'')+'" data-action="legendary-filter" data-filter="'+name+'">'+name+' <b>'+counts[name]+'</b></button>').join('');
  const cards=list.map(record=>{
   const species=legendarySpeciesForDex(record.dex),types=(species?.types||[]).map(type=>dexTypeLabel(type,'micro')).join('');
-  const spawn=LEGENDARY_KANTO_OVERWORLD_SPAWNS.find(item=>item.dex===record.dex);
+  const spawn=LEGENDARY_FIRERED_OVERWORLD_SPAWNS.find(item=>item.dex===record.dex);
   const sprite=POKEAPI_SPRITE_ROOT+'/'+Number(record.dex)+'.png';
   const caught=record.caughtByTrainer?'<small class="legendary-record-caught-by">Caught by '+esc(record.caughtByTrainer)+'</small>':(record.status==='Captured'?'<small class="legendary-record-caught-by">Trainer not recorded</small>':'');
-  return '<button type="button" class="legendary-record-card" data-action="legendary-detail" data-dex="'+record.dex+'"><span class="legendary-record-art">'+dexSpriteMarkup(sprite,record.name,record.dex,'legendary-pokemon-sprite')+'</span><span class="legendary-record-copy"><span class="legendary-record-meta"><i class="'+(record.classification==='Mythical'?'mythical':'legendary')+'">'+record.classification+'</i><small>#'+String(record.dex).padStart(3,'0')+' · '+esc(record.region)+'</small></span><strong>'+esc(record.name)+'</strong><span class="legendary-record-types">'+types+'</span><small class="legendary-record-location">⌖ '+esc(record.location||'Location not recorded')+'</small>'+caught+'<span class="legendary-record-footer"><small>'+esc(record.status||'Not caught')+' · '+Math.max(0,Number(record.sightings)||0)+' sightings</small><small>'+(spawn?'KANTO OVERWORLD ↗':'OPEN FIELD NOTES ↗')+'</small></span></span></button>';
+  return '<button type="button" class="legendary-record-card" data-action="legendary-detail" data-dex="'+record.dex+'"><span class="legendary-record-art">'+dexSpriteMarkup(sprite,record.name,record.dex,'legendary-pokemon-sprite')+'</span><span class="legendary-record-copy"><span class="legendary-record-meta"><i class="'+(record.classification==='Mythical'?'mythical':'legendary')+'">'+record.classification+'</i><small>#'+String(record.dex).padStart(3,'0')+' · '+esc(record.region)+'</small></span><strong>'+esc(record.name)+'</strong><span class="legendary-record-types">'+types+'</span><small class="legendary-record-location">⌖ '+esc(record.location||'Location not recorded')+'</small>'+caught+'<span class="legendary-record-footer"><small>'+esc(record.status||'Not caught')+' · '+Math.max(0,Number(record.sightings)||0)+' sightings</small><small>'+(spawn?'FIRERED OVERWORLD ↗':'OPEN FIELD NOTES ↗')+'</small></span></span></button>';
  }).join('');
  return header('WORLD DATA · FIELD JOURNAL','Legendary Pokémon','Track Legendary and Mythical Pokémon across regions, record sightings, locations, field notes and personal thoughts.',actions)+
   '<div class="legendary-summary-grid"><div class="legendary-summary-stat"><small>ALL TRACKED SPECIES</small><b>'+records.length+'</b></div><div class="legendary-summary-stat"><small>LEGENDARY</small><b>'+counts.Legendary+'</b></div><div class="legendary-summary-stat"><small>MYTHICAL</small><b>'+counts.Mythical+'</b></div><div class="legendary-summary-stat"><small>LOCATED / CAUGHT</small><b>'+records.filter(x=>['Located','Captured'].includes(x.status)).length+'</b></div></div>'+
@@ -2153,7 +2161,7 @@ function openLegendaryProfile(dex){
  const record=legendaryRecordForDex(dex),species=legendarySpeciesForDex(dex);
  if(!record||!species)return;
  const description=species.pokedex?.description||'No Pokédex description is available.';
- const spawn=LEGENDARY_KANTO_OVERWORLD_SPAWNS.find(item=>item.dex===Number(dex));
+ const spawn=LEGENDARY_FIRERED_OVERWORLD_SPAWNS.find(item=>item.dex===Number(dex));
  const statuses=['Not caught','Rumoured','Sighted','Located','Captured','Released'];
  const options=statuses.map(status=>'<option value="'+status+'" '+(record.status===status?'selected':'')+'>'+status+'</option>').join('');
  const sprite=POKEAPI_SPRITE_ROOT+'/'+Number(record.dex)+'.png';
