@@ -91,7 +91,7 @@ function leagueBadgeMarkup(entry){
 }
 function leaguePartySummary(party){
  if(!party.length)return '<div class="league-party-empty">No active party record is available.</div>';
- return '<div class="league-party-mini">'+party.slice(0,6).map(p=>'<span title="'+esc(p.species+' · Lv. '+(Number(p.level)||5))+'">'+peopleMiniPokemonSprite(p.species,{})+'</span>').join('')+'</div>';
+ return '<div class="league-party-mini">'+party.slice(0,6).map(p=>'<span title="'+esc(p.species+' · Lv. '+(Number(p.level)||5))+'">'+pokemonThumb(p.species,'league-party-pokemon-sprite')+'</span>').join('')+'</div>';
 }
 function leagueStats(party){
  if(!party.length)return 'Party data pending';
@@ -149,8 +149,8 @@ function renderLeagueCard(entry){
   '<div class="league-card-location"><span>⌖</span><div><small>LOCATION</small><b>'+esc(location)+'</b></div><button class="btn btn-light btn-sm" data-action="league-locate" data-entry-id="'+esc(entry.id)+'">Go to location ↗</button></div>'+
   '<div class="league-card-actions"><button class="btn btn-light btn-sm" data-action="league-profile" data-entry-id="'+esc(entry.id)+'" data-person-id="'+esc(npc?.id||'')+'">'+(npc?'Full trainer profile ↗':'Team dossier ↗')+'</button></div>'+challenge+'</article>';
 }
-function leagueFilterTabs(){
- const regions=['All','Kanto','Johto','Hoenn','Sinnoh','Unova'];
+function leagueFilterTabs(gymPage=false){
+ const regions=['All','Kanto','Johto','Hoenn','Sinnoh','Unova',...(gymPage?['Battle Frontier']:[])];
  return '<div class="league-region-tabs" role="group" aria-label="Filter league by region">'+regions.map(region=>'<button type="button" class="'+(leagueRegionFilter===region?'active':'')+'" data-action="league-region" data-region="'+region+'">'+region+'</button>').join('')+'</div>';
 }
 function leagueSafeRecord(entry,renderer){
@@ -173,23 +173,25 @@ function renderLeaguePage(kind){
  }
 }
 function renderLeaguePageContent(kind){
- const data=leagueDirectory(),gymPage=kind==='gyms',all=gymPage?data.gymLeaders:data.eliteFour;
- const filtered=all.filter(entry=>leagueRegionFilter==='All'?(gymPage||entry.regions?.length||entry.region):entry.region===leagueRegionFilter||(entry.regions||[]).includes(leagueRegionFilter));
- const counts=['Kanto','Johto','Hoenn','Sinnoh','Unova'].map(region=>({region,count:all.filter(e=>e.region===region||(e.regions||[]).includes(region)).length}));
- const total=gymPage?data.gymLeaders.length:data.eliteFour.length;
- const heading=gymPage?'The Gym Leaders':'The Elite Four';
- const description=gymPage?'Browse the active title holders, their badges and teams across all five regions. A gym title can only change after an NPC has earned that badge and wins a title challenge.':'Regional Elite Four lineups, champion records and signature teams. Kanto and Johto share the FireRed Elite Four reference roster.';
- const summary='<div class="league-overview-strip"><div><b>'+total+'</b><span>'+(gymPage?'GYM LEADERS':'ELITE FOUR MEMBERS')+'</span></div>'+counts.map(c=>'<div><b>'+c.count+'</b><span>'+c.region.toUpperCase()+'</span></div>').join('')+'</div>';
- const cards=filtered.length?'<div class="league-grid">'+filtered.map(entry=>leagueSafeRecord(entry,renderLeagueCard)).join('')+'</div>':'<div class="section-panel empty-state">No entries are listed for this region yet.</div>';
+ const data=leagueDirectory(),gymPage=kind==='gyms';
+ if(!gymPage&&leagueRegionFilter==='Battle Frontier')leagueRegionFilter='All';
+ const frontierPage=gymPage&&leagueRegionFilter==='Battle Frontier';
+ const all=gymPage?data.gymLeaders:data.eliteFour;
+ const filtered=frontierPage?[]:all.filter(entry=>leagueRegionFilter==='All'?(gymPage||entry.regions?.length||entry.region):entry.region===leagueRegionFilter||(entry.regions||[]).includes(leagueRegionFilter));
+ const regionNames=['Kanto','Johto','Hoenn','Sinnoh','Unova'];
+ const counts=regionNames.map(region=>({region,count:all.filter(e=>e.region===region||(e.regions||[]).includes(region)).length}));
+ if(gymPage)counts.push({region:'Battle Frontier',count:data.battleFrontier.length});
+ const total=frontierPage?data.battleFrontier.length:all.length;
+ const heading=frontierPage?'The Battle Frontier':gymPage?'The Gym Leaders':'The Elite Four';
+ const description=frontierPage?'Seven Hoenn Frontier Brains, each defending a different facility and Symbol.':gymPage?'Browse the active title holders, their badges and teams across all five regions. A gym title can only change after an NPC has earned that badge and wins a title challenge.':'Regional Elite Four lineups, champion records and signature teams. Johto uses the HeartGold Elite Four roster; Kanto retains its FireRed roster.';
+ const summary='<div class="league-overview-strip"><div><b>'+total+'</b><span>'+(frontierPage?'FRONTIER BRAINS':gymPage?'GYM LEADERS':'ELITE FOUR MEMBERS')+'</span></div>'+counts.map(c=>'<div><b>'+c.count+'</b><span>'+c.region.toUpperCase()+'</span></div>').join('')+'</div>';
+ const cards=frontierPage?'<div class="league-frontier-grid">'+data.battleFrontier.map(entry=>leagueSafeRecord(entry,renderFrontierCard)).join('')+'</div>':filtered.length?'<div class="league-grid">'+filtered.map(entry=>leagueSafeRecord(entry,renderLeagueCard)).join('')+'</div>':'<div class="section-panel empty-state">No entries are listed for this region yet.</div>';
  let extras='';
- if(gymPage&&(leagueRegionFilter==='All'||leagueRegionFilter==='Hoenn')){
-  extras='<section class="league-extras"><div class="league-section-heading"><div><div class="eyebrow">HOENN · FACILITY CHAMPIONS</div><h2>Battle Frontier</h2><p>Seven Frontier Brains, each defending a different facility and Symbol.</p></div><span class="league-section-count">7 BRAINS</span></div><div class="league-frontier-grid">'+data.battleFrontier.map(entry=>leagueSafeRecord(entry,renderFrontierCard)).join('')+'</div></section>';
- }
  if(!gymPage){
   const champions=data.champions.filter(c=>leagueRegionFilter==='All'||c.regions.includes(leagueRegionFilter));
-  extras='<section class="league-extras"><div class="league-section-heading"><div><div class="eyebrow">REGIONAL TITLE HOLDERS</div><h2>Champions</h2><p>The champion is listed separately from the Elite Four. Johto uses Lance as champion while sharing the FireRed Elite Four roster with Kanto.</p></div><span class="league-section-count">'+champions.length+' CHAMPIONS</span></div><div class="league-grid">'+champions.map(entry=>leagueSafeRecord(entry,renderLeagueChampionCard)).join('')+'</div></section>';
+  extras='<section class="league-extras"><div class="league-section-heading"><div><div class="eyebrow">REGIONAL TITLE HOLDERS</div><h2>Champions</h2><p>The champion is listed separately from the Elite Four. The Johto champion is Lance.</p></div><span class="league-section-count">'+champions.length+' CHAMPIONS</span></div><div class="league-grid">'+champions.map(entry=>leagueSafeRecord(entry,renderLeagueChampionCard)).join('')+'</div></section>';
  }
- return header('REGIONAL LEAGUES',heading,description)+summary+leagueFilterTabs()+cards+extras+'<p class="league-source-note">Reference parties use the bundled FireRed, Emerald, Platinum and Black 2 decomp data where available. Kanto and Hoenn title holders link to their living NPC profiles; title changes are saved with this world.</p>';
+ return header('REGIONAL LEAGUES',heading,description)+summary+leagueFilterTabs(gymPage)+cards+extras+'<p class="league-source-note">Reference parties use the bundled FireRed, Emerald, HeartGold, Platinum and Black 2 decomp data where available. Kanto and Hoenn title holders link to their living NPC profiles; title changes are saved with this world.</p>';
 }
 function renderLeagueChampionCard(entry){
  const owner=leagueOwner(entry),npc=owner.npc,party=leaguePartyFor(entry,npc);
@@ -277,7 +279,7 @@ function runLeagueTitleChallenge(entry,challengerId){
 }
 function handleLeagueClick(action,btn){
  if(action==='league-region'){
-  leagueRegionFilter=['All','Kanto','Johto','Hoenn','Sinnoh','Unova'].includes(btn.dataset.region)?btn.dataset.region:'All';render();return;
+  leagueRegionFilter=['All','Kanto','Johto','Hoenn','Sinnoh','Unova','Battle Frontier'].includes(btn.dataset.region)?btn.dataset.region:'All';render();return;
  }
  const entry=leagueFindEntry(btn.dataset.entryId||'');if(!entry)return;
  if(action==='league-profile'){
