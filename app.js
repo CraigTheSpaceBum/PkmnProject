@@ -956,6 +956,11 @@ function openMapScene(mapName,spawnTile=null,preserveReturn=false){
  document.querySelector('#crumb-current').textContent=`${meta.displayName.toUpperCase()} · OVERWORLD`;
  render();persist();
 }
+function renderLeagueUnavailable(kind){
+ const title=kind==='gyms'?'The Gym Leaders':'The Elite Four';
+ return header('REGIONAL LEAGUES',title,'The league interface module is not available yet.')+
+  '<div class="section-panel empty-state" role="status"><strong>League data could not be loaded.</strong><p>The rest of Pallet is still available. Reload the page to retry the league module.</p></div>';
+}
 function render(){
  if(!catalog||!state)return;
  // In this world model, every resident is also a Pokémon trainer.
@@ -974,7 +979,7 @@ function render(){
  document.querySelector('#nav-place-count').textContent=catalog.places.length;
  const legendaryCount=document.querySelector('#nav-legendary-count');if(legendaryCount)legendaryCount.textContent=String((state.legendaryRecords||[]).length||LEGENDARY_POKEMON_INDEX.reduce((total,group)=>total+group.dex.length,0));
  document.querySelector('#footer-clock').textContent='DAY '+String(state.day).padStart(2,'0')+' · '+formatClock(state.minute);
- root.innerHTML=currentView==='overview'?renderOverview():currentView==='town'?renderWorldScene():currentView==='hoenn'?renderHoennScene():currentView==='people'?renderPeople():currentView==='gym-leaders'?renderLeaguePage('gyms'):currentView==='elite-four'?renderLeaguePage('elite'):currentView==='pokemon'?renderPokemon():currentView==='legendary'?renderLegendaryPokemon():currentView==='places'?renderPlaces():currentView==='items'?renderItems():renderFamily();
+ root.innerHTML=currentView==='overview'?renderOverview():currentView==='town'?renderWorldScene():currentView==='hoenn'?renderHoennScene():currentView==='people'?renderPeople():currentView==='gym-leaders'?(typeof renderLeaguePage==='function'?renderLeaguePage('gyms'):renderLeagueUnavailable('gyms')):currentView==='elite-four'?(typeof renderLeaguePage==='function'?renderLeaguePage('elite'):renderLeagueUnavailable('elite')):currentView==='pokemon'?renderPokemon():currentView==='legendary'?renderLegendaryPokemon():currentView==='places'?renderPlaces():currentView==='items'?renderItems():renderFamily();
  // Rebuilding the overview during simulation ticks must not jump the browser or view pane to (0, 0).
  requestAnimationFrame(()=>{window.scrollTo(pageScroll.x,pageScroll.y);root.scrollTop=pageScroll.viewTop;root.scrollLeft=pageScroll.viewLeft;});
  decoratePokemonArt();
