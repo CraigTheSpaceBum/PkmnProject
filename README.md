@@ -55,6 +55,10 @@ The current emulator bridge is read-only. It confirms the running game and frame
 - NPCs keep their source-game/event identity while `currentRegion` tracks their current region. Open a full profile and use **Travel to Kanto / Hoenn** to move a person between regions.
 
 
+## Sinnoh Gym badges
+
+The Sinnoh badge artwork is bundled for the browser from the Platinum decompilation's original trainer-card badge-case graphics at `assets/sprites/sinnoh-badges.png`. The eight Coal, Forest, Cobble, Fen, Relic, Mine, Icicle and Beacon badges render in Gym Leader cards and NPC trainer award profiles, with earned badges shown in full colour.
+
 ## National Pokédex and HeartGold Generations sprites
 
 The Pokédex now loads all **1,025 National Pokédex species** from `data/heartgold-pokedex.js`. Species and form artwork are served directly from the bundled `hg-engine-HeartGold-Generations-Full-Version/data/graphics/sprites/` assets and its generated `pokegra.mk` sprite manifest. The browser dataset includes 146 alternate forms with matching bundled sprites, including 48 Mega Evolution form entries, and supports female-specific artwork where present.

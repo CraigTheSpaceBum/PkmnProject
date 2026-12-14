@@ -733,6 +733,8 @@ button.dex-evolution-node:hover,button.dex-evolution-node:focus-visible{border-c
 .npc-profile-award-group .badge-icon.earned{opacity:1;filter:none}
 .npc-profile-award-group .hoenn-badge,.npc-profile-award-group .frontier-symbol{opacity:.28;filter:grayscale(1)}
 .npc-profile-award-group .hoenn-badge.earned,.npc-profile-award-group .frontier-symbol.earned{opacity:1;filter:none}
+.npc-profile-award-group .regional-badge-art.sinnoh-badge-art{opacity:.28;filter:grayscale(1)}
+.npc-profile-award-group .regional-badge-art.sinnoh-badge-art.earned{opacity:1;filter:none}
 .frontier-symbol{width:28px;height:28px;display:grid;place-items:center;border:1px solid #aeb2a7;border-radius:6px;background:#c8cbc0;color:#6b7368;font-size:15px;font-weight:900;line-height:1}
 .frontier-symbol.earned{background:linear-gradient(145deg,#f6e2a2,#c29a3f);border-color:#94732a;color:#513c16;box-shadow:0 1px 4px #4c381d2b}
 @media(max-width:760px){.npc-profile-awards{grid-template-columns:minmax(0,1fr)}}
@@ -1224,6 +1226,7 @@ button.dex-evolution-node:hover,button.dex-evolution-node:focus-visible{border-c
 .people-mini-award-grid{display:grid;gap:8px}.people-mini-award{display:grid;gap:5px;padding:8px;border:1px solid #e8eadf;border-radius:8px;background:#fffef9}
 .people-mini-award>b{color:#91a083;font:7px var(--mono);letter-spacing:.55px}.people-mini-award .badge-row{display:flex;align-items:center;flex-wrap:wrap;gap:6px}
 .people-mini-award .badge-icon,.people-mini-award .hoenn-badge,.people-mini-award .frontier-symbol{display:inline-block;width:21px;height:21px;flex:none}
+.people-mini-award .regional-badge-art.sinnoh-badge-art{width:21px;height:21px;background-size:21px auto;background-position:center calc(var(--badge-index,0) * -21px)}
 .people-mini-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
 .people-mini-stat{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:6px;min-width:0}.people-mini-stat small{color:#899486;font:7px var(--mono)}
 .people-mini-stat .meter{width:auto;min-width:18px}.people-mini-stat>b{color:#6b7d5d;font:8px var(--mono)}
@@ -2196,6 +2199,7 @@ body.map-experience-active .hoenn-stage-scroll{padding:0}
 .league-badge-art{width:42px;height:42px;display:inline-flex;align-items:center;justify-content:center;flex:none;border-radius:10px;background-color:#e9ecdf;background-repeat:no-repeat;image-rendering:pixelated}
 .league-badge-art.kanto{background-image:url('assets/sprites/badges.png');background-size:800% 100%}
 .league-badge-art.hoenn{background-image:url('assets/sprites/hoenn-badges-transparent.svg');background-size:800% 100%}
+.league-badge-art.sinnoh{background-image:url('assets/sprites/sinnoh-badges.png');background-size:42px auto;background-position:center calc(var(--badge-index,0) * -42px)}
 .league-badge-art.custom{clip-path:polygon(50% 0,94% 28%,82% 83%,50% 100%,18% 83%,6% 28%);border-radius:0;background:#dfe5d3;color:#65764e;font:700 11px var(--mono)}
 .league-card-party{padding:1px 0 11px}
 .league-card-section-title{display:flex;justify-content:space-between;margin-bottom:6px}
@@ -2444,6 +2448,13 @@ body.map-experience-active .hoenn-stage-scroll{padding:0}
  opacity:1;
  filter:none;
 }
+.regional-league-badge-row .regional-badge-art.sinnoh-badge-art{
+ display:inline-block;width:32px;height:32px;border:0;border-radius:0;clip-path:none;
+ background-image:url('assets/sprites/sinnoh-badges.png');background-repeat:no-repeat;
+ background-size:32px auto;background-position:center calc(var(--badge-index,0) * -32px);
+ opacity:.28;filter:grayscale(1);
+}
+.regional-league-badge-row .regional-badge-art.sinnoh-badge-art.earned{opacity:1;filter:none;}
 @media(max-width:560px){
  .league-party-mini{gap:4px}
  .league-party-mini>span{height:56px;padding:2px}

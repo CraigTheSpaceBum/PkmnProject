@@ -1096,6 +1096,9 @@
     '<div class="npc-profile-award-group"><div class="npc-profile-award-title">Kanto Gym Badges <span>8</span></div>'+badgeRowHTML(npc.badges||[])+'</div>'+
     '<div class="npc-profile-award-group"><div class="npc-profile-award-title">Hoenn Gym Badges <span>8</span></div>'+hoennBadgeRowHTML(npc.badges||[])+'</div>'+
     '<div class="npc-profile-award-group"><div class="npc-profile-award-title">Battle Frontier Symbols <span>7</span></div>'+frontierBadgeRowHTML(npc.badges||[])+'</div>'+
+    '<div class="npc-profile-award-group"><div class="npc-profile-award-title">Johto Gym Badges <span>8</span></div>'+regionalLeagueBadgeRowHTML('Johto',npc.badges||[])+'</div>'+
+    '<div class="npc-profile-award-group"><div class="npc-profile-award-title">Sinnoh Gym Badges <span>8</span></div>'+regionalLeagueBadgeRowHTML('Sinnoh',npc.badges||[])+'</div>'+
+    '<div class="npc-profile-award-group"><div class="npc-profile-award-title">Unova Gym Badges <span>8</span></div>'+regionalLeagueBadgeRowHTML('Unova',npc.badges||[])+'</div>'+
    '</div>';
   const ribbonHtml=ribbons.map(ribbon=>{
    const count=ribbonCountById.get(ribbon.id)||0;
@@ -1106,7 +1109,7 @@
   const wallet='₽ '+Math.max(0,Number(npc.money)||0).toLocaleString('en-CA');
   section.innerHTML='<div class="npc-profile-section-head"><h4>Trainer record & awards</h4><span>'+awardValues(npc.badges).length+' EARNED AWARDS · '+earned+' RIBBONS</span></div>'+
    '<div class="npc-trainer-record-grid">'+
-    '<div class="npc-trainer-record-column npc-trainer-award-column"><div class="npc-trainer-record-column-head"><b>BADGES & SYMBOLS</b><small>23 AWARDS</small></div>'+badgeHtml+'</div>'+
+    '<div class="npc-trainer-record-column npc-trainer-award-column"><div class="npc-trainer-record-column-head"><b>BADGES & SYMBOLS</b><small>47 AWARDS</small></div>'+badgeHtml+'</div>'+
     '<div class="npc-trainer-record-column npc-ribbon-column"><div class="npc-trainer-record-column-head"><b>RIBBONS</b><small>'+earned+' EARNED</small></div><div class="npc-ribbon-grid">'+ribbonHtml+'</div><p class="npc-ribbon-help">Select a ribbon to see which Pokémon earned it. Manage a Pokémon’s ribbon awards from its party card.</p></div>'+
     '<div class="npc-trainer-record-column npc-trainer-stats-column"><div class="npc-trainer-record-column-head"><b>TRAINER STATISTICS</b><small>RECORD</small></div><div class="npc-trainer-wallet"><small>WALLET</small><b>'+esc(wallet)+'</b></div><div class="npc-trainer-metric-grid">'+metricsHtml+'</div><p class="npc-ribbon-help">Unrecorded totals display as —. Enter known values in Edit profile.</p></div>'+
    '</div>';
