@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="theme-color" content="#111c19" />
   <title>Pallet — Pokémon National Dex &amp; Life Simulator</title>
-  <link rel="stylesheet" href="styles.css?v=20261214-unova-bw2-assets-v1" />
+  <link rel="stylesheet" href="styles.css?v=20261214-people-pokemon-sidebar-v1" />
 </head>
 <body>
   <div class="app-shell">
@@ -17,17 +17,27 @@
       <div class="sidebar-label">SIMULATION</div>
       <nav class="primary-nav" aria-label="Main navigation">
         <button class="nav-item active" data-view="overview"><span>◉</span> Living world <i>01</i></button>
-        <button class="nav-item" data-view="people"><span>♧</span> People & trainers <i id="nav-people-count">—</i></button>
+      </nav>
+
+      <div class="sidebar-label people-label">PEOPLE</div>
+      <nav class="primary-nav" aria-label="People">
+        <button class="nav-item" data-view="people"><span>♧</span> People &amp; trainers <i id="nav-people-count">—</i></button>
         <button class="nav-item" data-view="gym-leaders"><span>♜</span> Gym Leaders <i>40</i></button>
         <button class="nav-item" data-view="elite-four"><span>✧</span> Elite Four</button>
+        <button class="nav-item" data-view="prodigies"><span>✳</span> Prodigies</button>
+        <button class="nav-item" data-view="family"><span>⌘</span> Family Trees</button>
       </nav>
-      <div class="sidebar-label data-label">WORLD DATA</div>
-      <nav class="primary-nav" aria-label="Game data">
+
+      <div class="sidebar-label pokemon-label">POKÉMON</div>
+      <nav class="primary-nav" aria-label="Pokémon">
         <button class="nav-item" data-view="pokemon"><span>◒</span> Pokédex <i>1,025</i></button>
         <button class="nav-item" data-view="legendary"><span>✦</span> Legendary Pokémon <i id="nav-legendary-count">—</i></button>
+      </nav>
+
+      <div class="sidebar-label data-label">WORLD DATA</div>
+      <nav class="primary-nav" aria-label="World data">
         <button class="nav-item" data-view="places"><span>⌖</span> Places <i id="nav-place-count">—</i></button>
         <button class="nav-item" data-view="items"><span>◇</span> Items</button>
-        <button class="nav-item" data-view="family"><span>⌘</span> Family trees</button>
       </nav>
       <div class="sidebar-bottom">
         <div class="connection-card">
@@ -66,7 +76,7 @@
   <script src="data/heartgold-follower-sprites.js?v=20261212-heartgold-followers-v1"></script>
   <script type="module" src="https://ajax.googleapis.com/ajax/libs/model-viewer/4.4.0/model-viewer.min.js"></script>
   <script src="data/league-directory.js?v=20261214-unova-bw2-assets-v1"></script>
-  <script src="app.js?v=20261214-unova-bw2-assets-v1"></script>
+  <script src="app.js?v=20261214-people-pokemon-sidebar-v1"></script>
   <script src="data/league-ui.js?v=20261214-unova-bw2-assets-v1"></script>
   <script src="profile-enhancements.js?v=20261214-unova-bw2-assets-v1"></script>
 </body>
