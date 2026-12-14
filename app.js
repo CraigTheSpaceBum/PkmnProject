@@ -262,7 +262,19 @@ function npcOverworldSprite(npc){
  }
  return npcSprite(npc);
 }
+function customTrainerPortraitPath(npc){
+ const graphicsKey=String(npc?.source?.graphicsId||'').replace(/^OBJ_EVENT_GFX_/i,'').toUpperCase();
+ const occupation=String(npc?.occupation||'').toLowerCase();
+ const name=String(npc?.name||'').split(' · ')[0].trim().toLowerCase();
+ return graphicsKey==='NURSE'||/pokemon center nurse/.test(occupation)||name==='nurse'||name==='nurse joy'
+  ?'assets/sprites/prodigies/nurse_joy.png':'';
+}
 const face = (npc, className='portrait') => {
+ const customPortrait=customTrainerPortraitPath(npc);
+ if(customPortrait&&['mini-portrait','npc-profile-portrait','people-mini-overworld-portrait'].includes(className)){
+  const label=String(npc?.name||'Nurse Joy');
+  return `<span class="${className} custom-trainer-portrait"><img src="${esc(customPortrait)}" alt="${esc(label)} trainer portrait" loading="lazy" /></span>`;
+ }
  const avatar=npcOverworldSprite(npc),f=spriteFrame(avatar,npc)||[16,32,160,32],pose=npcSpritePose(npc,avatar);
  const emeraldSheet=String(npc?.game||npc?.source?.game||'').toLowerCase().includes('emerald')||avatar.startsWith('assets/sprites/emerald-people/')||avatar.startsWith('pokeemerald/');
  // The People inspector has a fixed portrait stage. Fit each source frame into it
