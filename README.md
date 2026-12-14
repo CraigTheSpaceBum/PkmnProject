@@ -64,9 +64,8 @@ The HeartGold decompilation supplies the sprite/form assets and species source c
 
 ## Nintendo DS decompilation sources
 
-Two work-in-progress Nintendo DS source trees are included in this repository:
+The repository includes the Pokémon Black 2 and White 2 decompilation source under [`pokebw2/`](pokebw2/); see [`pokebw2/README.md`](pokebw2/README.md) for toolchain setup. Supply your own legally obtained base ROM in the upstream-required location; ROM images are not included.
 
-- **Pokémon Platinum:** [`pokeplatinum/`](pokeplatinum/). See [`pokeplatinum/README.md`](pokeplatinum/README.md) and [`pokeplatinum/INSTALL.md`](pokeplatinum/INSTALL.md) for the upstream build/setup instructions. The source tree covers the US Rev. 0 and Rev. 1 targets.
-- **Pokémon Black 2 and White 2:** [`pokebw2/`](pokebw2/). See [`pokebw2/README.md`](pokebw2/README.md) for toolchain setup and build instructions. Supply your own legally obtained base ROM in the upstream-required location; ROM images are not included.
+The full Pokémon Platinum decompilation is maintained upstream at [`pret/pokeplatinum`](https://github.com/pret/pokeplatinum) and is not present in this branch. Pallet bundles the Platinum trainer-card frames it uses under `assets/sprites/platinum-trainers/` so GitHub Pages can serve the Sinnoh Gym Leaders, Elite Four and Cynthia portraits without depending on the full decompilation checkout.
 
 These are source-code repositories for developers, not browser-playable games. Their large source trees remain available in GitHub but are excluded from the GitHub Pages output so the Pallet web app only deploys its website assets. Each decompilation has its own build instructions and toolchain requirements; neither has been built as part of the Pallet Pages deployment.

@@ -109,12 +109,48 @@ function leagueStats(party){
  const levels=party.map(p=>Number(p.level)||5),avg=Math.round(levels.reduce((a,b)=>a+b,0)/levels.length);
  return party.length+' Pokémon · avg Lv. '+avg+' · highest Lv. '+Math.max(...levels);
 }
+function leaguePrepareTransparentTrainerSprite(img){
+ if(!img||img.dataset.leagueSpritePrepared==='true'||img.dataset.leagueSpriteProcessing==='true')return;
+ const width=Number(img.naturalWidth)||0,height=Number(img.naturalHeight)||0;
+ if(width<2||height<1)return;
+ img.dataset.leagueSpriteProcessing='true';
+ try{
+  const frameWidth=Math.max(1,Math.floor(width/2));
+  const canvas=document.createElement('canvas');
+  canvas.width=frameWidth;
+  canvas.height=height;
+  const context=canvas.getContext('2d',{willReadFrequently:true});
+  if(!context)throw new Error('Canvas 2D context is unavailable');
+  context.drawImage(img,0,0,frameWidth,height,0,0,frameWidth,height);
+  const frame=context.getImageData(0,0,frameWidth,height);
+  const pixels=frame.data;
+  const keyR=pixels[0],keyG=pixels[1],keyB=pixels[2];
+  const toleranceSquared=18*18;
+  for(let i=0;i<pixels.length;i+=4){
+   if(pixels[i+3]===0)continue;
+   const red=pixels[i]-keyR,green=pixels[i+1]-keyG,blue=pixels[i+2]-keyB;
+   if(red*red+green*green+blue*blue<=toleranceSquared)pixels[i+3]=0;
+  }
+  context.putImageData(frame,0,0);
+  img.dataset.leagueSpritePrepared='true';
+  delete img.dataset.leagueSpriteProcessing;
+  img.src=canvas.toDataURL('image/png');
+ }catch(error){
+  delete img.dataset.leagueSpriteProcessing;
+  img.dataset.leagueSpritePrepared='failed';
+  console.warn('Could not remove the palette background from a regional trainer sprite.',error);
+ }
+}
 function leaguePortrait(entry,npc){
  const region=String(entry.region||entry.regions?.[0]||'').toLowerCase();
  const preferGameArt=['johto','sinnoh','unova'].includes(region);
- const portraitPath=String(entry.portrait||'');
- const johtoSheet=region==='johto'&&portraitPath.includes('/trainer_gfx/')&&portraitPath.toLowerCase().endsWith('.png');
- if(entry.portrait&&(preferGameArt||!npc))return '<div class="league-trainer-art'+(johtoSheet?' johto-trainer-sheet':'')+'"><img'+(johtoSheet?' class="johto-trainer-sheet-image"':'')+' src="'+esc(entry.portrait)+'" alt="'+esc(entry.name)+' battle trainer sprite" loading="lazy" onerror="this.style.display=\'none\';this.parentNode.classList.add(\'missing\')"></div>';
+ const transparentSprite=['johto','sinnoh'].includes(region);
+ if(entry.portrait&&(preferGameArt||!npc)){
+  const holderClass='league-trainer-art'+(transparentSprite?' transparent':'');
+  const imageClass=transparentSprite?' class="league-game-trainer-sprite"':'';
+  const prepare=transparentSprite?' onload="leaguePrepareTransparentTrainerSprite(this)"':'';
+  return '<div class="'+holderClass+'"><img'+imageClass+prepare+' src="'+esc(entry.portrait)+'" alt="'+esc(entry.name)+' battle trainer sprite" loading="lazy" onerror="this.hidden=true"></div>';
+ }
  if(npc)return '<div class="league-trainer-art">'+trainerBattlePortrait(npc)+'</div>';
  return '<div class="league-trainer-art missing"><span>✦</span></div>';
 }

@@ -1,0 +1,5 @@
+# Platinum trainer card art
+
+These static trainer frames are copied from the `front_scan.png` files in the upstream [pret/pokeplatinum](https://github.com/pret/pokeplatinum) decompilation, under `res/trainers/classes/`. The bundled files cover Sinnoh's eight Gym Leaders, the four Elite Four members and Champion Cynthia.
+
+The source PNGs use an indexed palette background rather than an alpha channel. `data/league-ui.js` crops the first frame and converts the source background color to transparency for the league cards.
