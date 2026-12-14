@@ -93,9 +93,15 @@ function leagueBadgeMarkup(entry){
 }
 
 function leaguePartySummary(party){
- if(!party.length)return '<div class="league-party-empty">No active party record is available.</div>';
- const activeParty=party.slice(0,6);
- return '<div class="league-party-mini" style="--party-count:'+activeParty.length+'">'+activeParty.map(p=>'<span title="'+esc(p.species+' · Lv. '+(Number(p.level)||5))+'">'+pokemonThumb(p.species,'league-party-pokemon-sprite')+'</span>').join('')+'</div>';
+ const activeParty=(Array.isArray(party)?party:[]).slice(0,6);
+ const slots=Array.from({length:6},(_,index)=>{
+  const member=activeParty[index];
+  if(!member)return '<span class="league-party-slot is-empty" role="listitem" aria-label="Empty party slot '+(index+1)+' of 6"><span aria-hidden="true">·</span></span>';
+  const level=Number(member.level)||5;
+  return '<span class="league-party-slot is-filled" role="listitem" title="'+esc(member.species+' · Lv. '+level)+'" aria-label="'+esc(member.species+' · Level '+level)+'">'+pokemonThumb(member.species,'league-party-pokemon-sprite')+'</span>';
+ }).join('');
+ const emptyNote=activeParty.length?'':'<div class="league-party-empty">No active party record is available.</div>';
+ return '<div class="league-party-mini" role="list" aria-label="Pokémon party, '+activeParty.length+' of 6 filled">'+slots+'</div>'+emptyNote;
 }
 
 function leagueStats(party){
