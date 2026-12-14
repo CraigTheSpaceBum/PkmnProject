@@ -1879,13 +1879,23 @@ body.map-experience-active .hoenn-stage-scroll{padding:0}
  background-size:100% 800%;
  background-position:0 calc(var(--heartgold-pokemon-frame,2)*100%/7);
  image-rendering:pixelated;
+ /* Keep the green-key transparency filter applied in every interaction state. */
  filter:url('assets/sprites/heartgold-overworld-transparent-filter.svg?v=20261212-kanto-legendary-alpha#remove-green-background') drop-shadow(0 1px 2px #18251c99);
+ animation:heartgold-legendary-walk 560ms steps(1,end) infinite alternate;
  transition:filter .15s ease,transform .15s ease;
+}
+@keyframes heartgold-legendary-walk {
+ from {background-position:0 28.57142857%}
+ to {background-position:0 42.85714286%}
 }
 .world-overworld-legendary:hover .world-overworld-legendary-character,
 .world-overworld-legendary:focus-visible .world-overworld-legendary-character {
- filter:drop-shadow(0 0 4px #e5f6a7) drop-shadow(0 1px 2px #18251c99);
+ /* The alpha-removal filter must stay in the chain when the hover glow is added. */
+ filter:url('assets/sprites/heartgold-overworld-transparent-filter.svg?v=20261212-kanto-legendary-alpha#remove-green-background') drop-shadow(0 0 4px #e5f6a7) drop-shadow(0 1px 2px #18251c99);
  transform:scale(1.08);
+}
+@media (prefers-reduced-motion: reduce) {
+ .world-overworld-legendary-character {animation:none}
 }
 @media(max-width:900px) {
  .legendary-summary-grid {grid-template-columns:repeat(2,minmax(0,1fr))}
