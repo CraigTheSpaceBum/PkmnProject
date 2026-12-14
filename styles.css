@@ -2164,3 +2164,109 @@ body.map-experience-active .hoenn-stage-scroll{padding:0}
 /* Keep interactive Legendary encounter buttons outside the decorative NPC object layer. */
 .hoenn-legendary-layer{position:absolute;inset:0;z-index:3;pointer-events:none}
 .hoenn-legendary-layer .world-overworld-legendary{pointer-events:auto}
+
+
+/* Regional Gym Leader / Elite Four league directory. */
+.league-overview-strip{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin:14px 0 16px}
+.league-overview-strip>div{min-width:0;border:1px solid #e4e6da;background:#fbfaf5;border-radius:9px;padding:10px 12px;display:grid;gap:4px}
+.league-overview-strip b{font:650 20px var(--display);color:#435547}
+.league-overview-strip span{font:8px var(--mono);letter-spacing:.45px;color:#969f91;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.league-region-tabs{display:flex;gap:6px;flex-wrap:wrap;margin:14px 0 15px}
+.league-region-tabs button{border:1px solid #e0e3d7;border-radius:7px;background:#fbfaf5;color:#778375;padding:8px 13px;font:600 10px var(--display);cursor:pointer}
+.league-region-tabs button:hover,.league-region-tabs button.active{background:#eaf0df;border-color:#b9c6a4;color:#45593d}
+.league-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,310px),1fr));gap:12px}
+.league-card{min-width:0;border:1px solid #e3e6da;background:#fbfaf6;border-radius:12px;padding:13px;box-shadow:0 2px 8px #24332308}
+.league-card-head{display:flex;align-items:center;gap:12px;min-height:94px}
+.league-trainer-art{width:80px;height:88px;border-radius:10px;background:#edf0e4;border:1px solid #e1e5d9;display:flex;align-items:center;justify-content:center;flex:none;overflow:hidden}
+.league-trainer-art>img{height:100%;width:100%;object-fit:contain;image-rendering:pixelated}
+.league-trainer-art .npc-profile-portrait{width:100%;height:100%;border:0;border-radius:0;background:transparent;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.league-trainer-art .npc-profile-portrait img{max-width:100%;max-height:100%;width:auto;height:auto;object-fit:contain;image-rendering:pixelated}
+.league-trainer-art.missing{color:#8b9c70;font-size:26px}
+.league-card-title{min-width:0;flex:1;display:flex;flex-direction:column;align-items:flex-start;gap:4px}
+.league-card-kicker{font:8px var(--mono);letter-spacing:.55px;text-transform:uppercase;color:#8e9a83}
+.league-card-title h3,.league-frontier-body h3{margin:0;color:#38493d;font:650 17px var(--display)}
+.league-card-title small{font-size:9px;color:#929b8e;line-height:1.4}
+.league-status{display:inline-flex;align-items:center;border-radius:5px;padding:4px 6px;background:#edf1e4;color:#6c8156;font:8px var(--mono);letter-spacing:.3px;margin-top:3px}
+.league-status.changed{background:#f8ead8;color:#a16a31}
+.league-card-award{display:flex;align-items:center;gap:9px;padding:10px 0;border-top:1px solid #e8e9e0;border-bottom:1px solid #e8e9e0;margin:11px 0}
+.league-card-award>span:last-child{display:grid;gap:3px}
+.league-card-award small,.league-card-location small,.league-card-section-title,.league-pokemon-moves>small,.league-pokemon-item small{font:8px var(--mono);letter-spacing:.45px;color:#9aa395}
+.league-card-award b{font:600 11px var(--display);color:#50614e}
+.league-badge-art{width:42px;height:42px;display:inline-flex;align-items:center;justify-content:center;flex:none;border-radius:10px;background-color:#e9ecdf;background-repeat:no-repeat;image-rendering:pixelated}
+.league-badge-art.kanto{background-image:url('assets/sprites/badges.png');background-size:800% 100%}
+.league-badge-art.hoenn{background-image:url('assets/sprites/hoenn-badges-transparent.svg');background-size:800% 100%}
+.league-badge-art.custom{clip-path:polygon(50% 0,94% 28%,82% 83%,50% 100%,18% 83%,6% 28%);border-radius:0;background:#dfe5d3;color:#65764e;font:700 11px var(--mono)}
+.league-card-party{padding:1px 0 11px}
+.league-card-section-title{display:flex;justify-content:space-between;margin-bottom:6px}
+.league-card-section-title span{color:#6e8063}
+.league-party-mini{display:flex;align-items:center;gap:5px;min-height:38px;flex-wrap:wrap}
+.league-party-mini>span{display:grid;place-items:center;width:36px;height:36px;border-radius:8px;background:#eff1e8;border:1px solid #e5e9dc;overflow:hidden}
+.league-party-mini .people-mini-pokemon-sprite{width:34px;height:34px}
+.league-party-mini .people-mini-pokemon-sprite img{width:32px;height:32px;object-fit:contain;image-rendering:pixelated}
+.league-party-stats{display:block;color:#909a8c;font:8px var(--mono);margin-top:6px}
+.league-party-empty{font-size:9px;color:#a1a79b;padding:6px 0}
+.league-card-location{display:flex;align-items:center;gap:8px;border-top:1px solid #e8e9e0;padding:10px 0}
+.league-card-location>span{color:#8c9e72;font-size:17px}
+.league-card-location>div{display:grid;gap:3px;min-width:0;flex:1}
+.league-card-location b{font:600 10px var(--display);color:#586958;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.league-card-location .btn{flex:none}
+.league-card-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:6px}
+.league-challenge{border-top:1px dashed #dfe3d7;padding-top:11px;margin-top:11px}
+.league-challenge label{display:block;color:#768573;font:8px var(--mono);letter-spacing:.4px;text-transform:uppercase;margin-bottom:6px}
+.league-challenge-controls{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px}
+.league-challenge-controls .select-control{min-width:0;width:100%;font-size:9px;padding:8px}
+.league-challenge.locked{display:grid;gap:4px;border-top:1px dashed #e4e6dd;padding-top:9px;margin-top:9px}
+.league-challenge.locked span{font:600 9px var(--display);color:#8d927f}
+.league-challenge.locked small{font-size:8px;line-height:1.45;color:#a0a596}
+.league-extras{margin-top:25px}
+.league-section-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin:0 0 12px}
+.league-section-heading h2{margin:4px 0;color:#394b3f;font:650 22px var(--display)}
+.league-section-heading p{margin:0;color:#899386;font-size:10px;line-height:1.5}
+.league-section-count{color:#8a987a;font:9px var(--mono);white-space:nowrap}
+.league-frontier-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,330px),1fr));gap:11px}
+.league-frontier-card{display:grid;grid-template-columns:100px minmax(0,1fr);gap:12px;border:1px solid #e3e6da;background:#fbfaf6;border-radius:12px;padding:12px}
+.league-frontier-art{width:100px;height:120px;border-radius:9px;background:#edf0e4;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.league-frontier-art img{height:100%;width:100%;object-fit:contain;image-rendering:pixelated}
+.league-frontier-body{min-width:0}
+.league-frontier-body h3{font-size:15px;margin:3px 0 2px}
+.league-frontier-body>b{font-size:9px;color:#6f8063}
+.league-symbol-chip{display:inline-flex;background:#f3ebd8;border:1px solid #e7dcc2;color:#957b43;border-radius:5px;padding:4px 6px;margin:7px 0;font:8px var(--mono)}
+.league-frontier-body p{margin:2px 0 6px;color:#879184;font-size:9px;line-height:1.45}
+.league-frontier-body>small{font:8px var(--mono);color:#9aa194}
+.league-source-note{margin:17px 1px;color:#9ba295;font-size:9px;line-height:1.5}
+.league-dossier-modal .modal{width:min(920px,100%)}
+.league-dossier{padding-bottom:8px}
+.league-dossier-hero{display:flex;align-items:center;gap:15px;padding:2px 0 15px}
+.league-dossier-hero h2{margin:4px 0;color:#38493d;font:650 22px var(--display)}
+.league-dossier-hero p{margin:0;color:#8a9486;font-size:10px}
+.league-dossier-facts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.league-dossier-fact{border:1px solid #e6e8de;background:#fbfaf6;border-radius:7px;padding:9px;display:grid;gap:4px;min-width:0}
+.league-dossier-fact small{color:#9aa194;font:8px var(--mono);letter-spacing:.4px;text-transform:uppercase}
+.league-dossier-fact b{color:#526250;font:600 10px var(--display);overflow-wrap:anywhere}
+.league-dossier-note{margin-top:12px;border-left:3px solid #c4ceaa;padding:8px 10px;background:#f1f3e9;color:#75816d;font-size:9px;line-height:1.5}
+.league-dossier-team{margin-top:17px}
+.league-dossier-team .league-section-heading{align-items:center}
+.league-dossier-team .league-section-heading h3{margin:3px 0;color:#455748;font:650 15px var(--display)}
+.league-dossier-team .league-section-heading>span{font:9px var(--mono);color:#96a08f}
+.league-pokemon-detail-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+.league-pokemon-detail{min-width:0;border:1px solid #e3e6da;background:#fbfaf6;border-radius:9px;padding:10px}
+.league-pokemon-top{display:flex;align-items:center;gap:9px}
+.league-pokemon-art{width:58px;height:58px;display:grid;place-items:center;background:#eef0e6;border-radius:9px;flex:none}
+.league-pokemon-art img{max-width:56px;max-height:56px;object-fit:contain;image-rendering:pixelated}
+.league-pokemon-top h4{margin:0 0 4px;font:650 12px var(--display);color:#415244}
+.league-level{display:inline-block;color:#889576;font:8px var(--mono);margin-bottom:3px}
+.league-pokemon-top small{display:block;color:#939d90;font-size:8px;margin-top:3px}
+.league-pokemon-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:10px 0}
+.league-pokemon-stats>span{display:flex;align-items:center;justify-content:space-between;gap:4px;border-radius:5px;background:#f0f2e9;padding:5px;color:#879183;font:8px var(--mono)}
+.league-pokemon-stats b{color:#556550;font-weight:650}
+.league-pokemon-moves{border-top:1px solid #e8e9e0;padding-top:8px}
+.league-pokemon-moves>div{display:flex;gap:5px;flex-wrap:wrap;margin-top:5px}
+.league-move-chip{display:inline-block;border-radius:5px;padding:4px 6px;background:#ecefe5;color:#64745e;font-size:8px}
+.league-pokemon-item{display:flex;justify-content:space-between;gap:8px;border-top:1px solid #e8e9e0;margin-top:8px;padding-top:7px}
+.league-pokemon-item b{font-size:8px;color:#788674;text-align:right}
+.league-dossier-source{margin-top:13px;color:#969f91;font-size:8px;line-height:1.5}
+.league-location-record h2{margin:5px 0 8px;color:#3f5044;font:650 22px var(--display)}
+.league-location-record p{font-size:10px;color:#7c897b;line-height:1.5}
+.league-location-unavailable{border:1px solid #e7e3d5;background:#f7f3e9;border-radius:8px;padding:11px;color:#8b8065;font-size:9px;line-height:1.55}
+@media(max-width:850px){.league-overview-strip{grid-template-columns:repeat(3,minmax(0,1fr))}.league-frontier-grid{grid-template-columns:1fr}}
+@media(max-width:560px){.league-grid{grid-template-columns:1fr}.league-card{padding:10px}.league-card-head{gap:9px}.league-trainer-art{width:68px;height:80px}.league-card-location{flex-wrap:wrap}.league-card-location .btn{margin-left:auto}.league-challenge-controls{grid-template-columns:1fr}.league-frontier-card{grid-template-columns:76px minmax(0,1fr);gap:9px;padding:9px}.league-frontier-art{width:76px;height:105px}.league-dossier-facts{grid-template-columns:repeat(2,minmax(0,1fr))}.league-pokemon-detail-grid{grid-template-columns:1fr}.league-dossier-hero .league-trainer-art{width:68px;height:80px}}
