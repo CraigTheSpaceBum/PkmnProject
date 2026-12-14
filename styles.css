@@ -2273,3 +2273,5 @@ body.map-experience-active .hoenn-stage-scroll{padding:0}
 
 .regional-league-badge-row .regional-badge-art{width:16px;height:16px;display:inline-flex;align-items:center;justify-content:center;border-radius:4px;clip-path:polygon(50% 0,96% 28%,82% 86%,50% 100%,18% 86%,4% 28%);background:#e2e5d8;color:#92998a;font:700 6px var(--mono);font-style:normal;opacity:.48}
 .regional-league-badge-row .regional-badge-art.earned{background:#9caf7b;color:#fff;opacity:1;box-shadow:0 0 0 1px #84996d}
+
+.league-challenge-hint{display:block;margin-top:7px;color:#9aa294;font-size:8px;line-height:1.45}
