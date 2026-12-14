@@ -1,0 +1,208 @@
+/* Regional league UI and title-challenge logic. Loaded after app.js so it can reuse the simulator's profile, map and Pokémon helpers. */
+let leagueRegionFilter='All';
+
+function leagueDirectory(){
+ return window.PALLET_LEAGUE_DIRECTORY||{gymLeaders:[],eliteFour:[],champions:[],battleFrontier:[]};
+}
+function leagueNormName(value){return String(value||'').toLowerCase().replace(/[^a-z0-9]/g,'')}
+function leagueNpcRegion(npc){
+ return String(npc?.currentRegion||(String(npc?.game||npc?.source?.game||'').toLowerCase().includes('emerald')?'hoenn':'kanto')).toLowerCase();
+}
+function leagueFindNpc(entry){
+ const names=(entry.liveNames||[entry.name]).map(leagueNormName);
+ const region=String(entry.region||entry.regions?.[0]||'').toLowerCase();
+ return state.npcs.find(npc=>{
+  if(!names.includes(leagueNormName(String(npc.name||'').split(' · ')[0])))return false;
+  const npcRegion=leagueNpcRegion(npc);
+  return region==='hoenn'?npcRegion==='hoenn':region==='kanto'||region==='johto'?npcRegion!=='hoenn':true;
+ })||null;
+}
+function leagueOwner(entry){
+ const override=state.gymTitleOverrides?.[entry.id];
+ if(override){
+  const npc=state.npcs.find(person=>String(person.id)===String(override));
+  if(npc)return {npc,changed:true};
+ }
+ return {npc:leagueFindNpc(entry),changed:false};
+}
+function leaguePartyFor(entry,npc){
+ if(npc){
+  const source=Array.isArray(npc.source?.trainerParty)?npc.source.trainerParty:[];
+  if(source.length&&!npc.teamUserEdited)return source.map(p=>({species:p.species,level:Number(p.level)||5,moves:p.moves||[],item:p.heldItem||p.item||''}));
+  if(Array.isArray(npc.team)&&npc.team.length)return npc.team.slice(0,6).map((species,i)=>({species,level:Number(npc.teamLevels?.[i])||5,moves:npc.teamMoves?.[i]||[],item:npc.teamPokemon?.[i]?.heldItem||''}));
+ }
+ return Array.isArray(entry.party)?entry.party:[];
+}
+function leagueBadgeMarkup(entry){
+ const region=String(entry.region||entry.regions?.[0]||'').toLowerCase(),badge=String(entry.badge||'');
+ const index=region==='kanto'?badges.findIndex(x=>normalizeAwardName(x)===normalizeAwardName(badge)):region==='hoenn'?hoennBadges.findIndex(x=>normalizeAwardName(x)===normalizeAwardName(badge)):-1;
+ if(region==='kanto'&&index>=0)return '<span class="league-badge-art kanto" style="background-position:'+((index/7)*100)+'% 0" title="'+esc(badge)+' Badge"></span>';
+ if(region==='hoenn'&&index>=0)return '<span class="league-badge-art hoenn" style="background-position:'+((index/7)*100)+'% 0" title="'+esc(badge)+' Badge"></span>';
+ return '<span class="league-badge-art custom" title="'+esc(badge)+' Badge">'+esc(badge.slice(0,2).toUpperCase())+'</span>';
+}
+function leaguePartySummary(party){
+ if(!party.length)return '<div class="league-party-empty">No active party record is available.</div>';
+ return '<div class="league-party-mini">'+party.slice(0,6).map(p=>'<span title="'+esc(p.species+' · Lv. '+(Number(p.level)||5))+'">'+peopleMiniPokemonSprite(p.species,{})+'</span>').join('')+'</div>';
+}
+function leagueStats(party){
+ if(!party.length)return 'Party data pending';
+ const levels=party.map(p=>Number(p.level)||5),avg=Math.round(levels.reduce((a,b)=>a+b,0)/levels.length);
+ return party.length+' Pokémon · avg Lv. '+avg+' · highest Lv. '+Math.max(...levels);
+}
+function leaguePortrait(entry,npc){
+ if(npc)return '<div class="league-trainer-art">'+trainerBattlePortrait(npc)+'</div>';
+ if(entry.portrait)return '<div class="league-trainer-art"><img src="'+esc(entry.portrait)+'" alt="'+esc(entry.name)+' battle trainer sprite" loading="lazy" onerror="this.style.display=\'none\';this.parentNode.classList.add(\'missing\')"></div>';
+ return '<div class="league-trainer-art missing"><span>✦</span></div>';
+}
+function leagueEarnedBadge(npc,badge){
+ if(!npc)return false;
+ const values=[...awardValues(npc.badges||[]),...awardValues(npc.awards||[]),...initialActorBadges(npc)];
+ return awardSet(values).has(normalizeAwardName(badge));
+}
+function leagueEligibleChallengers(entry,ownerNpc){
+ return state.npcs.filter(npc=>String(npc.id)!==String(ownerNpc?.id||'')&&leagueEarnedBadge(npc,entry.badge)&&leaguePartyFor(entry,npc).length>0)
+  .sort((a,b)=>String(a.name||'').localeCompare(String(b.name||'')));
+}
+function renderLeagueChallenge(entry,ownerNpc){
+ const eligible=leagueEligibleChallengers(entry,ownerNpc);
+ if(!eligible.length)return '<div class="league-challenge locked"><span>🔒 No eligible challenger yet</span><small>An NPC must earn the '+esc(entry.badge)+' Badge before requesting this title.</small></div>';
+ return '<div class="league-challenge"><label>Badge holders eligible to challenge</label><div class="league-challenge-controls"><select class="select-control" data-league-challenger="'+esc(entry.id)+'"><option value="">Choose challenger…</option>'+eligible.map(npc=>'<option value="'+esc(npc.id)+'">'+esc(npc.name)+' · '+leaguePartyFor(entry,npc).length+' Pokémon</option>').join('')+'</select><button class="btn btn-dark btn-sm" data-action="league-challenge" data-entry-id="'+esc(entry.id)+'">Challenge title</button></div></div>';
+}
+function renderLeagueCard(entry){
+ const owner=leagueOwner(entry),npc=owner.npc,party=leaguePartyFor(entry,npc),ownerName=npc?.name||entry.name;
+ const source=npc?(npc.source?.game||npc.game||'Living World NPC'):entry.source||'Game source';
+ const location=entry.city||entry.location||'Unknown location';
+ const badge=entry.badge?leagueBadgeMarkup(entry):'<span class="league-badge-art custom">E4</span>';
+ const challenge=entry.badge?renderLeagueChallenge(entry,npc):'';
+ const status=owner.changed?'<span class="league-status changed">TITLE CHANGED</span>':'<span class="league-status">CURRENT HOLDER</span>';
+ return '<article class="league-card"><div class="league-card-head">'+leaguePortrait(entry,npc)+'<div class="league-card-title"><div class="league-card-kicker">'+esc(entry.region||entry.regions?.join(' / ')||'Hoenn')+' · '+esc(entry.type||'League')+'</div><h3>'+esc(ownerName)+'</h3><small>'+(entry.role||'Gym Leader')+' · '+esc(source)+'</small>'+status+'</div></div>'+
+  '<div class="league-card-award">'+badge+'<span><small>'+(entry.badge?'GYM BADGE':'LEAGUE ROLE')+'</small><b>'+esc(entry.badge||entry.role||'Elite Four')+'</b></span></div>'+
+  '<div class="league-card-party"><div class="league-card-section-title">POKÉMON PARTY <span>'+party.length+'/6</span></div>'+leaguePartySummary(party)+'<small class="league-party-stats">'+esc(leagueStats(party))+'</small></div>'+
+  '<div class="league-card-location"><span>⌖</span><div><small>LOCATION</small><b>'+esc(location)+'</b></div><button class="btn btn-light btn-sm" data-action="league-locate" data-entry-id="'+esc(entry.id)+'">Go to location ↗</button></div>'+
+  '<div class="league-card-actions"><button class="btn btn-light btn-sm" data-action="league-profile" data-entry-id="'+esc(entry.id)+'" data-person-id="'+esc(npc?.id||'')+'">'+(npc?'Full trainer profile ↗':'Team dossier ↗')+'</button></div>'+challenge+'</article>';
+}
+function leagueFilterTabs(){
+ const regions=['All','Kanto','Johto','Hoenn','Sinnoh','Unova'];
+ return '<div class="league-region-tabs" role="group" aria-label="Filter league by region">'+regions.map(region=>'<button type="button" class="'+(leagueRegionFilter===region?'active':'')+'" data-action="league-region" data-region="'+region+'">'+region+'</button>').join('')+'</div>';
+}
+function renderLeaguePage(kind){
+ const data=leagueDirectory(),gymPage=kind==='gyms',all=gymPage?data.gymLeaders:data.eliteFour;
+ const filtered=all.filter(entry=>leagueRegionFilter==='All'?(gymPage||entry.regions?.length||entry.region):entry.region===leagueRegionFilter||(entry.regions||[]).includes(leagueRegionFilter));
+ const counts=['Kanto','Johto','Hoenn','Sinnoh','Unova'].map(region=>({region,count:all.filter(e=>e.region===region||(e.regions||[]).includes(region)).length}));
+ const total=gymPage?data.gymLeaders.length:data.eliteFour.length;
+ const heading=gymPage?'The Gym Leaders':'The Elite Four';
+ const description=gymPage?'Browse the active title holders, their badges and teams across all five regions. A gym title can only change after an NPC has earned that badge and wins a title challenge.':'Regional Elite Four lineups, champion records and signature teams. Kanto and Johto share the FireRed Elite Four reference roster.';
+ const summary='<div class="league-overview-strip"><div><b>'+total+'</b><span>'+(gymPage?'GYM LEADERS':'ELITE FOUR MEMBERS')+'</span></div>'+counts.map(c=>'<div><b>'+c.count+'</b><span>'+c.region.toUpperCase()+'</span></div>').join('')+'</div>';
+ const cards=filtered.length?'<div class="league-grid">'+filtered.map(renderLeagueCard).join('')+'</div>':'<div class="section-panel empty-state">No entries are listed for this region yet.</div>';
+ let extras='';
+ if(gymPage&&(leagueRegionFilter==='All'||leagueRegionFilter==='Hoenn')){
+  extras='<section class="league-extras"><div class="league-section-heading"><div><div class="eyebrow">HOENN · FACILITY CHAMPIONS</div><h2>Battle Frontier</h2><p>Seven Frontier Brains, each defending a different facility and Symbol.</p></div><span class="league-section-count">7 BRAINS</span></div><div class="league-frontier-grid">'+data.battleFrontier.map(renderFrontierCard).join('')+'</div></section>';
+ }
+ if(!gymPage){
+  const champions=data.champions.filter(c=>leagueRegionFilter==='All'||c.regions.includes(leagueRegionFilter));
+  extras='<section class="league-extras"><div class="league-section-heading"><div><div class="eyebrow">REGIONAL TITLE HOLDERS</div><h2>Champions</h2><p>The champion is listed separately from the Elite Four. Johto uses Lance as champion while sharing the FireRed Elite Four roster with Kanto.</p></div><span class="league-section-count">'+champions.length+' CHAMPIONS</span></div><div class="league-grid">'+champions.map(renderLeagueChampionCard).join('')+'</div></section>';
+ }
+ return header('REGIONAL LEAGUES',heading,description)+summary+leagueFilterTabs()+cards+extras+'<p class="league-source-note">Reference parties use the bundled FireRed, Emerald, Platinum and Black 2 decomp data where available. Kanto and Hoenn title holders link to their living NPC profiles; title changes are saved with this world.</p>';
+}
+function renderLeagueChampionCard(entry){
+ const owner=leagueOwner(entry),npc=owner.npc,party=leaguePartyFor(entry,npc);
+ return '<article class="league-card league-champion-card"><div class="league-card-head">'+leaguePortrait(entry,npc)+'<div class="league-card-title"><div class="league-card-kicker">'+esc(entry.regions.join(' / '))+' · CHAMPION</div><h3>'+esc(npc?.name||entry.name)+'</h3><small>'+esc(npc?(npc.source?.game||npc.game||'Living World NPC'):entry.source||'Game source')+'</small></div></div><div class="league-card-party"><div class="league-card-section-title">CHAMPION PARTY <span>'+party.length+'/6</span></div>'+leaguePartySummary(party)+'<small class="league-party-stats">'+esc(leagueStats(party))+'</small></div><div class="league-card-location"><span>⌖</span><div><small>LOCATION</small><b>'+esc(entry.city||'Pokémon League')+'</b></div><button class="btn btn-light btn-sm" data-action="league-locate" data-entry-id="'+esc(entry.id)+'">Go to location ↗</button></div><div class="league-card-actions"><button class="btn btn-light btn-sm" data-action="league-profile" data-entry-id="'+esc(entry.id)+'" data-person-id="'+esc(npc?.id||'')+'">'+(npc?'Full trainer profile ↗':'Team dossier ↗')+'</button></div></article>';
+}
+function renderFrontierCard(entry){
+ const portrait=entry.portrait?'<img src="'+esc(entry.portrait)+'" alt="'+esc(entry.name)+' Battle Frontier battle sprite" loading="lazy">':'';
+ return '<article class="league-frontier-card"><div class="league-frontier-art">'+portrait+'</div><div class="league-frontier-body"><div class="league-card-kicker">HOENN · FRONTIER BRAIN</div><h3>'+esc(entry.name)+'</h3><b>'+esc(entry.facility)+'</b><div class="league-symbol-chip">✦ '+esc(entry.symbol)+'</div><p>'+esc(entry.note)+'</p><small>'+esc(entry.type||'Battle facility')+'</small><div class="league-card-actions"><button class="btn btn-light btn-sm" data-action="league-frontier-profile" data-entry-id="'+esc(entry.id)+'">Brain details</button><button class="btn btn-light btn-sm" data-action="league-frontier-locate" data-entry-id="'+esc(entry.id)+'">Go to Frontier ↗</button></div></div></article>';
+}
+function leagueFindEntry(id){
+ const data=leagueDirectory(),all=[...(data.gymLeaders||[]),...(data.eliteFour||[]),...(data.champions||[]),...(data.battleFrontier||[])];
+ return all.find(entry=>entry.id===id)||null;
+}
+function leaguePokemonDetail(entry,member,index){
+ const name=String(member.species||member.name||'Unknown Pokémon'),level=Number(member.level)||5,species=speciesFor(name);
+ const record=makeSimulatedPokemonData('league-'+entry.id,name,index,level),stats=species?calculateGen3Stats(species,level,record):{};
+ const labels={hp:'HP',attack:'ATK',defense:'DEF',specialAttack:'SP.ATK',specialDefense:'SP.DEF',speed:'SPE'};
+ const types=(species?.types||[]).map(type=>dexTypeLabel(type,'micro')).join('')||'<span>Type data pending</span>';
+ const statHtml=GEN3_STAT_KEYS.map(key=>'<span><i>'+labels[key]+'</i><b>'+(stats[key]??'—')+'</b></span>').join('');
+ const moves=(member.moves||[]).map(move=>{
+  const label=String(typeof move==='string'?move:move?.name||'').replace(/_/g,' ');
+  const info=pokemonMoveRecord(species,label),type=String(info?.type||'unknown').toLowerCase().replace(/[^a-z0-9-]/g,'');
+  return label?'<span class="league-move-chip npc-move-type-'+(type||'unknown')+'">'+esc(label)+'</span>':'';
+ }).join('');
+ const ability=pokemonAbilityFor(species,record);
+ return '<article class="league-pokemon-detail"><div class="league-pokemon-top"><div class="league-pokemon-art">'+pokemonThumb(name,'league-pokemon-sprite')+'</div><div><h4>'+esc(name)+'</h4><span class="league-level">LEVEL '+level+'</span><div class="npc-type-chips">'+types+'</div><small>Ability · '+esc(ability||'Not recorded')+'</small></div></div><div class="league-pokemon-stats">'+statHtml+'</div><div class="league-pokemon-moves"><small>KNOWN MOVES</small><div>'+(moves||'<span class="league-move-chip">Move data not listed</span>')+'</div></div><div class="league-pokemon-item"><small>HELD ITEM</small><b>'+esc(member.item||member.heldItem||'None recorded')+'</b></div></article>';
+}
+function openLeagueDossier(entry){
+ const owner=leagueOwner(entry),npc=owner.npc,party=leaguePartyFor(entry,npc),name=npc?.name||entry.name;
+ const art=leaguePortrait(entry,npc),facts=[['Region',entry.region||entry.regions?.join(' / ')||'Hoenn'],['Role',entry.facility||entry.role||'Gym Leader'],['Specialty',entry.type||'—'],['Badge / Symbol',entry.badge||entry.symbol||'—'],['Location',entry.city||entry.location||'—'],['Party source',npc?(npc.source?.game||npc.game||'Live NPC'):entry.source||'Game reference']];
+ const factHtml=facts.map(row=>'<div class="league-dossier-fact"><small>'+esc(row[0])+'</small><b>'+esc(row[1])+'</b></div>').join('');
+ const note=entry.note?'<div class="league-dossier-note">'+esc(entry.note)+'</div>':'';
+ const body='<div class="league-dossier"><div class="league-dossier-hero">'+art+'<div><div class="eyebrow">REGIONAL TRAINER RECORD</div><h2>'+esc(name)+'</h2><p>'+esc(entry.facility||entry.role||'Gym Leader')+'</p></div></div>'+
+  '<div class="league-dossier-facts">'+factHtml+'</div>'+note+
+  '<section class="league-dossier-team"><div class="league-section-heading"><div><div class="eyebrow">FULL PARTY</div><h3>Pokémon roster</h3></div><span>'+party.length+' / 6</span></div>'+
+  (party.length?'<div class="league-pokemon-detail-grid">'+party.map((p,i)=>leaguePokemonDetail(entry,p,i)).join('')+'</div>':'<div class="compact-empty">This facility uses rotating teams. The lineup changes with the challenge tier, streak or tournament bracket.</div>')+'</section>'+
+  '<div class="league-dossier-source">Source: '+esc(entry.source||'Current simulator NPC')+'. Stat values in this reference dossier are estimates at the listed level; original decomp records do not provide full IV/EV data for every trainer Pokémon.</div></div>';
+ openModal(esc(name),body,'<button class="btn btn-dark" data-close-modal>Done</button>','league-dossier-modal');
+}
+function openLeagueLocation(entry){
+ const region=String(entry.region||entry.regions?.[0]||'').toLowerCase(),map=entry.map||TOWN_MAPS[entry.city]?.mapId||'';
+ closeModal();
+ if(region==='kanto'){
+  if(map&&catalog.worldMaps?.[map]){openMapScene(map);return}
+  if(entry.city==='Indigo Plateau'&&catalog.worldMaps?.IndigoPlateau_Exterior){openMapScene('IndigoPlateau_Exterior');return}
+ }
+ if(region==='hoenn'){
+  ensureHoennPlace(map||entry.city).then(place=>{if(place)openHoennScene(place.id);else toast('The '+entry.city+' map is not in the Emerald map catalogue yet.')}).catch(()=>toast('The Emerald location could not be opened.'));
+  return;
+ }
+ openModal(esc(entry.city||entry.location||'League location'),'<div class="league-location-record"><div class="eyebrow">'+esc(region.toUpperCase())+' · GAME LOCATION</div><h2>'+esc(entry.city||entry.location||'Unknown location')+'</h2><p>'+esc(entry.name)+' is recorded at this location in '+esc(entry.source||'the regional game data')+'.</p><div class="league-location-unavailable">The live overworld atlas currently supports Kanto and Hoenn. Johto, Sinnoh and Unova location records are included, but their tile-map layers are not connected yet.</div></div>','<button class="btn btn-dark" data-close-modal>Close</button>','league-dossier-modal');
+}
+function leaguePowerScore(party,npc){
+ if(!party.length)return 0;
+ const levels=party.map(p=>Number(p.level)||5),avg=levels.reduce((a,b)=>a+b,0)/levels.length,skill=Number(npc?.stats?.skill)||50;
+ return avg*1.15+Math.max(...levels)*0.3+party.length*4+skill*0.12;
+}
+function runLeagueTitleChallenge(entry,challengerId){
+ const owner=leagueOwner(entry),challenger=state.npcs.find(person=>String(person.id)===String(challengerId));
+ if(!challenger||!leagueEarnedBadge(challenger,entry.badge)){toast('A challenger must earn the '+entry.badge+' Badge before requesting this title.');return}
+ const challengerParty=leaguePartyFor(entry,challenger),defenderParty=leaguePartyFor(entry,owner.npc);
+ if(!challengerParty.length){toast('The challenger needs a Pokémon party before a title bout.');return}
+ if(!defenderParty.length){toast('The current Gym Leader has no recorded team, so the title bout cannot run.');return}
+ const challengerPower=leaguePowerScore(challengerParty,challenger),defenderPower=leaguePowerScore(defenderParty,owner.npc);
+ const chance=Math.max(0.12,Math.min(0.88,0.5+(challengerPower-defenderPower)/115)),challengerWins=Math.random()<chance;
+ const oldName=owner.npc?.name||entry.name;
+ state.gymTitleMatchHistory=Array.isArray(state.gymTitleMatchHistory)?state.gymTitleMatchHistory:[];
+ state.gymTitleMatchHistory.unshift({entryId:entry.id,badge:entry.badge,challenger:challenger.name,defender:oldName,winner:challengerWins?challenger.name:oldName,day:Number(state.day)||1,challengerPower:Math.round(challengerPower),defenderPower:Math.round(defenderPower)});
+ state.gymTitleMatchHistory=state.gymTitleMatchHistory.slice(0,30);
+ if(challengerWins){
+  state.gymTitleOverrides=state.gymTitleOverrides||{};
+  state.gymTitleOverrides[entry.id]=String(challenger.id);
+  challenger.occupation='Gym Leader · '+entry.region;
+  challenger.memories=[...(challenger.memories||[]),'Won the '+entry.badge+' Badge Gym title challenge and became '+entry.name+'’s successor.'].slice(-24);
+  if(owner.npc&&owner.npc.id!==challenger.id)owner.npc.memories=[...(owner.npc.memories||[]),'Lost the '+entry.badge+' Badge Gym title to '+challenger.name+'.'].slice(-24);
+  addFeed('♜','<strong>'+esc(challenger.name)+'</strong> defeated '+esc(oldName)+' and claimed the '+esc(entry.badge)+' Badge Gym title.');
+  toast(challenger.name+' is the new '+entry.region+' Gym Leader!');
+ }else{
+  challenger.memories=[...(challenger.memories||[]),'Challenged '+oldName+' for the '+entry.badge+' Badge Gym title and was defeated.'].slice(-24);
+  addFeed('⚔','<strong>'+esc(oldName)+'</strong> defended the '+esc(entry.badge)+' Badge Gym title against '+esc(challenger.name)+'.');
+  toast(oldName+' successfully defended the '+entry.badge+' Badge Gym title.');
+ }
+ persist();render();
+}
+function handleLeagueClick(action,btn){
+ if(action==='league-region'){
+  leagueRegionFilter=['All','Kanto','Johto','Hoenn','Sinnoh','Unova'].includes(btn.dataset.region)?btn.dataset.region:'All';render();return;
+ }
+ const entry=leagueFindEntry(btn.dataset.entryId||'');if(!entry)return;
+ if(action==='league-profile'){
+  const npc=state.npcs.find(person=>String(person.id)===String(btn.dataset.personId||''));
+  if(npc)openPersonProfile(npc.id);else openLeagueDossier(entry);
+  return;
+ }
+ if(action==='league-locate'){openLeagueLocation(entry);return}
+ if(action==='league-challenge'){
+  const select=btn.closest('.league-challenge')?.querySelector('[data-league-challenger]');
+  if(!select?.value){toast('Choose an eligible badge holder first.');return}
+  runLeagueTitleChallenge(entry,select.value);return;
+ }
+ if(action==='league-frontier-profile'){openLeagueDossier(entry);return}
+ if(action==='league-frontier-locate'){openLeagueLocation(entry);return}
+}
