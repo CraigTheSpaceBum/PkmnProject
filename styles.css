@@ -2102,3 +2102,65 @@ body.map-experience-active .hoenn-stage-scroll{padding:0}
 .world-overworld-legendary[data-dex="386"]:focus-visible .world-overworld-legendary-character {
  filter:url('assets/sprites/heartgold-legendary-overworld-matte-filters.svg?v=20261214-matte-filters-v1#remove-deoxys-background') drop-shadow(0 0 4px #e5f6a7) drop-shadow(0 1px 2px #18251c99);
 }
+
+/* Hoenn HeartGold legendary sheets: exact per-sprite palette transparency. */
+.world-overworld-legendary[data-dex="382"] .world-overworld-legendary-character {
+ filter:url('assets/sprites/heartgold-hoenn-legendary-matte-filters.svg?v=20261214-hoenn-mattes-v1#remove-kyogre-background') drop-shadow(0 1px 2px #18251c99);
+}
+.world-overworld-legendary[data-dex="382"]:hover .world-overworld-legendary-character,
+.world-overworld-legendary[data-dex="382"]:focus-visible .world-overworld-legendary-character {
+ filter:url('assets/sprites/heartgold-hoenn-legendary-matte-filters.svg?v=20261214-hoenn-mattes-v1#remove-kyogre-background') drop-shadow(0 0 4px #e5f6a7) drop-shadow(0 1px 2px #18251c99);
+}
+.world-overworld-legendary[data-dex="383"] .world-overworld-legendary-character {
+ filter:url('assets/sprites/heartgold-hoenn-legendary-matte-filters.svg?v=20261214-hoenn-mattes-v1#remove-groudon-background') drop-shadow(0 1px 2px #18251c99);
+}
+.world-overworld-legendary[data-dex="383"]:hover .world-overworld-legendary-character,
+.world-overworld-legendary[data-dex="383"]:focus-visible .world-overworld-legendary-character {
+ filter:url('assets/sprites/heartgold-hoenn-legendary-matte-filters.svg?v=20261214-hoenn-mattes-v1#remove-groudon-background') drop-shadow(0 0 4px #e5f6a7) drop-shadow(0 1px 2px #18251c99);
+}
+.world-overworld-legendary[data-dex="384"] .world-overworld-legendary-character {
+ filter:url('assets/sprites/heartgold-hoenn-legendary-matte-filters.svg?v=20261214-hoenn-mattes-v1#remove-rayquaza-background') drop-shadow(0 1px 2px #18251c99);
+}
+.world-overworld-legendary[data-dex="384"]:hover .world-overworld-legendary-character,
+.world-overworld-legendary[data-dex="384"]:focus-visible .world-overworld-legendary-character {
+ filter:url('assets/sprites/heartgold-hoenn-legendary-matte-filters.svg?v=20261214-hoenn-mattes-v1#remove-rayquaza-background') drop-shadow(0 0 4px #e5f6a7) drop-shadow(0 1px 2px #18251c99);
+}
+.world-overworld-legendary[data-dex="377"] .world-overworld-legendary-character {
+ filter:url('assets/sprites/heartgold-hoenn-legendary-matte-filters.svg?v=20261214-hoenn-mattes-v1#remove-regirock-background') drop-shadow(0 1px 2px #18251c99);
+}
+.world-overworld-legendary[data-dex="377"]:hover .world-overworld-legendary-character,
+.world-overworld-legendary[data-dex="377"]:focus-visible .world-overworld-legendary-character {
+ filter:url('assets/sprites/heartgold-hoenn-legendary-matte-filters.svg?v=20261214-hoenn-mattes-v1#remove-regirock-background') drop-shadow(0 0 4px #e5f6a7) drop-shadow(0 1px 2px #18251c99);
+}
+.world-overworld-legendary[data-dex="378"] .world-overworld-legendary-character {
+ filter:url('assets/sprites/heartgold-hoenn-legendary-matte-filters.svg?v=20261214-hoenn-mattes-v1#remove-regice-background') drop-shadow(0 1px 2px #18251c99);
+}
+.world-overworld-legendary[data-dex="378"]:hover .world-overworld-legendary-character,
+.world-overworld-legendary[data-dex="378"]:focus-visible .world-overworld-legendary-character {
+ filter:url('assets/sprites/heartgold-hoenn-legendary-matte-filters.svg?v=20261214-hoenn-mattes-v1#remove-regice-background') drop-shadow(0 0 4px #e5f6a7) drop-shadow(0 1px 2px #18251c99);
+}
+.world-overworld-legendary[data-dex="379"] .world-overworld-legendary-character {
+ filter:url('assets/sprites/heartgold-hoenn-legendary-matte-filters.svg?v=20261214-hoenn-mattes-v1#remove-registeel-background') drop-shadow(0 1px 2px #18251c99);
+}
+.world-overworld-legendary[data-dex="379"]:hover .world-overworld-legendary-character,
+.world-overworld-legendary[data-dex="379"]:focus-visible .world-overworld-legendary-character {
+ filter:url('assets/sprites/heartgold-hoenn-legendary-matte-filters.svg?v=20261214-hoenn-mattes-v1#remove-registeel-background') drop-shadow(0 0 4px #e5f6a7) drop-shadow(0 1px 2px #18251c99);
+}
+.world-overworld-legendary[data-dex="380"] .world-overworld-legendary-character {
+ filter:url('assets/sprites/heartgold-hoenn-legendary-matte-filters.svg?v=20261214-hoenn-mattes-v1#remove-latias-background') drop-shadow(0 1px 2px #18251c99);
+}
+.world-overworld-legendary[data-dex="380"]:hover .world-overworld-legendary-character,
+.world-overworld-legendary[data-dex="380"]:focus-visible .world-overworld-legendary-character {
+ filter:url('assets/sprites/heartgold-hoenn-legendary-matte-filters.svg?v=20261214-hoenn-mattes-v1#remove-latias-background') drop-shadow(0 0 4px #e5f6a7) drop-shadow(0 1px 2px #18251c99);
+}
+.world-overworld-legendary[data-dex="381"] .world-overworld-legendary-character {
+ filter:url('assets/sprites/heartgold-hoenn-legendary-matte-filters.svg?v=20261214-hoenn-mattes-v1#remove-latios-background') drop-shadow(0 1px 2px #18251c99);
+}
+.world-overworld-legendary[data-dex="381"]:hover .world-overworld-legendary-character,
+.world-overworld-legendary[data-dex="381"]:focus-visible .world-overworld-legendary-character {
+ filter:url('assets/sprites/heartgold-hoenn-legendary-matte-filters.svg?v=20261214-hoenn-mattes-v1#remove-latios-background') drop-shadow(0 0 4px #e5f6a7) drop-shadow(0 1px 2px #18251c99);
+}
+
+/* Keep interactive Legendary encounter buttons outside the decorative NPC object layer. */
+.hoenn-legendary-layer{position:absolute;inset:0;z-index:3;pointer-events:none}
+.hoenn-legendary-layer .world-overworld-legendary{pointer-events:auto}

@@ -138,6 +138,14 @@ const LEGENDARY_DEFAULT_LOCATIONS = {
  151:'Viridian Forest · Kanto / FireRed',
  249:'Navel Rock Base · Sevii Islands / FireRed',
  250:'Navel Rock Summit · Sevii Islands / FireRed',
+ 377:'Desert Ruins · Hoenn / Emerald',
+ 378:'Island Cave · Hoenn / Emerald',
+ 379:'Ancient Tomb · Hoenn / Emerald',
+ 380:'Southern Island · Hoenn / Emerald · paired encounter',
+ 381:'Southern Island · Hoenn / Emerald · paired encounter',
+ 382:'Marine Cave · Hoenn / Emerald',
+ 383:'Terra Cave · Hoenn / Emerald',
+ 384:'Sky Pillar Summit · Hoenn / Emerald',
  386:'Birth Island · Sevii Islands / FireRed'
 };
 const HEARTGOLD_OVERWORLD_ROOT = 'hg-engine-HeartGold-Generations-Full-Version/data/graphics/overworlds/';
@@ -151,6 +159,20 @@ const LEGENDARY_FIRERED_OVERWORLD_SPAWNS = [
  {dex:250,map:'NavelRock_Summit',x:9,y:14,gfx:580,level:70},
  {dex:386,map:'BirthIsland_Exterior',x:15,y:15,gfx:716,level:30}
 ];
+const LEGENDARY_HOENN_OVERWORLD_SPAWNS = [
+ {dex:382,map:'MarineCave_End',x:9,y:22,gfx:712,level:70,game:'emerald'},
+ {dex:383,map:'TerraCave_End',x:17,y:22,gfx:713,level:70,game:'emerald'},
+ {dex:384,map:'SkyPillar_Top',x:14,y:7,gfx:714,level:70,game:'emerald'},
+ {dex:377,map:'DesertRuins',x:8,y:7,gfx:707,level:40,game:'emerald'},
+ {dex:378,map:'IslandCave',x:8,y:7,gfx:708,level:40,game:'emerald'},
+ {dex:379,map:'AncientTomb',x:8,y:7,gfx:709,level:40,game:'emerald'},
+ {dex:380,map:'SouthernIsland_Interior',x:12,y:2,gfx:710,level:50,game:'emerald'},
+ {dex:381,map:'SouthernIsland_Interior',x:14,y:2,gfx:711,level:50,game:'emerald'}
+];
+function legendaryEncounterSpawnForDex(dex){
+ const number=Number(dex);
+ return [...LEGENDARY_FIRERED_OVERWORLD_SPAWNS,...LEGENDARY_HOENN_OVERWORLD_SPAWNS].find(item=>item.dex===number)||null;
+}
 let legendaryFilter = 'All';
 const typePalette = ['#d7e5da','#e6ddc7','#ddd9eb','#eee2ce','#d6e4e2','#e7d9d0','#dce8ca'];
 const formatClock = total => { const t=((total%1440)+1440)%1440,h=Math.floor(t/60),m=t%60; return `${h%12||12}:${String(m).padStart(2,'0')} ${h<12?'AM':'PM'}`; };
@@ -1519,11 +1541,13 @@ function renderSceneNpc(npc,pos,layout){
  return '<button class="world-overworld-npc" type="button" data-action="inspect-person" data-id="'+esc(npc.id)+'" aria-label="Open '+esc(npc.name)+' profile" title="'+esc(npc.name)+' · '+esc(npc.occupation)+'" data-facing="'+esc(npc.facingDirection)+'" style="left:'+((pos.x+.5)*tile)+'px;top:'+((pos.y+1)*tile)+'px;width:'+width+'px;height:'+height+'px;z-index:'+(10+pos.y)+';--sprite:url(\''+esc(avatar)+'\');--sheet-w:'+sheetW+'%;'+npcSpritePoseVars(npc,avatar)+'"><i class="world-overworld-character" aria-hidden="true"></i></button>';
 }
 
-function renderLegendaryOverworldPokemon(mapName){
- return LEGENDARY_FIRERED_OVERWORLD_SPAWNS.filter(spawn=>spawn.map===mapName).map(spawn=>{
-  const record=legendaryRecordForDex(spawn.dex),species=catalog.species.find(item=>Number(item.pokedex?.nationalDex||item.dex)===spawn.dex),name=species?.name||'Legendary Pokémon';
+function renderLegendaryOverworldPokemon(mapName,game='firered'){
+ const spawns=game==='emerald'?LEGENDARY_HOENN_OVERWORLD_SPAWNS:LEGENDARY_FIRERED_OVERWORLD_SPAWNS;
+ return spawns.filter(spawn=>spawn.map===mapName).map(spawn=>{
+  const species=legendarySpeciesForDex(spawn.dex),name=species?.name||'Legendary Pokémon';
   const src=HEARTGOLD_OVERWORLD_ROOT+String(spawn.gfx).padStart(4,'0')+'.png',left=(spawn.x+.5)*32,top=(spawn.y+1)*32;
-  return '<button class="world-overworld-npc world-overworld-legendary" type="button" data-action="legendary-detail" data-dex="'+spawn.dex+'" aria-label="Inspect '+esc(name)+'" title="'+esc(name+' · FireRed encounter · animated HeartGold overworld sprite')+'" style="left:'+left+'px;top:'+top+'px;width:64px;height:64px;z-index:'+(10+spawn.y)+';--heartgold-pokemon-sprite:url(\''+esc(src)+'\');--heartgold-pokemon-frame:2"><i class="world-overworld-legendary-character" aria-hidden="true"></i></button>';
+  const locationGame=spawn.game==='emerald'?'Hoenn · Pokémon Emerald':'Kanto / Sevii · FireRed';
+  return '<button class="world-overworld-npc world-overworld-legendary" type="button" data-action="legendary-detail" data-dex="'+spawn.dex+'" data-game="'+(spawn.game||'firered')+'" aria-label="Inspect '+esc(name)+'" title="'+esc(name+' · '+locationGame+' · animated HeartGold overworld encounter')+'" style="left:'+left+'px;top:'+top+'px;width:64px;height:64px;z-index:'+(10+spawn.y)+';--heartgold-pokemon-sprite:url(\\''+esc(src)+'\\');--heartgold-pokemon-frame:2"><i class="world-overworld-legendary-character" aria-hidden="true"></i></button>';
  }).join('');
 }
 function renderWarpButtons(map,layout,sourceMapName=sceneMapName()){
@@ -2047,7 +2071,7 @@ function legendarySpeciesForDex(dex){
 }
 function legendaryPokemonProfile(record,species){
  const saved=record.pokemonProfile&&typeof record.pokemonProfile==='object'?record.pokemonProfile:{};
- const encounter=LEGENDARY_FIRERED_OVERWORLD_SPAWNS.find(item=>item.dex===Number(record.dex));
+ const encounter=legendaryEncounterSpawnForDex(record.dex);
  const level=clamp(saved.level??encounter?.level??50,1,100);
  const generated=makeSimulatedPokemonData('legendary-'+record.dex,species?.name||record.name,0,level);
  const profile={
@@ -2067,9 +2091,9 @@ function legendaryPokemonProfile(record,species){
  return profile;
 }
 function legendaryMapChoiceForRecord(record){
- const spawn=LEGENDARY_FIRERED_OVERWORLD_SPAWNS.find(item=>item.dex===Number(record?.dex));
+ const spawn=legendaryEncounterSpawnForDex(record?.dex);
  if(record?.locationMapId){const game=record.locationMapGame||(catalog?.worldMaps?.[record.locationMapId]?'firered':'emerald');return String(game)+'|'+String(record.locationMapId)}
- if(spawn)return 'firered|'+spawn.map;
+ if(spawn)return (spawn.game==='emerald'?'emerald':'firered')+'|'+spawn.map;
  const normalise=value=>String(value||'').toLowerCase().replace(/[^a-z0-9]/g,'');
  const wanted=normalise(record?.location);
  const fireRed=Object.entries(catalog?.worldMaps||{}).find(([id,map])=>normalise(map.displayName||map.name||id)===wanted||normalise(id)===wanted);
@@ -2148,10 +2172,10 @@ function renderLegendaryPokemon(){
  const filters=['All','Legendary','Mythical'].map(name=>'<button type="button" class="filter-pill '+(legendaryFilter===name?'active':'')+'" data-action="legendary-filter" data-filter="'+name+'">'+name+' <b>'+counts[name]+'</b></button>').join('');
  const cards=list.map(record=>{
   const species=legendarySpeciesForDex(record.dex),types=(species?.types||[]).map(type=>dexTypeLabel(type,'micro')).join('');
-  const spawn=LEGENDARY_FIRERED_OVERWORLD_SPAWNS.find(item=>item.dex===record.dex);
+  const spawn=legendaryEncounterSpawnForDex(record.dex);
   const sprite=POKEAPI_SPRITE_ROOT+'/'+Number(record.dex)+'.png';
   const caught=record.caughtByTrainer?'<small class="legendary-record-caught-by">Caught by '+esc(record.caughtByTrainer)+'</small>':(record.status==='Captured'?'<small class="legendary-record-caught-by">Trainer not recorded</small>':'');
-  return '<button type="button" class="legendary-record-card" data-action="legendary-detail" data-dex="'+record.dex+'"><span class="legendary-record-art">'+dexSpriteMarkup(sprite,record.name,record.dex,'legendary-pokemon-sprite')+'</span><span class="legendary-record-copy"><span class="legendary-record-meta"><i class="'+(record.classification==='Mythical'?'mythical':'legendary')+'">'+record.classification+'</i><small>#'+String(record.dex).padStart(3,'0')+' · '+esc(record.region)+'</small></span><strong>'+esc(record.name)+'</strong><span class="legendary-record-types">'+types+'</span><small class="legendary-record-location">⌖ '+esc(record.location||'Location not recorded')+'</small>'+caught+'<span class="legendary-record-footer"><small>'+esc(record.status||'Not caught')+' · '+Math.max(0,Number(record.sightings)||0)+' sightings</small><small>'+(spawn?'FIRERED OVERWORLD ↗':'OPEN FIELD NOTES ↗')+'</small></span></span></button>';
+  return '<button type="button" class="legendary-record-card" data-action="legendary-detail" data-dex="'+record.dex+'"><span class="legendary-record-art">'+dexSpriteMarkup(sprite,record.name,record.dex,'legendary-pokemon-sprite')+'</span><span class="legendary-record-copy"><span class="legendary-record-meta"><i class="'+(record.classification==='Mythical'?'mythical':'legendary')+'">'+record.classification+'</i><small>#'+String(record.dex).padStart(3,'0')+' · '+esc(record.region)+'</small></span><strong>'+esc(record.name)+'</strong><span class="legendary-record-types">'+types+'</span><small class="legendary-record-location">⌖ '+esc(record.location||'Location not recorded')+'</small>'+caught+'<span class="legendary-record-footer"><small>'+esc(record.status||'Not caught')+' · '+Math.max(0,Number(record.sightings)||0)+' sightings</small><small>'+(spawn?(spawn.game==='emerald'?'HOENN OVERWORLD ↗':'FIRERED OVERWORLD ↗'):'OPEN FIELD NOTES ↗')+'</small></span></span></button>';
  }).join('');
  return header('WORLD DATA · FIELD JOURNAL','Legendary Pokémon','Track Legendary and Mythical Pokémon across regions, record sightings, locations, field notes and personal thoughts.',actions)+
   '<div class="legendary-summary-grid"><div class="legendary-summary-stat"><small>ALL TRACKED SPECIES</small><b>'+records.length+'</b></div><div class="legendary-summary-stat"><small>LEGENDARY</small><b>'+counts.Legendary+'</b></div><div class="legendary-summary-stat"><small>MYTHICAL</small><b>'+counts.Mythical+'</b></div><div class="legendary-summary-stat"><small>LOCATED / CAUGHT</small><b>'+records.filter(x=>['Located','Captured'].includes(x.status)).length+'</b></div></div>'+
@@ -2161,7 +2185,7 @@ function openLegendaryProfile(dex){
  const record=legendaryRecordForDex(dex),species=legendarySpeciesForDex(dex);
  if(!record||!species)return;
  const description=species.pokedex?.description||'No Pokédex description is available.';
- const spawn=LEGENDARY_FIRERED_OVERWORLD_SPAWNS.find(item=>item.dex===Number(dex));
+ const spawn=legendaryEncounterSpawnForDex(dex);
  const statuses=['Not caught','Rumoured','Sighted','Located','Captured','Released'];
  const options=statuses.map(status=>'<option value="'+status+'" '+(record.status===status?'selected':'')+'>'+status+'</option>').join('');
  const sprite=POKEAPI_SPRITE_ROOT+'/'+Number(record.dex)+'.png';
@@ -2516,7 +2540,14 @@ async function setupHoennTileMapCanvas(canvas){
   const objectLayer=stage.querySelector('.hoenn-map-object-layer');
   if(objectLayer){
    const onMap=preview?[]:state.npcs.filter(n=>(n.game==='emerald'||String(n.source?.game||'').toLowerCase().includes('emerald'))&&(n.source?.map===id||n.currentMap===id));
-   objectLayer.innerHTML=(map.object_events||[]).filter(object=>object.graphics_id&&!onMap.some(n=>
+   const hoennEncounterSpawns=preview?[]:LEGENDARY_HOENN_OVERWORLD_SPAWNS.filter(spawn=>spawn.map===id);
+   const isReplacedEncounterObject=object=>{
+    const graphicsId=String(object.graphics_id||'').toUpperCase(),x=Number(object.x),y=Number(object.y);
+    if(id==='SkyPillar_Top'&&graphicsId.includes('RAYQUAZA'))return true;
+    if(id==='SouthernIsland_Interior'&&graphicsId==='OBJ_EVENT_GFX_VAR_1'&&x===13&&y===2)return true;
+    return hoennEncounterSpawns.some(spawn=>spawn.x===x&&spawn.y===y);
+   };
+   objectLayer.innerHTML=(map.object_events||[]).filter(object=>object.graphics_id&&!isReplacedEncounterObject(object)&&!onMap.some(n=>
     (n.source?.localId&&n.source.localId===object.local_id)||
     (String(n.source?.graphicsId||'').toUpperCase()===String(object.graphics_id).toUpperCase()&&Number(n.source?.x)===Number(object.x)&&Number(n.source?.y)===Number(object.y))
    )).map(object=>{
@@ -2526,6 +2557,8 @@ async function setupHoennTileMapCanvas(canvas){
     return '<span class="hoenn-map-object" title="'+title+'" style="left:'+((x+.5)*32)+'px;top:'+((y+1)*32)+'px;width:'+(frame[0]*2)+'px;height:'+(frame[1]*2)+'px;--sprite:url('+esc(sprite)+');--sheet-w:'+sheetWidth+'%"><i class="world-overworld-character" aria-hidden="true"></i></span>';
    }).join('');
   }
+  const legendaryLayer=stage.querySelector('.hoenn-legendary-layer');
+  if(legendaryLayer&&!preview)legendaryLayer.innerHTML=renderLegendaryOverworldPokemon(id,'emerald');
   const warpLayer=stage.querySelector('[data-hoenn-warp-layer]');
   if(warpLayer&&!preview)warpLayer.innerHTML=renderHoennWarpButtons(map,id,width,height);
   canvas.dataset.tilemapReady='true';delete canvas.dataset.tilemapError;delete canvas.dataset.tilemapLoading;
@@ -2564,6 +2597,7 @@ function renderHoennScene(){
   return '<div class="hoenn-stage hoenn-map-tile biome-'+biomeFor(record)+'" data-hoenn-map="'+esc(record.id)+'" data-world-map-id="'+esc(record.id)+'" data-world-map-type="'+esc(record.map.map_type||'')+'" data-world-x="'+record.x+'" data-world-y="'+record.y+'" title="'+esc(hoennMapDisplayName(record.id))+'" style="left:'+left+'px;top:'+top+'px;width:'+width+'px;height:'+height+'px">'+
    '<canvas class="hoenn-map-canvas" aria-hidden="true" data-hoenn-map="'+esc(record.id)+'"></canvas>'+
    '<div class="hoenn-map-object-layer" aria-hidden="true"></div>'+
+   '<div class="hoenn-legendary-layer" role="group" aria-label="Legendary encounters"></div>'+
    '<div class="hoenn-world-door-layer world-overworld-door-layer" data-hoenn-warp-layer></div>'+marks+
   '</div>';
  }).join('');
