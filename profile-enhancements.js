@@ -1112,12 +1112,39 @@
    '</div>';
  }
  const originalRenderNpcPokemon=renderNpcPokemon;
+ // Normalize legacy/imported move records before rendering the full trainer profile.
+ const profileMoveList=value=>{
+  if(Array.isArray(value))return value;
+  if(typeof value==='string')return value.trim()?[value.trim()]:[];
+  if(value&&typeof value==='object')return [value];
+  return [];
+ };
  renderNpcPokemon=function(npc){
   const sourceParty=Array.isArray(npc.source?.trainerParty)?npc.source.trainerParty:[];
   const useSourceParty=sourceParty.length>0&&!npc.teamUserEdited;
-  const party=(useSourceParty?sourceParty.map((p,i)=>({name:p.species,level:p.level,heldItem:p.heldItem||'',moves:p.moves?.length?p.moves:npc.teamMoves?.[i]||[]})):(npc.team||[]).map((name,i)=>({name,level:npc.teamLevels?.[i]||5,heldItem:npc.teamPokemon?.[i]?.heldItem||'',moves:npc.teamMoves?.[i]||[]}))).slice(0,6);
+  const team=Array.isArray(npc.team)?npc.team:[];
+  const party=(useSourceParty
+   ?sourceParty.map((member,i)=>({
+     name:member?.species||member?.name||'Unknown Pokémon',
+     level:member?.level,
+     heldItem:member?.heldItem||member?.item||'',
+     moves:profileMoveList(member?.moves?.length?member.moves:npc.teamMoves?.[i])
+    }))
+   :team.map((member,i)=>{
+     const pokemon=typeof member==='string'?{species:member}:(member||{});
+     return {
+      name:pokemon.species||pokemon.name||'Unknown Pokémon',
+      level:pokemon.level||npc.teamLevels?.[i]||5,
+      heldItem:pokemon.heldItem||npc.teamPokemon?.[i]?.heldItem||'',
+      moves:profileMoveList(pokemon.moves||npc.teamMoves?.[i])
+     };
+    })).filter(member=>member.name).slice(0,6);
   const cards=party.map((member,index)=>{
-   const species=speciesFor(member.name),name=species?.name||String(member.name||'Unknown'),record=npc.teamPokemon?.[index]||makeSimulatedPokemonData(npc.id,name,index,member.level||5),level=Number(member.level)||Number(record.level)||5,stats=species?calculateGen3Stats(species,level,record):{},labels={hp:'HP',attack:'ATK',defense:'DEF',specialAttack:'SP.ATK',specialDefense:'SP.DEF',speed:'SPE'},moves=(member.moves||[]).map(move=>typeof move==='string'?move:move?.name||'').filter(Boolean).slice(0,4),heldItem=member.heldItem||record.heldItem||'';
+   const species=speciesFor(member.name),name=species?.name||String(member.name||'Unknown');
+   const savedRecord=npc.teamPokemon?.[index],record=savedRecord&&typeof savedRecord==='object'?savedRecord:makeSimulatedPokemonData(npc.id,name,index,member.level||5);
+   const level=Number(member.level)||Number(record.level)||5,stats=species?calculateGen3Stats(species,level,record):{},labels={hp:'HP',attack:'ATK',defense:'DEF',specialAttack:'SP.ATK',specialDefense:'SP.DEF',speed:'SPE'};
+   const moves=profileMoveList(member.moves).map(move=>typeof move==='string'?move:move?.name||'').filter(Boolean).slice(0,4),heldItem=member.heldItem||record.heldItem||'';
+   const isFollowing=activeNpcFollowerIndex(npc)===index;
    const nature=GEN3_NATURES.find(value=>value.toLowerCase()===String(record.nature||'Hardy').toLowerCase())||'Hardy',natureEffect=natureEffectLabel(nature),natureTooltip=natureEffect||'Neutral nature — no stat changes',ability=pokemonAbilityFor(species,record),gender=genderFor(species,record),types=(species?.types||[]).map(type=>dexTypeLabel(type,'micro')).join('')||'<span>Type data unavailable</span>';
    const statHtml=GEN3_STAT_KEYS.map(key=>'<span><i>'+labels[key]+'</i><b>'+(stats[key]??'—')+'</b></span>').join('');
    const maxHp=Number(stats.hp)||0,storedHp=record.currentHp??record.currentHP??record.hp,currentHp=storedHp==null?maxHp:Math.max(0,Math.min(maxHp,Number(storedHp)||0)),hpPercent=maxHp?Math.round(currentHp/maxHp*100):0,hpTone=hpPercent>50?'healthy':hpPercent>20?'mid':'low',exp=pokemonExperienceProgress(species,record,level);
