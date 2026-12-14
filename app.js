@@ -948,11 +948,18 @@ async function navigate(view){
  if(view!=='people')hoveredPersonId=null;
  currentView=view;searchTerm='';setActiveNavigation();
  document.querySelector('#crumb-current').textContent=viewLabels[view];
- if(view==='pokemon'||view==='legendary'){
-  root.innerHTML='<div class="section-panel empty-state">Loading National Pokédex data…</div>';
+ const loadsNationalDexSprites=['pokemon','legendary','gym-leaders','elite-four'].includes(view);
+ if(loadsNationalDexSprites){
+  const isLeaguePage=view==='gym-leaders'||view==='elite-four';
+  root.innerHTML='<div class="section-panel empty-state">'+(isLeaguePage?'Loading HeartGold Pokémon sprite data…':'Loading National Pokédex data…')+'</div>';
   try{await ensureNationalDex()}catch(error){
-   if(request===navigationRequestId&&currentView===view){root.innerHTML='<div class="section-panel empty-state">The Pokédex data could not be loaded. Check your connection and reopen this section.</div>';toast(error.message||'Pokédex data could not be loaded.');}
-   return;
+   if(request!==navigationRequestId||currentView!==view)return;
+   if(!isLeaguePage){
+    root.innerHTML='<div class="section-panel empty-state">The Pokédex data could not be loaded. Check your connection and reopen this section.</div>';
+    toast(error.message||'Pokédex data could not be loaded.');
+    return;
+   }
+   console.warn('HeartGold Pokémon sprites could not be loaded for the league page; keeping the league data visible.',error);
   }
   if(request!==navigationRequestId||currentView!==view)return;
  }
