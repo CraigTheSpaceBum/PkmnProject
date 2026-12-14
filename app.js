@@ -274,7 +274,7 @@ const face = (npc, className='portrait') => {
 };
 const speciesFor = name => catalog?.species.find(s => speciesKey(s.name) === speciesKey(name));
 const pokemonSpriteMarkup = (sprite, name, className='pokemon-thumb') => sprite
- ? `<span class="${className} pokemon-sprite-sheet" role="img" aria-label="${esc(name||'Pokémon')}" style="--pokemon-sprite:url('${esc(sprite)}')"></span>`
+ ? `<span class="${className} pokemon-sprite-frame" role="img" aria-label="${esc(name||'Pokémon')}"><img src="${esc(sprite)}" alt="" loading="lazy" onload="this.classList.toggle('is-spritesheet',this.naturalWidth>this.naturalHeight*1.35)" onerror="this.remove();this.parentNode.classList.add('is-missing')"></span>`
  : `<span class="team-orb">${esc(String(name||'?').slice(0,1))}</span>`;
 const POKEAPI_SPRITE_ROOT = 'https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon';
 
@@ -518,6 +518,17 @@ function gen3ValueSummary(values){const labels={hp:'HP',attack:'Atk',defense:'De
 
 
 const hoennBadges = ['Stone','Knuckle','Dynamo','Heat','Balance','Feather','Mind','Rain'];
+const JOHTO_BADGE_SPRITES=Object.freeze({
+ zephyr:'https://archives.bulbagarden.net/media/upload/3/3a/HGSS_Zephyr_Badge.png',
+ hive:'https://archives.bulbagarden.net/media/upload/2/27/HGSS_Hive_Badge.png',
+ plain:'https://archives.bulbagarden.net/media/upload/4/4c/HGSS_Plain_Badge.png',
+ fog:'https://archives.bulbagarden.net/media/upload/8/8b/HGSS_Fog_Badge.png',
+ storm:'https://archives.bulbagarden.net/media/upload/d/d6/HGSS_Storm_Badge.png',
+ mineral:'https://archives.bulbagarden.net/media/upload/6/6b/HGSS_Mineral_Badge.png',
+ glacier:'https://archives.bulbagarden.net/media/upload/2/20/HGSS_Glacier_Badge.png',
+ rising:'https://archives.bulbagarden.net/media/upload/6/69/HGSS_Rising_Badge.png'
+});
+window.PALLET_JOHTO_BADGE_SPRITES=JOHTO_BADGE_SPRITES;
 const FRONTIER_SYMBOLS=[
  {name:'Tower Symbol',key:'tower',icon:'♜',facility:'Battle Tower'},
  {name:'Dome Symbol',key:'dome',icon:'⬡',facility:'Battle Dome'},
@@ -2099,8 +2110,12 @@ function frontierBadgeRowHTML(earned=[]){
 }
 
 function regionalLeagueBadgeRowHTML(region,earned=[]){
- const have=awardSet(earned),entries=OTHER_REGION_GYM_BADGES.filter(entry=>entry.region===region);
- return '<div class="badge-row regional-league-badge-row">'+entries.map(entry=>{const has=have.has(normalizeAwardName(entry.badge));return '<span class="badge-display-item" title="'+esc(entry.badge)+' Badge · '+(has?'earned':'not earned')+'"><i class="regional-badge-art '+(has?'earned':'unearned')+'">'+esc(entry.badge.slice(0,2).toUpperCase())+'</i><small>'+esc(entry.badge)+'</small></span>'}).join('')+'</div>';
+ const regionKey=String(region||'').toLowerCase(),have=awardSet(earned),entries=OTHER_REGION_GYM_BADGES.filter(entry=>String(entry.region||'').toLowerCase()===regionKey);
+ return '<div class="badge-row regional-league-badge-row">'+entries.map(entry=>{
+  const has=have.has(normalizeAwardName(entry.badge)),sprite=regionKey==='johto'?JOHTO_BADGE_SPRITES[normalizeAwardName(entry.badge)]:'';
+  const art=sprite?'<img src="'+esc(sprite)+'" alt="" loading="lazy">':esc(entry.badge.slice(0,2).toUpperCase());
+  return '<span class="badge-display-item" title="'+esc(entry.badge)+' Badge · '+(has?'earned':'not earned')+'"><i class="regional-badge-art '+(sprite?'johto-badge-art ':'')+(has?'earned':'unearned')+'">'+art+'</i><small>'+esc(entry.badge)+'</small></span>';
+ }).join('')+'</div>';
 }
 
 function renderInspector(n){
