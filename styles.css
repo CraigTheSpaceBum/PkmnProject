@@ -2337,3 +2337,130 @@ body.map-experience-active .hoenn-stage-scroll{padding:0}
   object-position:left center!important;
   justify-self:start!important;
 }
+
+
+/* 2026-12-14: Johto league artwork and uncropped, full-width Pokémon party slots. */
+.pokemon-sprite-frame{
+ display:inline-grid;
+ place-items:center;
+ position:relative;
+ overflow:hidden;
+ width:100%;
+ height:100%;
+ flex:none;
+ background:transparent;
+}
+.pokemon-sprite-frame>img{
+ display:block;
+ width:100%;
+ height:100%;
+ max-width:100%;
+ object-fit:contain!important;
+ object-position:center!important;
+ image-rendering:pixelated;
+}
+.pokemon-sprite-frame>img.is-spritesheet{
+ width:200%!important;
+ max-width:none!important;
+ height:100%!important;
+ object-fit:fill!important;
+ object-position:left center!important;
+ justify-self:start!important;
+ align-self:stretch!important;
+}
+.pokemon-sprite-frame.is-missing{background:transparent}
+.pokemon-thumb.pokemon-sprite-frame{width:30px;height:30px}
+.pokemon-art .pokemon-sprite-frame{width:64px;height:64px}
+.team-entry-sprite.pokemon-sprite-frame{width:42px;height:42px}
+.npc-pc-sprite.pokemon-sprite-frame{width:64px;height:64px}
+.npc-pokemon-card .npc-party-art{width:104px!important;height:104px!important;overflow:hidden}
+.npc-pokemon-card .npc-party-sprite.pokemon-sprite-frame{width:100%!important;height:100%!important}
+.npc-party-art .pokemon-sprite-frame{width:100%;height:100%}
+.league-party-mini{
+ display:grid;
+ grid-template-columns:repeat(var(--party-count,6),minmax(0,1fr));
+ align-items:stretch;
+ gap:7px;
+ width:100%;
+ min-height:0;
+}
+.league-party-mini>span{
+ display:grid;
+ place-items:center;
+ box-sizing:border-box;
+ width:100%;
+ min-width:0;
+ height:66px;
+ padding:4px;
+ border-radius:9px;
+ background:#eff1e8;
+ border:1px solid #e5e9dc;
+ overflow:hidden;
+}
+.league-party-mini .league-party-pokemon-sprite{
+ display:inline-grid;
+ place-items:center;
+ width:100%;
+ height:100%;
+ min-width:0;
+}
+.league-party-mini .pokemon-sprite-frame>img{object-fit:contain!important}
+.league-badge-art.johto{background:transparent}
+.league-badge-art.johto img{
+ display:block;
+ width:36px;
+ height:36px;
+ object-fit:contain;
+ image-rendering:pixelated;
+}
+.league-trainer-art.johto-trainer-sheet{
+ position:relative;
+ align-items:flex-start;
+ justify-content:flex-start;
+}
+.league-trainer-art.johto-trainer-sheet>img.johto-trainer-sheet-image{
+ position:absolute;
+ top:0;
+ left:0;
+ width:100%;
+ height:300%;
+ max-width:none;
+ object-fit:fill;
+ object-position:top center;
+ image-rendering:pixelated;
+}
+.regional-league-badge-row .regional-badge-art.johto-badge-art{
+ display:grid;
+ place-items:center;
+ width:32px;
+ height:32px;
+ border:0;
+ border-radius:0;
+ clip-path:none;
+ background:transparent;
+ color:transparent;
+ opacity:1;
+ filter:none;
+}
+.regional-league-badge-row .regional-badge-art.johto-badge-art img{
+ display:block;
+ max-width:100%;
+ max-height:100%;
+ width:100%;
+ height:100%;
+ object-fit:contain;
+ image-rendering:pixelated;
+}
+.regional-league-badge-row .regional-badge-art.johto-badge-art.unearned img{
+ opacity:.28;
+ filter:grayscale(1);
+}
+.regional-league-badge-row .regional-badge-art.johto-badge-art.earned img{
+ opacity:1;
+ filter:none;
+}
+@media(max-width:560px){
+ .league-party-mini{gap:4px}
+ .league-party-mini>span{height:56px;padding:2px}
+ .npc-pokemon-card .npc-party-art{width:90px!important;height:90px!important}
+}
