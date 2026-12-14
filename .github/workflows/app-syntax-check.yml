@@ -51,7 +51,7 @@ jobs:
             assets/sprites/unova-badges/quake.glb \
             assets/sprites/unova-badges/jet.glb \
             assets/sprites/unova-badges/legend.glb \
-            assets/sprites/unova-badges/wave.glb \
+            assets/sprites/unova-badges/wave.glb
           do
             test -s "$asset"
           done
