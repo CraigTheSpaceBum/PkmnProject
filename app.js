@@ -265,7 +265,12 @@ function npcOverworldSprite(npc){
 const face = (npc, className='portrait') => {
  const avatar=npcOverworldSprite(npc),f=spriteFrame(avatar,npc)||[16,32,160,32],pose=npcSpritePose(npc,avatar);
  const emeraldSheet=String(npc?.game||npc?.source?.game||'').toLowerCase().includes('emerald')||avatar.startsWith('assets/sprites/emerald-people/')||avatar.startsWith('pokeemerald/');
- return `<span class="${className} sprite-portrait${emeraldSheet?' emerald-portrait':''}"><i class="sprite-frame" style="--sprite:url('${esc(avatar)}');--sheet-w:${f[2]/f[0]*100}%;aspect-ratio:${f[0]}/${f[1]};--idle-frame:${pose.idlePosition};--sprite-flip:${pose.flip}"></i></span>`;
+ // The People inspector has a fixed portrait stage. Fit each source frame into it
+ // using its real frame ratio (notably 32x32 FireRed bikers and small 16x16 NPCs).
+ const miniFrame=className==='people-mini-overworld-portrait'
+  ?`--portrait-frame-width:${Math.round(Math.min(112,208*f[0]/f[1]))}px;--portrait-frame-height:${Math.round(Math.min(208,112*f[1]/f[0]))}px;`
+  :'';
+ return `<span class="${className} sprite-portrait${emeraldSheet?' emerald-portrait':''}"><i class="sprite-frame" style="--sprite:url('${esc(avatar)}');--sheet-w:${f[2]/f[0]*100}%;${miniFrame}aspect-ratio:${f[0]}/${f[1]};--idle-frame:${pose.idlePosition};--sprite-flip:${pose.flip}"></i></span>`;
 };
 const speciesFor = name => catalog?.species.find(s => speciesKey(s.name) === speciesKey(name));
 const pokemonSpriteMarkup = (sprite, name, className='pokemon-thumb') => sprite
@@ -1855,13 +1860,25 @@ function actionFor(npc){const h=Math.floor(state.minute/60);if(h<6||h>=22)return
 function renderFeed(){return `<div class="panel feed-panel"><div class="panel-header"><div class="panel-title">World journal</div><div class="live-label"><span></span>LIVE FEED</div></div><div class="feed-list">${state.feed.slice(0,5).map(e=>`<div class="feed-item"><div class="feed-time">${formatClock(e.time)}</div><div class="feed-copy"><span class="feed-icon">${esc(e.icon||'·')}</span>${e.text}</div></div>`).join('')}</div></div>`}
 
 function peopleMiniPokemonSprite(name,record={}){
- const species=speciesFor(name)||speciesFor(String(name||'').replace(/^(?:alolan|galarian|hisuian|paldean)\s+/i,''));
- const dex=Number(species?.pokedex?.nationalDex||species?.dex),shiny=record?.shiny===true||record?.shiny===1||String(record?.shiny||'').toLowerCase()==='true';
- const sprite=dex>0?POKEAPI_SPRITE_ROOT+'/'+(shiny?'shiny/':'')+dex+'.png':String(species?.sprite||'');
- if(!sprite)return '<span class="people-mini-pokemon-fallback" role="img" aria-label="'+esc(name)+'" title="'+esc(name)+'">◒</span>';
- const fallback=String(species?.sprite||''),fallbackAttr=fallback&&fallback!==sprite?' data-fallback="'+esc(fallback)+'"':'';
- const onError="if(this.dataset.fallback){this.src=this.dataset.fallback;delete this.dataset.fallback}else{this.remove()}";
- return '<span class="people-mini-pokemon-sprite" role="img" aria-label="'+esc((shiny?'Shiny ':'')+name)+'" title="'+esc((shiny?'Shiny ':'')+name)+'"><img src="'+esc(sprite)+'" alt="" loading="lazy"'+fallbackAttr+' onerror="'+onError+'"></span>';
+ const label=String(name||'Unknown Pokémon').trim();
+ const baseName=label.replace(/^(?:alolan|galarian|hisuian|paldean)\s+/i,'').replace(/\s+(?:alolan|galarian|hisuian|paldean)$/i,'').trim();
+ const species=speciesFor(label)||speciesFor(baseName);
+ const dex=Number(species?.pokedex?.nationalDex||species?.dex);
+ const shiny=record?.shiny===true||record?.shiny===1||String(record?.shiny||'').toLowerCase()==='true';
+ const gender=String(record?.gender??record?.genderLabel??'').toLowerCase();
+ const female=gender==='female'||gender==='1';
+ const localNormal=String((female?species?.femaleSprite:'')||species?.sprite||'');
+ const normal=dex>0?POKEAPI_SPRITE_ROOT+'/'+dex+'.png':localNormal;
+ const shinySprite=dex>0?POKEAPI_SPRITE_ROOT+'/shiny/'+dex+'.png':localNormal;
+ const localShiny=dex>0?'assets/sprites/pokemon/shiny/'+String(dex).padStart(3,'0')+'.png':'';
+ const sprite=shiny?shinySprite:normal;
+ if(!sprite)return '<span class="people-mini-pokemon-fallback" role="img" aria-label="'+esc(label)+'" title="'+esc(label)+'">◒</span>';
+ const fallbacks=[...(shiny?[localShiny,normal]:[localNormal]),String(species?.sprite||'')]
+  .filter((value,index,list)=>value&&value!==sprite&&list.indexOf(value)===index);
+ const fallbackData=esc(JSON.stringify(fallbacks));
+ const onError="const list=JSON.parse(this.dataset.fallbacks||'[]');const next=list.shift();this.dataset.fallbacks=JSON.stringify(list);if(next){this.src=next;return}const holder=this.parentElement;if(holder)holder.textContent='◒';";
+ const onLoad="this.classList.toggle('is-spritesheet',this.naturalWidth>this.naturalHeight*1.35)";
+ return '<span class="people-mini-pokemon-sprite" role="img" aria-label="'+esc((shiny?'Shiny ':'')+label)+'" title="'+esc((shiny?'Shiny ':'')+label)+'"><img src="'+esc(sprite)+'" data-fallbacks="'+fallbackData+'" alt="" loading="lazy" onload="'+onLoad+'" onerror="'+onError+'"></span>';
 }
 function renderPeopleMiniProfile(n){
  if(!n)return '<div class="section-panel empty-state">Hover over a person or trainer to preview their profile.</div>';
@@ -1922,6 +1939,18 @@ function handlePeoplePointerOver(e){
  if(npc&&inspector)inspector.innerHTML=renderPeopleMiniProfile(npc);
 }
 function renderPeople(){
+ // People mini profiles can contain any National Dex species. Load the bundled
+ // HeartGold sprite manifest once, then refresh only the inspector (not the page)
+ // so the list scroll position and selected row are preserved.
+ if(!nationalDexReady){
+  ensureNationalDex().then(()=>{
+   if(currentView!=='people')return;
+   const inspector=root.querySelector('.person-inspector');
+   if(!inspector)return;
+   const currentRows=filteredPeople(),currentHover=currentRows.find(n=>String(n.id)===String(hoveredPersonId));
+   inspector.innerHTML=renderPeopleMiniProfile(currentHover||selectedNPC());
+  }).catch(error=>console.warn('National Dex sprites could not be loaded for the People inspector:',error));
+ }
  const rows=filteredPeople(),hovered=rows.find(n=>String(n.id)===String(hoveredPersonId)),selected=hovered||selectedNPC();
  const action='<div class="search-wrap"><input class="search-control" data-search placeholder="Find a resident, trainer, Pokémon or town…" value="'+esc(searchTerm)+'" /></div><select class="select-control" data-people-region aria-label="Filter current region">'+['All','Kanto','Hoenn'].map(x=>'<option '+(peopleRegion===x?'selected':'')+'>'+x+'</option>').join('')+'</select><select class="select-control" data-people-filter>'+['All','Working','Resting'].map(x=>'<option '+(peopleFilter===x?'selected':'')+'>'+x+'</option>').join('')+'</select><button class="btn btn-dark btn-sm" data-action="new-person">+ Add person</button>';
  const trainers=state.npcs.length,emerald=state.npcs.filter(n=>n.game==='emerald').length;
