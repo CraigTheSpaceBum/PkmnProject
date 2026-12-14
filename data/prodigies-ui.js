@@ -40,6 +40,18 @@
     {id:'kalos-taunie',name:'Taunie',region:'Kalos',role:'Legends rival · counterpart route',games:'Pokémon Legends: Z-A',location:'Hotel Z · Lumiose City',note:'The female playable counterpart; the rival role depends on the selected protagonist.'}
   ];
 
+  // Jessie and James are separate character profiles. Meowth is a single shared
+  // Pokémon, so it is included in only the currently assigned trainer's party.
+  const OTHER_TRAINERS = [
+    {id:'other-jessie',key:'jessie',name:'Jessie',region:'Other',role:'Team Rocket · Rocket Grunt',games:'Pokémon animated series · selected game appearances',location:'Travels with Team Rocket',portrait:'https://www.pasteboard.co/FvrDmIoqKAIj.png',pokemon:[{name:'Ekans',level:10}],note:'A Team Rocket member who travels with James and Meowth. Her Ekans is recorded here at Level 10.'},
+    {id:'other-james',key:'james',name:'James',region:'Other',role:'Team Rocket · Rocket Grunt',games:'Pokémon animated series · selected game appearances',location:'Travels with Team Rocket',portrait:'https://www.pasteboard.co/ilJ5Lg0pEhio.png',pokemon:[{name:'Koffing',level:10}],note:'A Team Rocket member who travels with Jessie and Meowth. His Koffing is recorded here at Level 10.'}
+  ];
+  const MEOWTH_OWNER_STORAGE_KEY = 'pallet-prodigies-meowth-owner-v1';
+  let meowthOwner = (() => {
+    try { return localStorage.getItem(MEOWTH_OWNER_STORAGE_KEY) === 'james' ? 'james' : 'jessie'; }
+    catch (_) { return 'jessie'; }
+  })();
+
   let selectedCategory = 'Rivals';
   let selectedRegion = 'All';
   const REGIONS = ['All','Kanto','Johto','Hoenn','Sinnoh','Unova','Kalos','Alola','Galar','Hisui','Paldea'];
@@ -173,15 +185,55 @@
       '<div class="prodigy-card-party"><small>POKÉMON PARTY</small><p>' + safe(party.length ? party.join(' · ') : (npc ? 'No party recorded in this Pallet save.' : 'Encounter-dependent teams; see profile notes.')) + '</p></div>' +
       '<div class="league-card-actions"><button class="btn btn-light btn-sm" data-prodigy-profile="' + safe(entry.id) + '">' + buttonLabel + '</button></div></article>';
   }
+  function otherCard(entry) {
+    const isMeowthOwner = meowthOwner === entry.key;
+    const currentOwner = OTHER_TRAINERS.find(trainer => trainer.key === meowthOwner) || OTHER_TRAINERS[0];
+    const party = entry.pokemon.map(member => member.name + ' · Lv. ' + member.level);
+    if (isMeowthOwner) party.push('Meowth · shared Pokémon');
+    const meowthControl = isMeowthOwner
+      ? '<span class="league-status">MEOWTH ASSIGNED TO ' + safe(entry.name.toUpperCase()) + '</span>'
+      : '<button type="button" class="btn btn-light btn-sm" data-prodigy-meowth-owner="' + safe(entry.key) + '">Assign Meowth to ' + safe(entry.name) + '</button>';
+    return '<article class="league-card prodigy-card">' +
+      '<div class="league-card-head">' + portraitMarkup(entry) +
+      '<div class="league-card-title"><div class="league-card-kicker">OTHER · ' + safe(entry.role) + '</div><h3>' + safe(entry.name) + '</h3><small>' + safe(entry.games) + '</small><span class="league-status">CHARACTER PROFILE</span></div></div>' +
+      '<div class="league-card-location"><span>⌖</span><div><small>KNOWN LOCATION</small><b>' + safe(entry.location) + '</b></div></div>' +
+      '<div class="prodigy-card-party"><small>POKÉMON PARTY</small><p>' + safe(party.join(' · ')) + '</p>' +
+      '<div class="prodigy-shared-meowth-control">' + meowthControl + '</div>' +
+      '<p class="prodigy-shared-meowth-note">' + (isMeowthOwner
+        ? 'Meowth is currently assigned to ' + safe(entry.name) + '.'
+        : 'Meowth is shared and is currently assigned to ' + safe(currentOwner.name) + '.') +
+      ' Only one trainer can use Meowth at a time.</p></div>' +
+      '<div class="league-card-actions"><button class="btn btn-light btn-sm" data-prodigy-profile-other="' + safe(entry.id) + '">View character profile ↗</button></div></article>';
+  }
+  function otherProfileModal(entry) {
+    const isMeowthOwner = meowthOwner === entry.key;
+    const currentOwner = OTHER_TRAINERS.find(trainer => trainer.key === meowthOwner) || OTHER_TRAINERS[0];
+    const party = entry.pokemon.map(member => member.name + ' · Level ' + member.level);
+    if (isMeowthOwner) party.push('Meowth · shared Pokémon');
+    const body = '<div class="prodigy-profile-hero">' + portraitMarkup(entry) +
+      '<div><div class="league-card-kicker">OTHER · TEAM ROCKET</div><h3>' + safe(entry.name) + '</h3><p>' + safe(entry.role) + '</p></div></div>' +
+      '<section class="prodigy-profile-section"><h4>Pokémon party</h4><p>' + safe(party.join(' · ')) + '</p></section>' +
+      '<section class="prodigy-profile-section"><h4>Shared Meowth</h4><p>' +
+      (isMeowthOwner ? 'Meowth is currently assigned to ' + safe(entry.name) + '.' : 'Meowth is currently assigned to ' + safe(currentOwner.name) + '.') +
+      ' Meowth can only be used by one trainer at a time. Change the assignment from the Other character cards.</p></section>' +
+      '<section class="prodigy-profile-section"><h4>Games & appearances</h4><p>' + safe(entry.games) + '</p></section>' +
+      '<section class="prodigy-profile-section"><h4>Profile notes</h4><p>' + safe(entry.note) + '</p></section>';
+    if (typeof openModal === 'function') openModal(entry.name,body,'<button class="btn btn-dark" data-close-modal>Done</button>','prodigy-profile-modal');
+  }
   function futureCategory(title,description) {
     return '<div class="section-panel empty-state prodigy-coming-soon"><strong>' + safe(title) + '</strong><p>' + safe(description) + '</p><small>The category is reserved in the Prodigies directory and will be populated separately.</small></div>';
   }
   function renderProdigiesPage() {
     const regionNames = REGIONS.filter(region => region === 'All' || RIVALS.some(rival => rival.region === region));
-    const visible = selectedRegion === 'All' ? RIVALS : RIVALS.filter(rival => rival.region === selectedRegion);
+    const visibleRivals = selectedRegion === 'All' ? RIVALS : RIVALS.filter(rival => rival.region === selectedRegion);
+    const categoryCounts = {
+      All: RIVALS.length + OTHER_TRAINERS.length,
+      Rivals: RIVALS.length,
+      Other: OTHER_TRAINERS.length
+    };
     const categoryTabs = ['All','Rivals','Team Boss Leaders','Other'].map(category =>
       '<button type="button" class="' + (selectedCategory === category ? 'active' : '') + '" data-prodigy-category="' + safe(category) + '">' + safe(category) +
-      (category === 'All' || category === 'Rivals' ? '<span>' + RIVALS.length + '</span>' : '') + '</button>'
+      (categoryCounts[category] !== undefined ? '<span>' + categoryCounts[category] + '</span>' : '') + '</button>'
     ).join('');
     const regionTabs = regionNames.map(region =>
       '<button type="button" class="' + (selectedRegion === region ? 'active' : '') + '" data-prodigy-region="' + safe(region) + '">' + safe(region) + '</button>'
@@ -189,27 +241,41 @@
     const counts = regionNames.filter(region => region !== 'All').map(region =>
       '<div><b>' + RIVALS.filter(rival => rival.region === region).length + '</b><span>' + safe(region.toUpperCase()) + '</span></div>'
     ).join('');
-    const summary = '<div class="league-overview-strip"><div><b>' + RIVALS.length + '</b><span>RIVAL PROFILES</span></div>' + counts + '</div>';
+    const summaryCount = selectedCategory === 'Other' ? OTHER_TRAINERS.length : selectedCategory === 'Rivals' ? RIVALS.length : RIVALS.length + OTHER_TRAINERS.length;
+    const summaryLabel = selectedCategory === 'Other' ? 'OTHER PROFILES' : selectedCategory === 'Rivals' ? 'RIVAL PROFILES' : 'POPULATED PROFILES';
+    const summary = '<div class="league-overview-strip"><div><b>' + summaryCount + '</b><span>' + summaryLabel + '</span></div>' +
+      (selectedCategory === 'Other' ? '' : counts) + '</div>';
     let content = '';
-    if (selectedCategory === 'All' || selectedCategory === 'Rivals') {
-      content = '<div class="league-grid prodigy-grid">' + visible.map(rivalCard).join('') + '</div>';
-      if (selectedCategory === 'All') content += '<p class="prodigy-source-note">All currently populated Prodigy profiles are shown here. Team Boss Leaders and Other will appear in their own tabs.</p>';
+    if (selectedCategory === 'All') {
+      content = '<div class="league-grid prodigy-grid">' + visibleRivals.map(rivalCard).join('') + OTHER_TRAINERS.map(otherCard).join('') + '</div>';
+      content += '<p class="prodigy-source-note">All populated rival and Other profiles are shown here. Team Boss Leaders will be added separately.</p>';
+    } else if (selectedCategory === 'Rivals') {
+      content = '<div class="league-grid prodigy-grid">' + visibleRivals.map(rivalCard).join('') + '</div>';
     } else if (selectedCategory === 'Team Boss Leaders') {
       content = futureCategory('Team Boss Leaders are next','This tab is reserved for the leaders of Team Rocket, Magma, Aqua, Galactic, Plasma, Flare, Skull, Aether, Yell, Star and other villainous groups.');
     } else {
-      content = futureCategory('Other notable trainers are next','This tab is reserved for champions, frontier brains, special challengers and other notable trainers who are not listed as rivals.');
+      content = '<div class="league-grid prodigy-grid">' + OTHER_TRAINERS.map(otherCard).join('') + '</div>';
     }
-    return header('PEOPLE','Prodigies','Rival trainers, story challengers and player counterparts from every main Pokémon region and Hisui.') +
+    return header('PEOPLE','Prodigies','Rival trainers, story challengers and other notable Pokémon characters from across the series.') +
       summary +
       '<div class="prodigy-category-tabs" role="group" aria-label="Prodigy category">' + categoryTabs + '</div>' +
       (selectedCategory === 'All' || selectedCategory === 'Rivals' ? '<div class="league-region-tabs prodigy-region-tabs" role="group" aria-label="Filter rivals by region">' + regionTabs + '</div>' : '') +
       content +
-      '<p class="league-source-note">Roster covers the named main-story rivals, DLC rivals and selectable player counterparts. Money and battle totals use Pallet save data only; game titles do not provide a single universal lifetime W/L/T or wallet total for every rival.</p>';
+      '<p class="league-source-note">Money and battle totals use Pallet save data only; unrecorded values are not inferred. Shared Pokémon are assigned to one trainer at a time.</p>';
   }
-
   window.renderProdigiesPage = renderProdigiesPage;
   const view = document.getElementById('view');
   if (view) view.addEventListener('click',event => {
+    const meowthAssignment = event.target.closest('[data-prodigy-meowth-owner]');
+    if (meowthAssignment) {
+      const nextOwner = meowthAssignment.dataset.prodigyMeowthOwner;
+      if (OTHER_TRAINERS.some(trainer => trainer.key === nextOwner)) {
+        meowthOwner = nextOwner;
+        try { localStorage.setItem(MEOWTH_OWNER_STORAGE_KEY,meowthOwner); } catch (_) {}
+        if (typeof render === 'function') render();
+      }
+      return;
+    }
     const category = event.target.closest('[data-prodigy-category]');
     if (category) {
       selectedCategory = category.dataset.prodigyCategory;
@@ -231,6 +297,11 @@
         if (npc && typeof openPersonProfile === 'function') openPersonProfile(npc.id);
         else profileModal(entry,null);
       }
+    }
+    const otherProfile = event.target.closest('[data-prodigy-profile-other]');
+    if (otherProfile) {
+      const entry = OTHER_TRAINERS.find(trainer => trainer.id === otherProfile.dataset.prodigyProfileOther);
+      if (entry) otherProfileModal(entry);
     }
   });
   const modalRoot = document.getElementById('modal-root');
