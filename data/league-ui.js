@@ -217,7 +217,7 @@ function renderLeagueCard(entry){
 }
 function leagueFilterTabs(gymPage=false){
  const regions=gymPage?['All','Kanto','Johto','Hoenn','Sinnoh','Unova','Battle Frontier']:['All','Indigo Plateau','Hoenn','Sinnoh','Unova'];
- return '<div class="league-region-tabs" role="group" aria-label="Filter league by region">'+regions.map(region=>'<button type="button" class="'+(leagueRegionFilter===region?'active':'')+'" data-action="league-region" data-region="'+region+'">'+(region==='Indigo Plateau'?'Elite 4':region)+'</button>').join('')+'</div>';
+ return '<div class="league-region-tabs" role="group" aria-label="Filter league by region">'+regions.map(region=>'<button type="button" class="'+(leagueRegionFilter===region?'active':'')+'" data-action="league-region" data-region="'+region+'">'+region+'</button>').join('')+'</div>';
 }
 function leagueSafeRecord(entry,renderer){
  try{return renderer(entry)}
@@ -258,7 +258,7 @@ function renderLeaguePageContent(kind){
  const total=frontierPage?data.battleFrontier.length:all.length;
  const heading=frontierPage?'The Battle Frontier':gymPage?'The Gym Leaders':'Elite 4';
  const description=frontierPage?'Seven Hoenn Frontier Brains, each defending a different facility and Symbol.':gymPage?'Browse the active title holders, their badges and teams across all five regions. A gym title can only change after an NPC has earned that badge and wins a title challenge.':'The Elite 4 page groups Lorelei, Bruno, Agatha and Karen, with Lance as Champion. Hoenn, Sinnoh and Unova retain their own Elite Four lineups.';
- const summary='<div class="league-overview-strip"><div><b>'+total+'</b><span>'+(frontierPage?'FRONTIER BRAINS':gymPage?'GYM LEADERS':'ELITE FOUR MEMBERS')+'</span></div>'+counts.map(c=>'<div><b>'+c.count+'</b><span>'+(c.region==='Indigo Plateau'?'ELITE 4':c.region.toUpperCase())+'</span></div>').join('')+'</div>';
+ const summary='<div class="league-overview-strip"><div><b>'+total+'</b><span>'+(frontierPage?'FRONTIER BRAINS':gymPage?'GYM LEADERS':'ELITE FOUR MEMBERS')+'</span></div>'+counts.map(c=>'<div><b>'+c.count+'</b><span>'+c.region.toUpperCase()+'</span></div>').join('')+'</div>';
  const cards=frontierPage?'<div class="league-frontier-grid">'+data.battleFrontier.map(entry=>leagueSafeRecord(entry,renderFrontierCard)).join('')+'</div>':filtered.length?'<div class="league-grid">'+filtered.map(entry=>leagueSafeRecord(entry,renderLeagueCard)).join('')+'</div>':'<div class="section-panel empty-state">No entries are listed for this region yet.</div>';
  let extras='';
  if(!gymPage){
@@ -353,7 +353,7 @@ function runLeagueTitleChallenge(entry,challengerId){
 }
 function handleLeagueClick(action,btn){
  if(action==='league-region'){
-  leagueRegionFilter=['All','Kanto','Johto','Hoenn','Sinnoh','Unova','Battle Frontier'].includes(btn.dataset.region)?btn.dataset.region:'All';render();return;
+  leagueRegionFilter=['All','Kanto','Johto','Indigo Plateau','Hoenn','Sinnoh','Unova','Battle Frontier'].includes(btn.dataset.region)?btn.dataset.region:'All';render();return;
  }
  const entry=leagueFindEntry(btn.dataset.entryId||'');if(!entry)return;
  if(action==='league-profile'){
