@@ -3077,6 +3077,7 @@ function handleClick(e){
  const btn=e.target.closest('[data-action],[data-view]');if(!btn)return;
  if(btn.dataset.view){navigate(btn.dataset.view);return}
  const action=btn.dataset.action;
+ if(action&&action.startsWith('league-')){handleLeagueClick(action,btn);return}
  if(action==='legendary-filter'){legendaryFilter=['All','Legendary','Mythical'].includes(btn.dataset.filter)?btn.dataset.filter:'All';render();return}
  if(action==='legendary-detail'){openLegendaryProfile(Number(btn.dataset.dex));return}
  if(action==='open-legendary-map'){const mapName=btn.dataset.map;if(mapName){closeModal();openMapScene(mapName)}return}
