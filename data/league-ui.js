@@ -192,6 +192,16 @@ function renderLeagueChallenge(entry,ownerNpc){
  if(!eligible.length)return '<div class="league-challenge locked"><span>🔒 No eligible challenger yet</span><small>An NPC must earn the '+esc(entry.badge)+' Badge before requesting this title.</small></div>';
  return '<div class="league-challenge"><label>Badge holders eligible to challenge</label><div class="league-challenge-controls"><select class="select-control" data-league-challenger="'+esc(entry.id)+'"><option value="">Choose challenger…</option>'+eligible.map(npc=>'<option value="'+esc(npc.id)+'">'+esc(npc.name)+' · '+leaguePartyFor(entry,npc).length+' Pokémon</option>').join('')+'</select><button class="btn btn-dark btn-sm" data-action="league-challenge" data-entry-id="'+esc(entry.id)+'">Challenge title</button></div><small class="league-challenge-hint">The title bout is simulated using party levels, team size and trainer skill; it is not a turn-by-turn battle.</small></div>';
 }
+function leagueRecordRegions(entry){
+ return Array.isArray(entry?.regions)?entry.regions:(entry?.region?[entry.region]:[]);
+}
+function leagueIsIndigoPlateau(entry){
+ const regions=leagueRecordRegions(entry);
+ return regions.includes('Kanto')&&regions.includes('Johto')&&(entry?.city==='Indigo Plateau'||entry?.location==='Indigo Plateau');
+}
+function leagueDisplayRegion(entry){
+ return leagueIsIndigoPlateau(entry)?'Indigo Plateau':(entry?.region||leagueRecordRegions(entry).join(' / ')||'Regional league');
+}
 function renderLeagueCard(entry){
  const owner=leagueOwner(entry),npc=owner.npc,party=leaguePartyFor(entry,npc),ownerName=npc?.name||entry.name;
  const source=npc?(npc.source?.game||npc.game||'Living World NPC'):entry.source||'Game source';
@@ -199,14 +209,14 @@ function renderLeagueCard(entry){
  const badge=entry.badge?leagueBadgeMarkup(entry):'<span class="league-badge-art custom">E4</span>';
  const challenge=entry.badge?renderLeagueChallenge(entry,npc):'';
  const status=owner.changed?'<span class="league-status changed">TITLE CHANGED</span>':'<span class="league-status">CURRENT HOLDER</span>';
- return '<article class="league-card"><div class="league-card-head">'+leaguePortrait(entry,npc)+'<div class="league-card-title"><div class="league-card-kicker">'+esc(entry.region||entry.regions?.join(' / ')||'Hoenn')+' · '+esc(entry.type||'League')+'</div><h3>'+esc(ownerName)+'</h3><small>'+(entry.role||'Gym Leader')+' · '+esc(source)+'</small>'+status+'</div></div>'+
+ return '<article class="league-card"><div class="league-card-head">'+leaguePortrait(entry,npc)+'<div class="league-card-title"><div class="league-card-kicker">'+esc(leagueDisplayRegion(entry))+' · '+esc(entry.type||'League')+'</div><h3>'+esc(ownerName)+'</h3><small>'+(entry.role||'Gym Leader')+' · '+esc(source)+'</small>'+status+'</div></div>'+
   '<div class="league-card-award">'+badge+'<span><small>'+(entry.badge?'GYM BADGE':'LEAGUE ROLE')+'</small><b>'+esc(entry.badge||entry.role||'Elite Four')+'</b></span></div>'+
   '<div class="league-card-party"><div class="league-card-section-title">POKÉMON PARTY <span>'+party.length+'/6</span></div>'+leaguePartySummary(party)+'<small class="league-party-stats">'+esc(leagueStats(party))+'</small></div>'+
   '<div class="league-card-location"><span>⌖</span><div><small>LOCATION</small><b>'+esc(location)+'</b></div><button class="btn btn-light btn-sm" data-action="league-locate" data-entry-id="'+esc(entry.id)+'">Go to location ↗</button></div>'+
   '<div class="league-card-actions"><button class="btn btn-light btn-sm" data-action="league-profile" data-entry-id="'+esc(entry.id)+'" data-person-id="'+esc(npc?.id||'')+'">'+(npc?'Full trainer profile ↗':'Team dossier ↗')+'</button></div>'+challenge+'</article>';
 }
 function leagueFilterTabs(gymPage=false){
- const regions=['All','Kanto','Johto','Hoenn','Sinnoh','Unova',...(gymPage?['Battle Frontier']:[])];
+ const regions=gymPage?['All','Kanto','Johto','Hoenn','Sinnoh','Unova','Battle Frontier']:['All','Indigo Plateau','Hoenn','Sinnoh','Unova'];
  return '<div class="league-region-tabs" role="group" aria-label="Filter league by region">'+regions.map(region=>'<button type="button" class="'+(leagueRegionFilter===region?'active':'')+'" data-action="league-region" data-region="'+region+'">'+region+'</button>').join('')+'</div>';
 }
 function leagueSafeRecord(entry,renderer){
@@ -223,29 +233,37 @@ function renderLeaguePage(kind){
  try{return renderLeaguePageContent(kind)}
  catch(error){
   console.error('Regional league page failed to render.',kind,error);
-  const title=kind==='gyms'?'The Gym Leaders':'The Elite Four';
+  const title=kind==='gyms'?'The Gym Leaders':'Indigo Plateau';
   return header('REGIONAL LEAGUES',title,'The league view encountered a problem. Your world data has not been changed.')+
    '<div class="section-panel empty-state" role="alert"><strong>Unable to display this league page.</strong><p>Return to another section and try again. The issue has been isolated to the league view.</p></div>';
  }
 }
 function renderLeaguePageContent(kind){
  const data=leagueDirectory(),gymPage=kind==='gyms';
- if(!gymPage&&leagueRegionFilter==='Battle Frontier')leagueRegionFilter='All';
+ const validFilters=gymPage?['All','Kanto','Johto','Hoenn','Sinnoh','Unova','Battle Frontier']:['All','Indigo Plateau','Hoenn','Sinnoh','Unova'];
+ if(!validFilters.includes(leagueRegionFilter))leagueRegionFilter='All';
  const frontierPage=gymPage&&leagueRegionFilter==='Battle Frontier';
  const all=gymPage?data.gymLeaders:data.eliteFour;
- const filtered=frontierPage?[]:all.filter(entry=>leagueRegionFilter==='All'?(gymPage||entry.regions?.length||entry.region):entry.region===leagueRegionFilter||(entry.regions||[]).includes(leagueRegionFilter));
- const regionNames=['Kanto','Johto','Hoenn','Sinnoh','Unova'];
- const counts=regionNames.map(region=>({region,count:all.filter(e=>e.region===region||(e.regions||[]).includes(region)).length}));
+ const filtered=frontierPage?[]:all.filter(entry=>{
+  if(leagueRegionFilter==='All')return gymPage||entry.regions?.length||entry.region;
+  if(!gymPage&&leagueRegionFilter==='Indigo Plateau')return leagueIsIndigoPlateau(entry);
+  return entry.region===leagueRegionFilter||(entry.regions||[]).includes(leagueRegionFilter);
+ });
+ const regionNames=gymPage?['Kanto','Johto','Hoenn','Sinnoh','Unova']:['Indigo Plateau','Hoenn','Sinnoh','Unova'];
+ const counts=regionNames.map(region=>({
+  region,
+  count:region==='Indigo Plateau'?all.filter(leagueIsIndigoPlateau).length:all.filter(e=>e.region===region||(e.regions||[]).includes(region)).length
+ }));
  if(gymPage)counts.push({region:'Battle Frontier',count:data.battleFrontier.length});
  const total=frontierPage?data.battleFrontier.length:all.length;
- const heading=frontierPage?'The Battle Frontier':gymPage?'The Gym Leaders':'The Elite Four';
- const description=frontierPage?'Seven Hoenn Frontier Brains, each defending a different facility and Symbol.':gymPage?'Browse the active title holders, their badges and teams across all five regions. A gym title can only change after an NPC has earned that badge and wins a title challenge.':'Regional Elite Four lineups, champion records and signature teams. Johto uses the HeartGold Elite Four roster; Kanto retains its FireRed roster.';
+ const heading=frontierPage?'The Battle Frontier':gymPage?'The Gym Leaders':'Indigo Plateau';
+ const description=frontierPage?'Seven Hoenn Frontier Brains, each defending a different facility and Symbol.':gymPage?'Browse the active title holders, their badges and teams across all five regions. A gym title can only change after an NPC has earned that badge and wins a title challenge.':'Indigo Plateau brings together Lorelei, Bruno, Agatha and Karen, with Lance as Champion. Hoenn, Sinnoh and Unova retain their own Elite Four lineups.';
  const summary='<div class="league-overview-strip"><div><b>'+total+'</b><span>'+(frontierPage?'FRONTIER BRAINS':gymPage?'GYM LEADERS':'ELITE FOUR MEMBERS')+'</span></div>'+counts.map(c=>'<div><b>'+c.count+'</b><span>'+c.region.toUpperCase()+'</span></div>').join('')+'</div>';
  const cards=frontierPage?'<div class="league-frontier-grid">'+data.battleFrontier.map(entry=>leagueSafeRecord(entry,renderFrontierCard)).join('')+'</div>':filtered.length?'<div class="league-grid">'+filtered.map(entry=>leagueSafeRecord(entry,renderLeagueCard)).join('')+'</div>':'<div class="section-panel empty-state">No entries are listed for this region yet.</div>';
  let extras='';
  if(!gymPage){
-  const champions=data.champions.filter(c=>leagueRegionFilter==='All'||c.regions.includes(leagueRegionFilter));
-  extras='<section class="league-extras"><div class="league-section-heading"><div><div class="eyebrow">REGIONAL TITLE HOLDERS</div><h2>Champions</h2><p>The champion is listed separately from the Elite Four. The Johto champion is Lance.</p></div><span class="league-section-count">'+champions.length+' CHAMPIONS</span></div><div class="league-grid">'+champions.map(entry=>leagueSafeRecord(entry,renderLeagueChampionCard)).join('')+'</div></section>';
+  const champions=data.champions.filter(c=>leagueRegionFilter==='All'||(leagueRegionFilter==='Indigo Plateau'?leagueIsIndigoPlateau(c):c.regions.includes(leagueRegionFilter)));
+  extras='<section class="league-extras"><div class="league-section-heading"><div><div class="eyebrow">REGIONAL TITLE HOLDERS</div><h2>Champions</h2><p>Lance is the Champion of the Kanto–Johto Indigo Plateau.</p></div><span class="league-section-count">'+champions.length+' CHAMPIONS</span></div><div class="league-grid">'+champions.map(entry=>leagueSafeRecord(entry,renderLeagueChampionCard)).join('')+'</div></section>';
  }
  return header('REGIONAL LEAGUES',heading,description)+summary+leagueFilterTabs(gymPage)+cards+extras+'<p class="league-source-note">Reference parties use the bundled FireRed, Emerald, HeartGold, Platinum and Black 2 decomp data where available. Kanto and Hoenn title holders link to their living NPC profiles; title changes are saved with this world.</p>';
 }
