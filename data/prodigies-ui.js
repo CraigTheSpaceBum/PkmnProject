@@ -43,8 +43,8 @@
   // Jessie and James are separate character profiles. Meowth is a single shared
   // Pokémon, so it is included in only the currently assigned trainer's party.
   const OTHER_TRAINERS = [
-    {id:'other-jessie',key:'jessie',name:'Jessie',region:'Other',role:'Team Rocket · Rocket Grunt',games:'Pokémon animated series · selected game appearances',location:'Travels with Team Rocket',portrait:'https://www.pasteboard.co/FvrDmIoqKAIj.png',pokemon:[{name:'Ekans',level:10}],note:'A Team Rocket member who travels with James and Meowth. Her Ekans is recorded here at Level 10.'},
-    {id:'other-james',key:'james',name:'James',region:'Other',role:'Team Rocket · Rocket Grunt',games:'Pokémon animated series · selected game appearances',location:'Travels with Team Rocket',portrait:'https://www.pasteboard.co/ilJ5Lg0pEhio.png',pokemon:[{name:'Koffing',level:10}],note:'A Team Rocket member who travels with Jessie and Meowth. His Koffing is recorded here at Level 10.'}
+    {id:'other-jessie',key:'jessie',name:'Jessie',region:'Other',role:'Team Rocket · Rocket Grunt',games:'Pokémon animated series · selected game appearances',location:'Travels with Team Rocket',portrait:'assets/sprites/prodigies/jessie.png',pokemon:[{name:'Ekans',level:10}],note:'A Team Rocket member who travels with James and Meowth. Her Ekans is recorded here at Level 10.'},
+    {id:'other-james',key:'james',name:'James',region:'Other',role:'Team Rocket · Rocket Grunt',games:'Pokémon animated series · selected game appearances',location:'Travels with Team Rocket',portrait:'assets/sprites/prodigies/james.png',pokemon:[{name:'Koffing',level:10}],note:'A Team Rocket member who travels with Jessie and Meowth. His Koffing is recorded here at Level 10.'}
   ];
   const MEOWTH_OWNER_STORAGE_KEY = 'pallet-prodigies-meowth-owner-v1';
   let meowthOwner = (() => {

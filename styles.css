@@ -2571,3 +2571,46 @@ body.map-experience-active .hoenn-stage-scroll{padding:0}
  .prodigy-profile-facts{grid-template-columns:repeat(2,minmax(0,1fr))}
  .prodigy-record-head{align-items:flex-start;flex-direction:column;gap:3px}
 }
+
+
+/* Custom alpha-channel trainer portraits: fit them like the existing trainer art
+   without changing the original animated overworld sprite sheets. */
+.custom-trainer-portrait{
+ background:transparent!important;
+ overflow:hidden;
+}
+.custom-trainer-portrait img{
+ display:block!important;
+ width:100%!important;
+ height:100%!important;
+ max-width:100%!important;
+ max-height:100%!important;
+ object-fit:contain!important;
+ object-position:center!important;
+ image-rendering:auto!important;
+ background:transparent!important;
+}
+.people-mini-overworld-portrait.custom-trainer-portrait{
+ width:208px!important;
+ height:208px!important;
+ display:grid!important;
+ place-items:center!important;
+}
+.people-mini-overworld-portrait.custom-trainer-portrait img{
+ width:100%!important;
+ height:100%!important;
+}
+.people-list .mini-portrait.custom-trainer-portrait{
+ width:31px!important;
+ height:31px!important;
+ background:transparent!important;
+}
+.town-resident-row .mini-portrait.custom-trainer-portrait{
+ width:34px!important;
+ height:38px!important;
+}
+.npc-profile-portrait.custom-trainer-portrait{
+ width:58px!important;
+ height:72px!important;
+ background:transparent!important;
+}
