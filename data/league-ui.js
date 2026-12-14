@@ -189,7 +189,7 @@ function renderLeaguePageContent(kind){
  let extras='';
  if(!gymPage){
   const champions=data.champions.filter(c=>leagueRegionFilter==='All'||c.regions.includes(leagueRegionFilter));
-  extras='<section class="league-extras"><div class="league-section-heading"><div><div class="eyebrow">REGIONAL TITLE HOLDERS</div><h2>Champions</h2><p>The champion is listed separately from the Elite Four. Johto's champion is Lance.</p></div><span class="league-section-count">'+champions.length+' CHAMPIONS</span></div><div class="league-grid">'+champions.map(entry=>leagueSafeRecord(entry,renderLeagueChampionCard)).join('')+'</div></section>';
+  extras='<section class="league-extras"><div class="league-section-heading"><div><div class="eyebrow">REGIONAL TITLE HOLDERS</div><h2>Champions</h2><p>The champion is listed separately from the Elite Four. The Johto champion is Lance.</p></div><span class="league-section-count">'+champions.length+' CHAMPIONS</span></div><div class="league-grid">'+champions.map(entry=>leagueSafeRecord(entry,renderLeagueChampionCard)).join('')+'</div></section>';
  }
  return header('REGIONAL LEAGUES',heading,description)+summary+leagueFilterTabs(gymPage)+cards+extras+'<p class="league-source-note">Reference parties use the bundled FireRed, Emerald, HeartGold, Platinum and Black 2 decomp data where available. Kanto and Hoenn title holders link to their living NPC profiles; title changes are saved with this world.</p>';
 }
