@@ -518,6 +518,7 @@ function gen3ValueSummary(values){const labels={hp:'HP',attack:'Atk',defense:'De
 
 
 const hoennBadges = ['Stone','Knuckle','Dynamo','Heat','Balance','Feather','Mind','Rain'];
+const sinnohBadges = ['Coal','Forest','Cobble','Fen','Relic','Mine','Icicle','Beacon'];
 const JOHTO_BADGE_SPRITES=Object.freeze({
  zephyr:'https://archives.bulbagarden.net/media/upload/3/3a/HGSS_Zephyr_Badge.png',
  hive:'https://archives.bulbagarden.net/media/upload/2/27/HGSS_Hive_Badge.png',
@@ -1916,7 +1917,10 @@ function renderPeopleMiniProfile(n){
  const awards=[
   ['KANTO BADGES',badgeRowHTML(earnedAwards)],
   ['HOENN BADGES',hoennBadgeRowHTML(earnedAwards)],
-  ['BATTLE FRONTIER',frontierBadgeRowHTML(earnedAwards)]
+  ['BATTLE FRONTIER',frontierBadgeRowHTML(earnedAwards)],
+  ['JOHTO BADGES',regionalLeagueBadgeRowHTML('Johto',earnedAwards)],
+  ['SINNOH BADGES',regionalLeagueBadgeRowHTML('Sinnoh',earnedAwards)],
+  ['UNOVA BADGES',regionalLeagueBadgeRowHTML('Unova',earnedAwards)]
  ].map(([label,html])=>'<div class="people-mini-award"><b>'+label+'</b>'+html+'</div>').join('');
  const wellness=[['ENERGY',stats.energy],['MOOD',stats.mood],['SOCIAL',stats.social],['SKILL',stats.skill]].map(([label,value])=>{
   const score=Math.max(0,Math.min(100,Number(value)||0));
@@ -2119,9 +2123,11 @@ function frontierBadgeRowHTML(earned=[]){
 function regionalLeagueBadgeRowHTML(region,earned=[]){
  const regionKey=String(region||'').toLowerCase(),have=awardSet(earned),entries=OTHER_REGION_GYM_BADGES.filter(entry=>String(entry.region||'').toLowerCase()===regionKey);
  return '<div class="badge-row regional-league-badge-row">'+entries.map(entry=>{
-  const has=have.has(normalizeAwardName(entry.badge)),sprite=regionKey==='johto'?JOHTO_BADGE_SPRITES[normalizeAwardName(entry.badge)]:'';
-  const art=sprite?'<img src="'+esc(sprite)+'" alt="" loading="lazy">':esc(entry.badge.slice(0,2).toUpperCase());
-  return '<span class="badge-display-item" title="'+esc(entry.badge)+' Badge · '+(has?'earned':'not earned')+'"><i class="regional-badge-art '+(sprite?'johto-badge-art ':'')+(has?'earned':'unearned')+'">'+art+'</i><small>'+esc(entry.badge)+'</small></span>';
+  const has=have.has(normalizeAwardName(entry.badge)),sinnohIndex=regionKey==='sinnoh'?sinnohBadges.findIndex(name=>normalizeAwardName(name)===normalizeAwardName(entry.badge)):-1,sprite=regionKey==='johto'?JOHTO_BADGE_SPRITES[normalizeAwardName(entry.badge)]:'';
+  const art=sprite?'<img src="'+esc(sprite)+'" alt="" loading="lazy">':sinnohIndex>=0?'':esc(entry.badge.slice(0,2).toUpperCase());
+  const classes='regional-badge-art '+(sprite?'johto-badge-art ':'')+(sinnohIndex>=0?'sinnoh-badge-art ':'')+(has?'earned':'unearned');
+  const style=sinnohIndex>=0?' style="--badge-index:'+sinnohIndex+'"':'';
+  return '<span class="badge-display-item" title="'+esc(entry.badge)+' Badge · '+(has?'earned':'not earned')+'"><i class="'+classes+'"'+style+'>'+art+'</i><small>'+esc(entry.badge)+'</small></span>';
  }).join('')+'</div>';
 }
 

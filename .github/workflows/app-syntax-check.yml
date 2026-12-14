@@ -3,7 +3,9 @@ name: App JavaScript syntax check
 on:
   push:
     branches:
+      - main
       - fix/restore-app-after-hoenn-encounters
+      - fix/sinnoh-badges-pages-deployment
   pull_request:
     branches:
       - main
@@ -19,5 +21,11 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Check app.js syntax
-        run: node --check app.js
+      - name: Check application JavaScript syntax
+        run: |
+          node --check app.js
+          node --check profile-enhancements.js
+          node --check data/league-directory.js
+          node --check data/league-ui.js
+      - name: Verify published Sinnoh badge asset exists
+        run: test -s assets/sprites/sinnoh-badges.png
