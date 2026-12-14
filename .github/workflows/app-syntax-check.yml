@@ -27,7 +27,6 @@ jobs:
           node --check profile-enhancements.js
           node --check data/league-directory.js
           node --check data/league-ui.js
-          node --check data/league-ui.js
       - name: Verify published Sinnoh badge asset exists
         run: test -s assets/sprites/sinnoh-badges.png
       - name: Verify published Unova battle sprites and badge models exist
