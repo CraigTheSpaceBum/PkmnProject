@@ -11,13 +11,37 @@ function leagueNpcRegion(npc){
 function leagueFindNpc(entry){
  const names=(entry.liveNames||[entry.name]).map(leagueNormName);
  const region=String(entry.region||entry.regions?.[0]||'').toLowerCase();
- return state.npcs.find(npc=>{
+ const candidates=state.npcs.filter(npc=>{
   if(!names.includes(leagueNormName(String(npc.name||'').split(' · ')[0])))return false;
   const npcRegion=leagueNpcRegion(npc);
   return region==='hoenn'?npcRegion==='hoenn':region==='kanto'||region==='johto'?npcRegion!=='hoenn':true;
- })||null;
-}
-function leagueOwner(entry){
+ });
+ const contextOf=npc=>{
+  const source=npc.source||{};
+  return [npc.id,npc.currentLocation,npc.home,npc.currentMap,source.map,source.mapId,source.region].join(' ').toLowerCase();
+ };
+ const score=npc=>{
+  const occupation=String(npc.occupation||'').toLowerCase(),context=contextOf(npc);
+  let value=0;
+  if(entry.badge){
+   if(occupation.includes('gym leader'))value+=80;
+   if(leagueNormName(npc.currentLocation)===leagueNormName(entry.city))value+=25;
+   if(context.includes(leagueNormName(entry.city)))value+=18;
+   if(context.includes('gym'))value+=12;
+  }else if(entry.role==='Elite Four'){
+   if(occupation.includes('elite four'))value+=80;
+   if(leagueNormName(npc.currentLocation).includes('pokemonleague'))value+=35;
+   if(context.includes('pokemon_league')||context.includes('pokemonleague'))value+=18;
+  }else if(String(entry.id||'').startsWith('champion-')){
+   if(occupation.includes('champion'))value+=85;
+   if(context.includes('champions_room'))value+=100;
+   if(leagueNormName(npc.currentLocation)==='pokemonleague')value+=35;
+   if(context.includes('indigo_plateau'))value+=15;
+  }
+  return value;
+ };
+ return candidates.sort((a,b)=>score(b)-score(a))[0]||null;
+}function leagueOwner(entry){
  const override=state.gymTitleOverrides?.[entry.id];
  if(override){
   const npc=state.npcs.find(person=>String(person.id)===String(override));
