@@ -2302,7 +2302,7 @@ function returnHoennWarp(){
 }
 const hoennLayoutsPromise=fetch('./pokeemerald/data/layouts/layouts.json').then(r=>{if(!r.ok)throw new Error('Emerald layouts unavailable');return r.json()});
 const hoennMapGroupsPromise=fetch('./pokeemerald/data/maps/map_groups.json').then(r=>{if(!r.ok)throw new Error('Emerald map index unavailable');return r.json()});
-const hoennMapJsonCache=new Map(),hoennTileSetCache=new Map(),hoennRenderedTileCache=new Map(),hoennTilePaletteCache=new Map();
+const hoennMapJsonCache=new Map(),hoennTileSetCache=new Map(),hoennRenderedTileCache=new Map(),hoennTilePaletteCache=new Map() ,hoennTileAnimationCache=new Map();
 const hoennCompositeLayoutCache=new Map(),hoennCompositeLayoutPromiseCache=new Map();
 const HOENN_OUTDOOR_MAPS=new Set(['BattleFrontier_OutsideWest','BattleFrontier_OutsideEast','FarawayIsland_Entrance','BirthIsland_Exterior','NavelRock_Exterior']);
 async function loadHoennMapJson(id){
@@ -2437,6 +2437,104 @@ async function loadHoennTilePalettes(tileset,paletteIndexes){
   tileset.palettes[index]=await hoennTilePaletteCache.get(key);
  }));
 }
+const HOENN_TILE_ANIMATIONS={
+ 'primary/general':[
+  {file:'flower/0.png',destinations:[508],tiles:4},
+  {file:'water/0.png',destinations:[432],tiles:30},
+  {file:'sand_water_edge/0.png',destinations:[464],tiles:10},
+  {file:'waterfall/0.png',destinations:[496],tiles:6},
+  {file:'land_water_edge/0.png',destinations:[480],tiles:10}
+ ],
+ 'secondary/rustboro':[
+  {file:'windy_water/0.png',destinations:[128],tiles:4},
+  {file:'windy_water/7.png',destinations:[132],tiles:4},
+  {file:'windy_water/6.png',destinations:[136],tiles:4},
+  {file:'windy_water/5.png',destinations:[140],tiles:4},
+  {file:'windy_water/4.png',destinations:[144],tiles:4},
+  {file:'windy_water/3.png',destinations:[148],tiles:4},
+  {file:'windy_water/2.png',destinations:[152],tiles:4},
+  {file:'windy_water/1.png',destinations:[156],tiles:4},
+  {file:'fountain/0.png',destinations:[448],tiles:4}
+ ],
+ 'secondary/dewford':[
+  {file:'flag/0.png',destinations:[170],tiles:6}
+ ],
+ 'secondary/slateport':[
+  {file:'balloons/0.png',destinations:[224],tiles:4}
+ ],
+ 'secondary/mauville':[
+  {file:'flower_1/0.png',destinations:[96],tiles:4},
+  {file:'flower_1/4.png',destinations:[100,104,108,112,116,120,124],tiles:4},
+  {file:'flower_2/0.png',destinations:[128],tiles:4},
+  {file:'flower_2/4.png',destinations:[132,136,140,144,148,152,156],tiles:4}
+ ],
+ 'secondary/lavaridge':[
+  {file:'steam/0.png',destinations:[288],tiles:4},
+  {file:'steam/2.png',destinations:[292],tiles:4},
+  {file:'../cave/anim/lava/0.png',destinations:[160],tiles:4}
+ ],
+ 'secondary/ever_grande':[
+  {file:'flowers/0.png',destinations:[224],tiles:4},
+  {file:'flowers/7.png',destinations:[228],tiles:4},
+  {file:'flowers/6.png',destinations:[232],tiles:4},
+  {file:'flowers/5.png',destinations:[236],tiles:4},
+  {file:'flowers/4.png',destinations:[240],tiles:4},
+  {file:'flowers/3.png',destinations:[244],tiles:4},
+  {file:'flowers/2.png',destinations:[248],tiles:4},
+  {file:'flowers/1.png',destinations:[252],tiles:4}
+ ],
+ 'secondary/pacifidlog':[
+  {file:'log_bridges/0.png',destinations:[464],tiles:30},
+  {file:'water_currents/0.png',destinations:[496],tiles:8}
+ ],
+ 'secondary/underwater':[
+  {file:'seaweed/0.png',destinations:[496],tiles:4}
+ ],
+ 'secondary/cave':[
+  {file:'lava/0.png',destinations:[416],tiles:4}
+ ],
+ 'secondary/battle_frontier_outside_west':[
+  {file:'flag/0.png',destinations:[218],tiles:6}
+ ],
+ 'secondary/battle_frontier_outside_east':[
+  {file:'flag/0.png',destinations:[218],tiles:6}
+ ]
+};
+async function loadHoennAnimationPixels(url){
+ if(!hoennTileAnimationCache.has(url))hoennTileAnimationCache.set(url,new Promise((resolve,reject)=>{
+  const image=new Image();image.onload=()=>{
+   try{
+    const sheet=document.createElement('canvas');sheet.width=image.naturalWidth;sheet.height=image.naturalHeight;
+    const context=sheet.getContext('2d',{willReadFrequently:true});context.imageSmoothingEnabled=false;context.drawImage(image,0,0);
+    resolve({width:sheet.width,height:sheet.height,pixels:context.getImageData(0,0,sheet.width,sheet.height).data});
+   }catch(error){reject(error)}
+  };image.onerror=()=>reject(new Error('Missing Emerald animation tile asset: '+url));image.src=url;
+ }));
+ return hoennTileAnimationCache.get(url);
+}
+async function applyHoennTilesetAnimations(key,pixels,sheetWidth,sheetHeight){
+ const animations=HOENN_TILE_ANIMATIONS[key]||[];
+ if(!animations.length)return;
+ await Promise.all(animations.map(async animation=>{
+  const url='./pokeemerald/data/tilesets/'+key+'/anim/'+animation.file;
+  try{
+   const frame=await loadHoennAnimationPixels(url),sourceColumns=frame.width/8,sourceRows=frame.height/8;
+   if(!Number.isInteger(sourceColumns)||!Number.isInteger(sourceRows)||sourceColumns<1)throw new Error('Invalid animation sheet dimensions');
+   const availableTiles=sourceColumns*sourceRows;
+   if(availableTiles!==animation.tiles)throw new Error('Unexpected tile count for '+animation.file+': '+availableTiles+' (expected '+animation.tiles+')');
+   for(const destination of animation.destinations){
+    if(destination<0||destination+animation.tiles>(sheetWidth/8)*(sheetHeight/8))throw new Error('Animation destination exceeds '+key+' tilesheet');
+    for(let tile=0;tile<animation.tiles;tile++){
+     const sourceX=(tile%sourceColumns)*8,sourceY=Math.floor(tile/sourceColumns)*8,destinationId=destination+tile,destinationX=(destinationId%(sheetWidth/8))*8,destinationY=Math.floor(destinationId/(sheetWidth/8))*8;
+     for(let row=0;row<8;row++){
+      const sourceOffset=((sourceY+row)*frame.width+sourceX)*4,destinationOffset=((destinationY+row)*sheetWidth+destinationX)*4;
+      pixels.set(frame.pixels.subarray(sourceOffset,sourceOffset+32),destinationOffset);
+     }
+    }
+   }
+  }catch(error){console.warn('Emerald animated tiles could not be restored',key,animation.file,error)}
+ }));
+}
 async function loadHoennTileset(type,name){
  const slug=emeraldTilesetSlug(name),key=type+'/'+slug;
  if(!hoennTileSetCache.has(key))hoennTileSetCache.set(key,(async()=>{
@@ -2448,6 +2546,7 @@ async function loadHoennTileset(type,name){
   const sheet=document.createElement('canvas');sheet.width=image.naturalWidth;sheet.height=image.naturalHeight;
   const ctx=sheet.getContext('2d',{willReadFrequently:true});ctx.imageSmoothingEnabled=false;ctx.drawImage(image,0,0);
   const pixels=ctx.getImageData(0,0,sheet.width,sheet.height).data;
+  await applyHoennTilesetAnimations(key,pixels,sheet.width,sheet.height);
   return {key,meta:new DataView(metaBuffer),pixels,sheetWidth:sheet.width,tileColumns:Math.floor(sheet.width/8),tileRows:Math.floor(sheet.height/8),palettes:[]};
  })());
  return hoennTileSetCache.get(key);
