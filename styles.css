@@ -2508,3 +2508,19 @@ body.map-experience-active .hoenn-stage-scroll{padding:0}
 @media(max-width:560px){
  .league-party-mini{gap:4px}
 }
+
+
+/* Unova Black 2 badge models: render on transparent canvases and dim until earned. */
+.league-badge-art.unova{background:transparent;border-radius:0;clip-path:none;}
+.league-badge-art.unova model-viewer{display:block;width:100%;height:100%;background:transparent;--poster-color:transparent;pointer-events:none;}
+.regional-league-badge-row .regional-badge-art.unova-badge-art{
+ display:inline-flex;width:32px;height:32px;border:0;border-radius:0;clip-path:none;
+ background:transparent;opacity:.28;filter:grayscale(1);
+}
+.regional-league-badge-row .regional-badge-art.unova-badge-art.earned{opacity:1;filter:none;}
+.regional-league-badge-row .regional-badge-art.unova-badge-art model-viewer{
+ display:block;width:100%;height:100%;background:transparent;--poster-color:transparent;pointer-events:none;
+}
+.npc-profile-award-group .regional-badge-art.unova-badge-art{opacity:.28;filter:grayscale(1);}
+.npc-profile-award-group .regional-badge-art.unova-badge-art.earned{opacity:1;filter:none;}
+.people-mini-award .regional-badge-art.unova-badge-art{width:21px;height:21px;}

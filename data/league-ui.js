@@ -83,17 +83,18 @@ function leaguePartyFor(entry,npc){
  return Array.isArray(entry?.party)?entry.party.map(normalize).filter(Boolean):[];
 }
 function leagueBadgeMarkup(entry){
- const region=String(entry.region||entry.regions?.[0]||'').toLowerCase(),badge=String(entry.badge||'');
- const index=region==='kanto'?badges.findIndex(x=>normalizeAwardName(x)===normalizeAwardName(badge)):region==='hoenn'?hoennBadges.findIndex(x=>normalizeAwardName(x)===normalizeAwardName(badge)):-1;
- const sinnohIndex=region==='sinnoh'?sinnohBadges.findIndex(x=>normalizeAwardName(x)===normalizeAwardName(badge)):-1;
- if(region==='kanto'&&index>=0)return '<span class="league-badge-art kanto" style="background-position:'+((index/7)*100)+'% 0" title="'+esc(badge)+' Badge"></span>';
- if(region==='hoenn'&&index>=0)return '<span class="league-badge-art hoenn" style="background-position:'+((index/7)*100)+'% 0" title="'+esc(badge)+' Badge"></span>';
- if(region==='sinnoh'&&sinnohIndex>=0)return '<span class="league-badge-art sinnoh" style="--badge-index:'+sinnohIndex+'" title="'+esc(badge)+' Badge"></span>';
- const johtoSprite=region==='johto'?window.PALLET_JOHTO_BADGE_SPRITES?.[normalizeAwardName(badge)]:'';
- if(johtoSprite)return '<span class="league-badge-art johto" title="'+esc(badge)+' Badge"><img src="'+esc(johtoSprite)+'" alt="" loading="lazy"></span>';
- return '<span class="league-badge-art custom" title="'+esc(badge)+' Badge">'+esc(badge.slice(0,2).toUpperCase())+'</span>';
+  const region=String(entry.region||entry.regions?.[0]||'').toLowerCase(),badge=String(entry.badge||'');
+  const index=region==='kanto'?badges.findIndex(x=>normalizeAwardName(x)===normalizeAwardName(badge)):region==='hoenn'?hoennBadges.findIndex(x=>normalizeAwardName(x)===normalizeAwardName(badge)):-1;
+  const sinnohIndex=region==='sinnoh'?sinnohBadges.findIndex(x=>normalizeAwardName(x)===normalizeAwardName(badge)):-1;
+  const unovaModel=region==='unova'?window.PALLET_UNOVA_BADGE_MODELS?.[leagueNormName(badge)]:'';
+  if(region==='kanto'&&index>=0)return '<span class="league-badge-art kanto" style="background-position:'+((index/7)*100)+'% 0" title="'+esc(badge)+' Badge"></span>';
+  if(region==='hoenn'&&index>=0)return '<span class="league-badge-art hoenn" style="background-position:'+((index/7)*100)+'% 0" title="'+esc(badge)+' Badge"></span>';
+  if(region==='sinnoh'&&sinnohIndex>=0)return '<span class="league-badge-art sinnoh" style="--badge-index:'+sinnohIndex+'" title="'+esc(badge)+' Badge"></span>';
+  if(unovaModel)return '<span class="league-badge-art unova" title="'+esc(badge)+' Badge"><model-viewer src="'+esc(unovaModel)+'" alt="'+esc(badge)+' Badge" loading="lazy" reveal="auto" disable-zoom interaction-prompt="none" environment-image="neutral" shadow-intensity="0.25">'+esc(badge)+' Badge</model-viewer></span>';
+  const johtoSprite=region==='johto'?window.PALLET_JOHTO_BADGE_SPRITES?.[leagueNormName(badge)]:'';
+  if(johtoSprite)return '<span class="league-badge-art johto" title="'+esc(badge)+' Badge"><img src="'+esc(johtoSprite)+'" alt="" loading="lazy"></span>';
+  return '<span class="league-badge-art custom" title="'+esc(badge)+' Badge">'+esc(badge.slice(0,2).toUpperCase())+'</span>';
 }
-
 function leaguePartySummary(party){
  const activeParty=(Array.isArray(party)?party:[]).slice(0,6);
  const slots=Array.from({length:6},(_,index)=>{
@@ -146,7 +147,7 @@ function leaguePrepareTransparentTrainerSprite(img){
 function leaguePortrait(entry,npc){
  const region=String(entry.region||entry.regions?.[0]||'').toLowerCase();
  const preferGameArt=['johto','sinnoh','unova'].includes(region);
- const transparentSprite=['johto','sinnoh'].includes(region);
+ const transparentSprite=['johto','sinnoh','unova'].includes(region);
  if(entry.portrait&&(preferGameArt||!npc)){
   const holderClass='league-trainer-art'+(transparentSprite?' transparent':'');
   const imageClass=transparentSprite?' class="league-game-trainer-sprite"':'';

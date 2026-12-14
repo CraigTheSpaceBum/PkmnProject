@@ -29,3 +29,29 @@ jobs:
           node --check data/league-ui.js
       - name: Verify published Sinnoh badge asset exists
         run: test -s assets/sprites/sinnoh-badges.png
+      - name: Verify published Unova battle sprites and badge models exist
+        run: |
+          for asset in \
+            assets/sprites/unova-trainers/leader_cheren.png \
+            assets/sprites/unova-trainers/leader_roxie.png \
+            assets/sprites/unova-trainers/leader_burgh.png \
+            assets/sprites/unova-trainers/leader_elesa.png \
+            assets/sprites/unova-trainers/leader_clay.png \
+            assets/sprites/unova-trainers/leader_skyla.png \
+            assets/sprites/unova-trainers/leader_drayden.png \
+            assets/sprites/unova-trainers/leader_marlon.png \
+            assets/sprites/unova-trainers/elite_four_caitlin.png \
+            assets/sprites/unova-trainers/elite_four_grimsley.png \
+            assets/sprites/unova-trainers/elite_four_marshal.png \
+            assets/sprites/unova-trainers/elite_four_shauntal.png \
+            assets/sprites/unova-badges/basic.glb \
+            assets/sprites/unova-badges/toxic.glb \
+            assets/sprites/unova-badges/insect.glb \
+            assets/sprites/unova-badges/bolt.glb \
+            assets/sprites/unova-badges/quake.glb \
+            assets/sprites/unova-badges/jet.glb \
+            assets/sprites/unova-badges/legend.glb \
+            assets/sprites/unova-badges/wave.glb
+          do
+            test -s "$asset"
+          done
