@@ -87,12 +87,17 @@ function leagueBadgeMarkup(entry){
  const index=region==='kanto'?badges.findIndex(x=>normalizeAwardName(x)===normalizeAwardName(badge)):region==='hoenn'?hoennBadges.findIndex(x=>normalizeAwardName(x)===normalizeAwardName(badge)):-1;
  if(region==='kanto'&&index>=0)return '<span class="league-badge-art kanto" style="background-position:'+((index/7)*100)+'% 0" title="'+esc(badge)+' Badge"></span>';
  if(region==='hoenn'&&index>=0)return '<span class="league-badge-art hoenn" style="background-position:'+((index/7)*100)+'% 0" title="'+esc(badge)+' Badge"></span>';
+ const johtoSprite=region==='johto'?window.PALLET_JOHTO_BADGE_SPRITES?.[normalizeAwardName(badge)]:'';
+ if(johtoSprite)return '<span class="league-badge-art johto" title="'+esc(badge)+' Badge"><img src="'+esc(johtoSprite)+'" alt="" loading="lazy"></span>';
  return '<span class="league-badge-art custom" title="'+esc(badge)+' Badge">'+esc(badge.slice(0,2).toUpperCase())+'</span>';
 }
+
 function leaguePartySummary(party){
  if(!party.length)return '<div class="league-party-empty">No active party record is available.</div>';
- return '<div class="league-party-mini">'+party.slice(0,6).map(p=>'<span title="'+esc(p.species+' · Lv. '+(Number(p.level)||5))+'">'+pokemonThumb(p.species,'league-party-pokemon-sprite')+'</span>').join('')+'</div>';
+ const activeParty=party.slice(0,6);
+ return '<div class="league-party-mini" style="--party-count:'+activeParty.length+'">'+activeParty.map(p=>'<span title="'+esc(p.species+' · Lv. '+(Number(p.level)||5))+'">'+pokemonThumb(p.species,'league-party-pokemon-sprite')+'</span>').join('')+'</div>';
 }
+
 function leagueStats(party){
  if(!party.length)return 'Party data pending';
  const levels=party.map(p=>Number(p.level)||5),avg=Math.round(levels.reduce((a,b)=>a+b,0)/levels.length);
@@ -101,10 +106,13 @@ function leagueStats(party){
 function leaguePortrait(entry,npc){
  const region=String(entry.region||entry.regions?.[0]||'').toLowerCase();
  const preferGameArt=['johto','sinnoh','unova'].includes(region);
- if(entry.portrait&&(preferGameArt||!npc))return '<div class="league-trainer-art"><img src="'+esc(entry.portrait)+'" alt="'+esc(entry.name)+' battle trainer sprite" loading="lazy" onerror="this.style.display=\'none\';this.parentNode.classList.add(\'missing\')"></div>';
+ const portraitPath=String(entry.portrait||'');
+ const johtoSheet=region==='johto'&&portraitPath.includes('/trainer_gfx/')&&portraitPath.toLowerCase().endsWith('.png');
+ if(entry.portrait&&(preferGameArt||!npc))return '<div class="league-trainer-art'+(johtoSheet?' johto-trainer-sheet':'')+'"><img'+(johtoSheet?' class="johto-trainer-sheet-image"':'')+' src="'+esc(entry.portrait)+'" alt="'+esc(entry.name)+' battle trainer sprite" loading="lazy" onerror="this.style.display=\'none\';this.parentNode.classList.add(\'missing\')"></div>';
  if(npc)return '<div class="league-trainer-art">'+trainerBattlePortrait(npc)+'</div>';
  return '<div class="league-trainer-art missing"><span>✦</span></div>';
 }
+
 let leagueBadgeMemo=new WeakMap();
 function leagueEarnedBadge(npc,badge){
  if(!npc||typeof npc!=='object')return false;
