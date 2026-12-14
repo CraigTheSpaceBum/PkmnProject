@@ -7,6 +7,7 @@
     {id:'kanto-blue',name:'Blue',region:'Kanto',role:'Main rival · later Viridian Gym Leader',games:'Red · Blue · Yellow · FireRed · LeafGreen',location:'Viridian City Gym (post-game)',portrait:'pokefirered/graphics/trainers/front_pics/champion_rival_front_pic.png',aliases:['Green'],note:'The recurring Kanto rival; later takes the Viridian Gym title.'},
     {id:'kanto-trace',name:'Trace',region:'Kanto',role:'Main rival',games:'Let’s Go, Pikachu! · Let’s Go, Eevee!',location:'Pallet Town',note:'The rival in the alternate Kanto adventure.'},
     {id:'johto-silver',name:'Silver',region:'Johto',role:'Main rival',games:'Gold · Silver · Crystal · HeartGold · SoulSilver',location:'Travels throughout Johto',portrait:'assets/sprites/heartgold-trainers/silver.png',note:'A recurring challenger whose story follows his growth as a Trainer.'},
+    {id:'johto-will',name:'Will',region:'Johto',role:'Elite Four · special rival entry',games:'Gold · Silver · Crystal · HeartGold · SoulSilver',location:'Indigo Plateau',portrait:'hg-engine-HeartGold-Generations-Full-Version/data/graphics/trainer_gfx/087_enc.png',prepareTransparent:true,note:'A Johto Elite Four specialist included in the Rivals directory.'},
     {id:'hoenn-brendan',name:'Brendan',region:'Hoenn',role:'Playable counterpart · rival route',games:'Ruby · Sapphire · Emerald · Omega Ruby · Alpha Sapphire',location:'Littleroot Town',portrait:'assets/sprites/emerald-trainers/brendan.png',note:'Playable male counterpart in the Hoenn games; the rival role depends on the selected protagonist.'},
     {id:'hoenn-may',name:'May',region:'Hoenn',role:'Playable counterpart · rival route',games:'Ruby · Sapphire · Emerald · Omega Ruby · Alpha Sapphire',location:'Littleroot Town',portrait:'assets/sprites/emerald-trainers/may.png',note:'Playable female counterpart in the Hoenn games; the rival role depends on the selected protagonist.'},
     {id:'hoenn-wally',name:'Wally',region:'Hoenn',role:'Story rival',games:'Ruby · Sapphire · Emerald · Omega Ruby · Alpha Sapphire',location:'Verdanturf Town',portrait:'assets/sprites/emerald-trainers/wally.png',note:'A key Hoenn rival whose progress is revisited throughout the story.'},
@@ -118,7 +119,8 @@
   function portraitMarkup(entry) {
     const initials = entry.name.split(/\s+/).map(part => part[0]).join('').slice(0,2).toUpperCase();
     if (!entry.portrait) return '<div class="league-trainer-art missing prodigy-art-missing"><span>' + safe(initials) + '</span></div>';
-    return '<div class="league-trainer-art prodigy-trainer-art"><img src="' + safe(entry.portrait) + '" alt="' + safe(entry.name) + ' trainer sprite" loading="lazy" onerror="this.remove();this.parentElement.classList.add(\'missing\');this.parentElement.innerHTML=\'<span>' + safe(initials) + '</span>\'"></div>';
+    const prepare = entry.prepareTransparent && typeof leaguePrepareTransparentTrainerSprite === 'function' ? ' onload="leaguePrepareTransparentTrainerSprite(this)"' : '';
+    return '<div class="league-trainer-art prodigy-trainer-art"><img' + prepare + ' src="' + safe(entry.portrait) + '" alt="' + safe(entry.name) + ' trainer sprite" loading="lazy" onerror="this.remove();this.parentElement.classList.add(\'missing\');this.parentElement.innerHTML=\'<span>' + safe(initials) + '</span>\'"></div>';
   }
   function partySummary(npc) {
     const party = trainerParty(npc);
