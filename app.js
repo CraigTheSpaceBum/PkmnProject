@@ -2471,7 +2471,7 @@ const HOENN_TILE_ANIMATIONS={
  'secondary/lavaridge':[
   {file:'steam/0.png',destinations:[288],tiles:4},
   {file:'steam/2.png',destinations:[292],tiles:4},
-  {file:'../cave/anim/lava/0.png',destinations:[160],tiles:4}
+  {file:'../../cave/anim/lava/0.png',destinations:[160],tiles:4}
  ],
  'secondary/ever_grande':[
   {file:'flowers/0.png',destinations:[224],tiles:4},
