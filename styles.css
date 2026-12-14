@@ -2160,3 +2160,7 @@ body.map-experience-active .hoenn-stage-scroll{padding:0}
 .world-overworld-legendary[data-dex="381"]:focus-visible .world-overworld-legendary-character {
  filter:url('assets/sprites/heartgold-hoenn-legendary-matte-filters.svg?v=20261214-hoenn-mattes-v1#remove-latios-background') drop-shadow(0 0 4px #e5f6a7) drop-shadow(0 1px 2px #18251c99);
 }
+
+/* Keep interactive Legendary encounter buttons outside the decorative NPC object layer. */
+.hoenn-legendary-layer{position:absolute;inset:0;z-index:3;pointer-events:none}
+.hoenn-legendary-layer .world-overworld-legendary{pointer-events:auto}

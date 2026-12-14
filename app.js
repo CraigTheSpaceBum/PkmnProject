@@ -2555,8 +2555,10 @@ async function setupHoennTileMapCanvas(canvas){
     const frame=spriteFrame(sprite,graphicsId),sheetWidth=frame[2]/Math.max(1,frame[0])*100,x=Number(object.x)||0,y=Number(object.y)||0;
     const title=esc(graphicsId.replace(/^OBJ_EVENT_GFX_/i,'').replace(/_/g,' '));
     return '<span class="hoenn-map-object" title="'+title+'" style="left:'+((x+.5)*32)+'px;top:'+((y+1)*32)+'px;width:'+(frame[0]*2)+'px;height:'+(frame[1]*2)+'px;--sprite:url('+esc(sprite)+');--sheet-w:'+sheetWidth+'%"><i class="world-overworld-character" aria-hidden="true"></i></span>';
-   }).join('')+renderLegendaryOverworldPokemon(id,'emerald');
+   }).join('');
   }
+  const legendaryLayer=stage.querySelector('.hoenn-legendary-layer');
+  if(legendaryLayer&&!preview)legendaryLayer.innerHTML=renderLegendaryOverworldPokemon(id,'emerald');
   const warpLayer=stage.querySelector('[data-hoenn-warp-layer]');
   if(warpLayer&&!preview)warpLayer.innerHTML=renderHoennWarpButtons(map,id,width,height);
   canvas.dataset.tilemapReady='true';delete canvas.dataset.tilemapError;delete canvas.dataset.tilemapLoading;
@@ -2595,6 +2597,7 @@ function renderHoennScene(){
   return '<div class="hoenn-stage hoenn-map-tile biome-'+biomeFor(record)+'" data-hoenn-map="'+esc(record.id)+'" data-world-map-id="'+esc(record.id)+'" data-world-map-type="'+esc(record.map.map_type||'')+'" data-world-x="'+record.x+'" data-world-y="'+record.y+'" title="'+esc(hoennMapDisplayName(record.id))+'" style="left:'+left+'px;top:'+top+'px;width:'+width+'px;height:'+height+'px">'+
    '<canvas class="hoenn-map-canvas" aria-hidden="true" data-hoenn-map="'+esc(record.id)+'"></canvas>'+
    '<div class="hoenn-map-object-layer" aria-hidden="true"></div>'+
+   '<div class="hoenn-legendary-layer" aria-label="Legendary encounters"></div>'+
    '<div class="hoenn-world-door-layer world-overworld-door-layer" data-hoenn-warp-layer></div>'+marks+
   '</div>';
  }).join('');
