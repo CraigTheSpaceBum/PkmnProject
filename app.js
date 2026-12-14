@@ -1547,7 +1547,7 @@ function renderLegendaryOverworldPokemon(mapName,game='firered'){
   const species=legendarySpeciesForDex(spawn.dex),name=species?.name||'Legendary Pokémon';
   const src=HEARTGOLD_OVERWORLD_ROOT+String(spawn.gfx).padStart(4,'0')+'.png',left=(spawn.x+.5)*32,top=(spawn.y+1)*32;
   const locationGame=spawn.game==='emerald'?'Hoenn · Pokémon Emerald':'Kanto / Sevii · FireRed';
-  return '<button class="world-overworld-npc world-overworld-legendary" type="button" data-action="legendary-detail" data-dex="'+spawn.dex+'" data-game="'+(spawn.game||'firered')+'" aria-label="Inspect '+esc(name)+'" title="'+esc(name+' · '+locationGame+' · animated HeartGold overworld encounter')+'" style="left:'+left+'px;top:'+top+'px;width:64px;height:64px;z-index:'+(10+spawn.y)+';--heartgold-pokemon-sprite:url(\\''+esc(src)+'\\');--heartgold-pokemon-frame:2"><i class="world-overworld-legendary-character" aria-hidden="true"></i></button>';
+  return '<button class="world-overworld-npc world-overworld-legendary" type="button" data-action="legendary-detail" data-dex="'+spawn.dex+'" data-game="'+(spawn.game||'firered')+'" aria-label="Inspect '+esc(name)+'" title="'+esc(name+' · '+locationGame+' · animated HeartGold overworld encounter')+'" style="left:'+left+'px;top:'+top+'px;width:64px;height:64px;z-index:'+(10+spawn.y)+';--heartgold-pokemon-sprite:url(&quot;'+esc(src)+'&quot;);--heartgold-pokemon-frame:2"><i class="world-overworld-legendary-character" aria-hidden="true"></i></button>';
  }).join('');
 }
 function renderWarpButtons(map,layout,sourceMapName=sceneMapName()){
