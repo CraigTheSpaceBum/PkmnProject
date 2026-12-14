@@ -60,3 +60,13 @@ The current emulator bridge is read-only. It confirms the running game and frame
 The Pokédex now loads all **1,025 National Pokédex species** from `data/heartgold-pokedex.js`. Species and form artwork are served directly from the bundled `hg-engine-HeartGold-Generations-Full-Version/data/graphics/sprites/` assets and its generated `pokegra.mk` sprite manifest. The browser dataset includes 146 alternate forms with matching bundled sprites, including 48 Mega Evolution form entries, and supports female-specific artwork where present.
 
 The HeartGold decompilation supplies the sprite/form assets and species source context. The expanded browser-facing stats, types, abilities, growth, egg groups, evolution links, current type matchups and flavor text are normalized from the public [PokeAPI v2 CSV dataset](https://github.com/PokeAPI/pokeapi/tree/master/data/v2/csv); original FireRed Pokédex details and Gen III base stats are retained for the original species where available. Detailed move learnsets remain FireRed-only in this browser snapshot; later-generation learnset tables have not been extracted into the web catalogue.
+
+
+## Nintendo DS decompilation sources
+
+Two work-in-progress Nintendo DS source trees are included in this repository:
+
+- **Pokémon Platinum:** [`pokeplatinum/`](pokeplatinum/). See [`pokeplatinum/README.md`](pokeplatinum/README.md) and [`pokeplatinum/INSTALL.md`](pokeplatinum/INSTALL.md) for the upstream build/setup instructions. The source tree covers the US Rev. 0 and Rev. 1 targets.
+- **Pokémon Black 2 and White 2:** [`pokebw2/`](pokebw2/). See [`pokebw2/README.md`](pokebw2/README.md) for toolchain setup and build instructions. Supply your own legally obtained base ROM in the upstream-required location; ROM images are not included.
+
+These are source-code repositories for developers, not browser-playable games. Their large source trees remain available in GitHub but are excluded from the GitHub Pages output so the Pallet web app only deploys its website assets. Each decompilation has its own build instructions and toolchain requirements; neither has been built as part of the Pallet Pages deployment.
