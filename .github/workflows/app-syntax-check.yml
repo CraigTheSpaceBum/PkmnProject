@@ -55,3 +55,40 @@ jobs:
           do
             test -s "$asset"
           done
+      - name: Verify Unova trainer sprites are full 80x80 frames
+        run: |
+          node --input-type=module <<'NODE'
+          import { readFileSync } from 'node:fs';
+
+          const spritePaths = [
+            'assets/sprites/unova-trainers/leader_cheren.png',
+            'assets/sprites/unova-trainers/leader_roxie.png',
+            'assets/sprites/unova-trainers/leader_burgh.png',
+            'assets/sprites/unova-trainers/leader_elesa.png',
+            'assets/sprites/unova-trainers/leader_clay.png',
+            'assets/sprites/unova-trainers/leader_skyla.png',
+            'assets/sprites/unova-trainers/leader_drayden.png',
+            'assets/sprites/unova-trainers/leader_marlon.png',
+            'assets/sprites/unova-trainers/elite_four_caitlin.png',
+            'assets/sprites/unova-trainers/elite_four_grimsley.png',
+            'assets/sprites/unova-trainers/elite_four_marshal.png',
+            'assets/sprites/unova-trainers/elite_four_shauntal.png'
+          ];
+
+          for (const path of spritePaths) {
+            const png = readFileSync(path);
+            if (png.toString('ascii', 1, 4) !== 'PNG') {
+              throw new Error(`Invalid PNG file: ${path}`);
+            }
+            const width = png.readUInt32BE(16);
+            const height = png.readUInt32BE(20);
+            if (width !== 80 || height !== 80) {
+              throw new Error(`${path} must remain a full 80x80 single frame; found ${width}x${height}`);
+            }
+          }
+
+          const leagueUi = readFileSync('data/league-ui.js', 'utf8');
+          if (!/const frameWidth\\s*=\\s*width\\s*>\\s*height\\s*\\?/.test(leagueUi)) {
+            throw new Error('Regional trainer sprite loader must preserve full-width square sprites.');
+          }
+          NODE

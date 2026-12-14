@@ -118,7 +118,10 @@ function leaguePrepareTransparentTrainerSprite(img){
  if(width<2||height<1)return;
  img.dataset.leagueSpriteProcessing='true';
  try{
-  const frameWidth=Math.max(1,Math.floor(width/2));
+  // HeartGold and Platinum portraits are wide two-frame strips (160×80).
+  // Black 2 portraits are already complete square 80×80 frames. Cropping every
+  // sprite in half cuts Unova trainers down the middle.
+  const frameWidth = width > height ? Math.max(1, Math.floor(width / 2)) : width;
   const canvas=document.createElement('canvas');
   canvas.width=frameWidth;
   canvas.height=height;
@@ -147,12 +150,10 @@ function leaguePrepareTransparentTrainerSprite(img){
 function leaguePortrait(entry,npc){
  const region=String(entry.region||entry.regions?.[0]||'').toLowerCase();
  const preferGameArt=['johto','sinnoh','unova'].includes(region);
- const transparentSprite=['johto','sinnoh','unova'].includes(region);
  if(entry.portrait&&(preferGameArt||!npc)){
-  const holderClass='league-trainer-art'+(transparentSprite?' transparent':'');
-  const imageClass=transparentSprite?' class="league-game-trainer-sprite"':'';
-  const prepare=transparentSprite?' onload="leaguePrepareTransparentTrainerSprite(this)"':'';
-  return '<div class="'+holderClass+'"><img'+imageClass+prepare+' src="'+esc(entry.portrait)+'" alt="'+esc(entry.name)+' battle trainer sprite" loading="lazy" onerror="this.hidden=true"></div>';
+  // Keep the same framed art tile used by Kanto and Hoenn for every region.
+  const prepare=preferGameArt?' onload="leaguePrepareTransparentTrainerSprite(this)"':'';
+  return '<div class="league-trainer-art"><img'+prepare+' src="'+esc(entry.portrait)+'" alt="'+esc(entry.name)+' battle trainer sprite" loading="lazy" onerror="this.hidden=true"></div>';
  }
  if(npc)return '<div class="league-trainer-art">'+trainerBattlePortrait(npc)+'</div>';
  return '<div class="league-trainer-art missing"><span>✦</span></div>';
