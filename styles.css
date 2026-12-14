@@ -2523,3 +2523,51 @@ body.map-experience-active .hoenn-stage-scroll{padding:0}
 .npc-profile-award-group .regional-badge-art.unova-badge-art{opacity:.28;filter:grayscale(1);}
 .npc-profile-award-group .regional-badge-art.unova-badge-art.earned{opacity:1;filter:none;}
 .people-mini-award .regional-badge-art.unova-badge-art{width:21px;height:21px;}
+
+
+/* Prodigies / rival directory */
+.prodigy-category-tabs{display:flex;gap:7px;flex-wrap:wrap;margin:16px 0 9px}
+.prodigy-category-tabs button{display:inline-flex;align-items:center;gap:9px;border:1px solid #e0e3d7;border-radius:7px;background:#fbfaf5;color:#778375;padding:9px 14px;font:600 10px var(--display);cursor:pointer}
+.prodigy-category-tabs button:hover,.prodigy-category-tabs button.active{background:#eaf0df;border-color:#b9c6a4;color:#45593d}
+.prodigy-category-tabs button span{display:inline-grid;place-items:center;min-width:20px;height:18px;padding:0 5px;border-radius:5px;background:#edf0e6;color:#748567;font:9px var(--mono)}
+.prodigy-region-tabs{margin-top:8px}
+.prodigy-grid{align-items:stretch}
+.prodigy-card{display:flex;flex-direction:column;gap:0}
+.prodigy-card .league-card-head{align-items:center}
+.prodigy-card .league-card-title{gap:4px}
+.prodigy-card .league-card-title h3{font-size:18px}
+.prodigy-trainer-art{background:#edf0e4}
+.prodigy-trainer-art>img{width:100%;height:100%;object-fit:contain;image-rendering:pixelated}
+.prodigy-art-missing{font:700 21px var(--display);letter-spacing:1px;background:#edf0e4;color:#87966d}
+.prodigy-card-record{border-top:1px solid #e8e9e0;padding:10px 0 8px;margin-top:4px}
+.prodigy-record-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.prodigy-record-head>b{font:9px var(--mono);letter-spacing:.5px;color:#71806e}
+.prodigy-record-head>span{font:8px var(--mono);color:#a0a596;letter-spacing:.25px}
+.prodigy-stat-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:5px}
+.prodigy-stat{min-width:0;display:flex;flex-direction:column;gap:5px;padding:8px 7px;border-radius:7px;background:#f1f2eb}
+.prodigy-stat small{font:7px var(--mono);letter-spacing:.3px;color:#8f9989;white-space:nowrap}
+.prodigy-stat b{font:650 12px var(--display);color:#495a4b;overflow-wrap:anywhere}
+.prodigy-award-line{display:flex;flex-wrap:wrap;gap:7px 14px;margin-top:9px}
+.prodigy-award-line span{font:8px var(--mono);color:#90998b}
+.prodigy-award-line b{color:#596c4d;font-size:10px;margin-left:3px}
+.prodigy-card-party{padding:9px 0 4px;border-top:1px solid #e8e9e0;margin-top:5px;flex:1}
+.prodigy-card-party small{font:8px var(--mono);letter-spacing:.45px;color:#90998b}
+.prodigy-card-party p{margin:5px 0 0;color:#697768;font-size:10px;line-height:1.55}
+.prodigy-card .league-card-actions{margin-top:10px}
+.prodigy-source-note{margin:15px 0 3px;color:#9a9f92;font-size:9px;line-height:1.55}
+.prodigy-coming-soon{margin-top:14px}
+.prodigy-coming-soon small{display:block;margin-top:9px;color:#9a9f92;font-size:9px}
+.prodigy-profile-modal{width:min(760px,calc(100vw - 30px))}
+.prodigy-profile-hero{display:flex;align-items:center;gap:14px;margin-bottom:15px}
+.prodigy-profile-hero h3{margin:4px 0;color:#394b3f;font:650 21px var(--display)}
+.prodigy-profile-hero p{margin:0;color:#879184;font-size:11px}
+.prodigy-profile-facts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px}
+.prodigy-profile-section{padding:13px 0;border-top:1px solid #e7e9df}
+.prodigy-profile-section h4{margin:0 0 7px;color:#53644f;font:600 10px var(--mono);letter-spacing:.45px;text-transform:uppercase}
+.prodigy-profile-section p{margin:4px 0;color:#6c796b;font-size:11px;line-height:1.55}
+.prodigy-profile-section small{color:#9a9f92;font-size:9px;line-height:1.5}
+@media(max-width:760px){
+ .prodigy-stat-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .prodigy-profile-facts{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .prodigy-record-head{align-items:flex-start;flex-direction:column;gap:3px}
+}
