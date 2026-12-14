@@ -1,0 +1,5 @@
+# Keep the standalone decompilation checkouts in the GitHub repository without
+# publishing their large source trees as part of the Pallet browser site.
+exclude:
+  - pokeplatinum
+  - pokebw2
