@@ -27,6 +27,9 @@
     {id:'galar-marnie',name:'Marnie',region:'Galar',role:'League rival',games:'Sword · Shield',location:'Spikemuth',note:'A popular challenger from Spikemuth and a recurring rival during the Gym Challenge.'},
     {id:'galar-klara',name:'Klara',region:'Galar',role:'DLC rival · dojo challenger',games:'Sword · Isle of Armor',location:'Master Dojo · Isle of Armor',note:'The Isle of Armor rival in Pokémon Sword.'},
     {id:'galar-avery',name:'Avery',region:'Galar',role:'DLC rival · dojo challenger',games:'Shield · Isle of Armor',location:'Master Dojo · Isle of Armor',note:'The Isle of Armor rival in Pokémon Shield.'},
+    {id:'hisui-rei',name:'Rei',region:'Hisui',role:'Playable counterpart · Survey Corps',games:'Pokémon Legends: Arceus',location:'Jubilife Village',note:'The male Survey Corps counterpart; Akari appears when the player selects the male protagonist.'},
+    {id:'hisui-akari',name:'Akari',region:'Hisui',role:'Playable counterpart · Survey Corps',games:'Pokémon Legends: Arceus',location:'Jubilife Village',note:'The female Survey Corps counterpart; Rei appears when the player selects the female protagonist.'},
+    {id:'hisui-volo',name:'Volo',region:'Hisui',role:'Recurring story challenger · Ginkgo Guild',games:'Pokémon Legends: Arceus',location:'Travels throughout Hisui',note:'A recurring battle challenger and major story opponent, rather than a conventional rival.'},
     {id:'paldea-nemona',name:'Nemona',region:'Paldea',role:'Main rival · Champion-ranked Trainer',games:'Scarlet · Violet',location:'Cabo Poco / Naranja or Uva Academy',note:'The player’s enthusiastic rival and a Champion-ranked Trainer.'},
     {id:'paldea-arven',name:'Arven',region:'Paldea',role:'Story rival · Path of Legends',games:'Scarlet · Violet',location:'Poco Path Lighthouse',note:'A story companion and rival whose journey follows the Herba Mystica quest.'},
     {id:'paldea-penny',name:'Penny',region:'Paldea',role:'Story rival · Team Star',games:'Scarlet · Violet',location:'Mesagoza Academy',note:'A central character in the Team Star storyline.'},
@@ -38,7 +41,7 @@
 
   let selectedCategory = 'Rivals';
   let selectedRegion = 'All';
-  const REGIONS = ['All','Kanto','Johto','Hoenn','Sinnoh','Unova','Kalos','Alola','Galar','Paldea'];
+  const REGIONS = ['All','Kanto','Johto','Hoenn','Sinnoh','Unova','Kalos','Alola','Galar','Hisui','Paldea'];
 
   function safe(value) {
     return String(value == null ? '' : value).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
@@ -194,7 +197,7 @@
     } else {
       content = futureCategory('Other notable trainers are next','This tab is reserved for champions, frontier brains, special challengers and other notable trainers who are not listed as rivals.');
     }
-    return header('PEOPLE','Prodigies','Rival trainers, story challengers and player counterparts from every main Pokémon region.') +
+    return header('PEOPLE','Prodigies','Rival trainers, story challengers and player counterparts from every main Pokémon region and Hisui.') +
       summary +
       '<div class="prodigy-category-tabs" role="group" aria-label="Prodigy category">' + categoryTabs + '</div>' +
       (selectedCategory === 'All' || selectedCategory === 'Rivals' ? '<div class="league-region-tabs prodigy-region-tabs" role="group" aria-label="Filter rivals by region">' + regionTabs + '</div>' : '') +
