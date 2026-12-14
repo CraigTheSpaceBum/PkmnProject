@@ -20,6 +20,7 @@ function leagueFindNpc(entry){
  const names=liveNames.filter(Boolean).map(leagueNormName);
  const region=String(entry.region||entry.regions?.[0]||'').toLowerCase();
  const candidates=state.npcs.filter(npc=>{
+  if(!npc||typeof npc!=='object')return false;
   if(!names.includes(leagueNormName(String(npc.name||'').split(' · ')[0])))return false;
   const npcRegion=leagueNpcRegion(npc);
   return region==='hoenn'?npcRegion==='hoenn':region==='kanto'||region==='johto'?npcRegion!=='hoenn':true;
@@ -157,7 +158,7 @@ function leagueSafeRecord(entry,renderer){
  catch(error){
   console.error('Could not render one regional league record.',entry?.id||entry?.name,error);
   const name=esc(entry?.name||entry?.facility||'League record');
-  const region=esc(entry?.region||entry?.regions?.join(' / ')||'Regional league');
+  const region=esc(entry?.region||(Array.isArray(entry?.regions)?entry.regions.join(' / '):'')||'Regional league');
   return '<article class="league-card league-render-warning" role="status"><div class="league-card-title"><div class="league-card-kicker">'+region+'</div><h3>'+name+'</h3><small>This record could not be displayed. The rest of the league remains available.</small></div></article>';
  }
 }
