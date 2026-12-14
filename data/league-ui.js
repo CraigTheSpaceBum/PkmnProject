@@ -99,8 +99,10 @@ function leagueStats(party){
  return party.length+' Pokémon · avg Lv. '+avg+' · highest Lv. '+Math.max(...levels);
 }
 function leaguePortrait(entry,npc){
+ const region=String(entry.region||entry.regions?.[0]||'').toLowerCase();
+ const preferGameArt=['johto','sinnoh','unova'].includes(region);
+ if(entry.portrait&&(preferGameArt||!npc))return '<div class="league-trainer-art"><img src="'+esc(entry.portrait)+'" alt="'+esc(entry.name)+' battle trainer sprite" loading="lazy" onerror="this.style.display=\'none\';this.parentNode.classList.add(\'missing\')"></div>';
  if(npc)return '<div class="league-trainer-art">'+trainerBattlePortrait(npc)+'</div>';
- if(entry.portrait)return '<div class="league-trainer-art"><img src="'+esc(entry.portrait)+'" alt="'+esc(entry.name)+' battle trainer sprite" loading="lazy" onerror="this.style.display=\'none\';this.parentNode.classList.add(\'missing\')"></div>';
  return '<div class="league-trainer-art missing"><span>✦</span></div>';
 }
 let leagueBadgeMemo=new WeakMap();
