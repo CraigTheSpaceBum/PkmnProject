@@ -1000,6 +1000,7 @@ function openMapScene(mapName,spawnTile=null,preserveReturn=false){
  // A Saffron selection now opens a different (full-size) atlas root than older
  // saves recorded, so discard only that map's stale pre-fix camera position.
  if(mapName==='SaffronCity')state.mapCameraScroll=null;
+ if(SAFARI_ZONE_OUTDOOR_MAPS.includes(mapName))state.safariZoneCameraReset=true;
  state.selectedMap=mapName;
  const town=Object.entries(TOWN_MAPS).find(([,meta])=>meta.mapId===mapName)?.[0];
  if(town)state.selectedTown=town;
@@ -1032,7 +1033,8 @@ function render(){
  const hoennViewport=root.querySelector('.hoenn-stage-scroll');
  if(hoennViewport?.dataset.hoennMap)state.hoennMapScroll={map:hoennViewport.dataset.hoennMap,left:hoennViewport.scrollLeft,top:hoennViewport.scrollTop};
  const camera=root.querySelector('.world-map-camera[data-camera-kind="firered"]');
- if(camera&&camera.dataset.mapName)state.mapCameraScroll={map:camera.dataset.mapName,left:camera.scrollLeft,top:camera.scrollTop};
+ if(state.safariZoneCameraReset){state.mapCameraScroll=null;state.safariZoneCameraReset=false;}
+ else if(camera&&camera.dataset.mapName)state.mapCameraScroll={map:camera.dataset.mapName,left:camera.scrollLeft,top:camera.scrollTop};
  document.querySelector('#nav-people-count').textContent=state.npcs.length;
  document.querySelector('#nav-place-count').textContent=catalog.places.length;
  const legendaryCount=document.querySelector('#nav-legendary-count');if(legendaryCount)legendaryCount.textContent=String((state.legendaryRecords||[]).length||LEGENDARY_POKEMON_INDEX.reduce((total,group)=>total+group.dex.length,0));
@@ -1740,7 +1742,8 @@ function renderWorldScene(){
  if(!map||!layout)return '<div class="world-map-experience"><div class="world-map-unavailable">The original FireRed map data could not be found.</div><button class="btn btn-light btn-sm" data-action="back-overview">← Regional overview</button></div>';
  const composite=buildFireRedConnectedLayout(mapName);if(!composite)return '<div class="world-map-experience"><div class="world-map-unavailable">The connected FireRed maps could not be assembled.</div></div>';
  const safariZoneAtlas=SAFARI_ZONE_OUTDOOR_MAPS.includes(mapName);
- const residents=state.npcs.filter(n=>(n.currentMap||n.source?.map)===mapName).sort((a,b)=>String(a.id).localeCompare(String(b.id))),selected=residents.find(n=>n.id===state.selectedId)||residents[0];
+ const residentMaps=safariZoneAtlas?SAFARI_ZONE_OUTDOOR_MAPS:[mapName];
+ const residents=state.npcs.filter(n=>residentMaps.includes(n.currentMap||n.source?.map)).sort((a,b)=>String(a.id).localeCompare(String(b.id))),selected=residents.find(n=>n.id===state.selectedId)||residents[0];
  const residentList=residents.length?residents.map(n=>'<button class="town-resident-row '+(selected?.id===n.id?'selected':'')+'" data-action="inspect-person" data-id="'+esc(n.id)+'">'+face(n,'mini-portrait')+'<span><strong>'+esc(n.name)+'</strong><small>'+esc(n.occupation)+' · '+esc(n.source?.graphicsId||'FireRed resident')+'</small></span><i>↗</i></button>').join(''):'<div class="empty-state">No FireRed event characters are placed on this map.</div>';
  const connections=safariZoneAtlas
   ?SAFARI_ZONE_OUTDOOR_MAPS.filter(targetName=>targetName!==mapName).map(targetName=>'<button class="world-map-link" data-action="select-world-map" data-map="'+esc(targetName)+'">'+esc(catalog.worldMaps[targetName].displayName)+' <small>view area</small></button>').join('')
