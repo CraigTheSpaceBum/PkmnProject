@@ -2462,7 +2462,8 @@ async function loadHoennMapJson(id){
 }
 async function buildHoennConnectedLayout(startMapId){
  const groups=await hoennMapGroupsPromise,layoutIndex=await hoennLayoutsPromise;
- const connectionNames=new Set(groups?.connections_include_order||groups?.gMapGroup_TownsAndRoutes||[]);
+ const connectionOrder=groups?.connections_include_order||groups?.gMapGroup_TownsAndRoutes||[];
+ const connectionNames=new Set(connectionOrder);
  const mainNames=new Set(groups?.gMapGroup_TownsAndRoutes||[]);
  const layoutById=new Map((layoutIndex.layouts||[]).map(layout=>[layout.id,layout]));
  const mapNameByKey=new Map([...connectionNames].map(name=>[normalizeHoennMapKey(name),name]));
@@ -2513,6 +2514,51 @@ async function buildHoennConnectedLayout(startMapId){
  };
  await expandConnectedMaps();
  if(!records.has(startMapId))throw new Error('The selected Emerald map could not be assembled: '+startMapId);
+
+ // Resolve the complete connected atlas in canonical Hoenn map order. A plain
+ // breadth-first placement lets a route discovered from one side win even when
+ // a town/route connection reached later gives a different origin.
+ const connectionRank=new Map(connectionOrder.map((name,index)=>[name,index]));
+ const layoutPriority=name=>{
+  // Route 115 -> Route 114 is the stable western anchor for Fallarbor.
+  // Process Route 114 before Route 113 so Fallarbor is attached to Route 114.
+  if(name==='Route115')return 27.1;
+  if(name==='Route114')return 27.2;
+  return connectionRank.get(name)??Number.MAX_SAFE_INTEGER;
+ };
+ // The upstream Route 113 / Fallarbor connection pair is two tiles out of
+ // phase with the Route 114 side of the same town. Keep that correction local
+ // to this display layout; do not alter the imported Emerald map JSON.
+ const layoutOffset=(sourceId,connection,targetName)=>{
+  const key=sourceId+'|'+String(connection.direction||'')+'|'+targetName;
+  if(key==='Route113|left|FallarborTown')return 2;
+  if(key==='FallarborTown|right|Route113')return -2;
+  return Number(connection.offset)||0;
+ };
+ positions.clear();
+ positions.set(startMapId,{x:0,y:0});
+ const placementQueue=[startMapId],placedMaps=new Set();
+ while(placementQueue.length){
+  placementQueue.sort((a,b)=>layoutPriority(a)-layoutPriority(b)||a.localeCompare(b));
+  const currentId=placementQueue.shift();
+  if(placedMaps.has(currentId))continue;
+  placedMaps.add(currentId);
+  const record=records.get(currentId),origin=positions.get(currentId);
+  if(!record||!origin)continue;
+  for(const connection of record.map.connections||[]){
+   const targetName=resolveMapName(connection.map),target=records.get(targetName);
+   if(!target||positions.has(targetName))continue;
+   const offset=layoutOffset(currentId,connection,targetName);
+   let next;
+   if(connection.direction==='up')next={x:origin.x+offset,y:origin.y-target.height};
+   else if(connection.direction==='down')next={x:origin.x+offset,y:origin.y+record.height};
+   else if(connection.direction==='left')next={x:origin.x-target.width,y:origin.y+offset};
+   else if(connection.direction==='right')next={x:origin.x+record.width,y:origin.y+offset};
+   else continue;
+   positions.set(targetName,next);
+   placementQueue.push(targetName);
+  }
+ }
 
  // The Battle Frontier is geographically offshore and is not joined to the mainland by a walkable map connection.
  // Keep its two original exterior maps together as a detached eastern island cluster.
