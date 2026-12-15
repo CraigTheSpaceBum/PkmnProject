@@ -32,19 +32,19 @@ jobs:
       - name: Verify published Unova battle sprite atlases and badge models exist
         run: |
           for asset in \
-            pokebw2/res/trainers/sprites/front/leader_cheren/sheet.png \
-            pokebw2/res/trainers/sprites/front/leader_roxie/sheet.png \
-            pokebw2/res/trainers/sprites/front/leader_burgh/sheet.png \
-            pokebw2/res/trainers/sprites/front/leader_elesa/sheet.png \
-            pokebw2/res/trainers/sprites/front/leader_clay/sheet.png \
-            pokebw2/res/trainers/sprites/front/leader_skyla/sheet.png \
-            pokebw2/res/trainers/sprites/front/leader_drayden/sheet.png \
-            pokebw2/res/trainers/sprites/front/leader_marlon/sheet.png \
-            pokebw2/res/trainers/sprites/front/elite_four_caitlin/sheet.png \
-            pokebw2/res/trainers/sprites/front/elite_four_grimsley/sheet.png \
-            pokebw2/res/trainers/sprites/front/elite_four_marshal/sheet.png \
-            pokebw2/res/trainers/sprites/front/elite_four_shauntal/sheet.png \
-            pokebw2/res/trainers/sprites/front/champion/sheet.png \
+            assets/sprites/unova-trainers/leader_cheren.png \
+            assets/sprites/unova-trainers/leader_roxie.png \
+            assets/sprites/unova-trainers/leader_burgh.png \
+            assets/sprites/unova-trainers/leader_elesa.png \
+            assets/sprites/unova-trainers/leader_clay.png \
+            assets/sprites/unova-trainers/leader_skyla.png \
+            assets/sprites/unova-trainers/leader_drayden.png \
+            assets/sprites/unova-trainers/leader_marlon.png \
+            assets/sprites/unova-trainers/elite_four_caitlin.png \
+            assets/sprites/unova-trainers/elite_four_grimsley.png \
+            assets/sprites/unova-trainers/elite_four_marshal.png \
+            assets/sprites/unova-trainers/elite_four_shauntal.png \
+            assets/sprites/unova-trainers/champion_iris.png \
             assets/sprites/unova-badges/basic.glb \
             assets/sprites/unova-badges/toxic.glb \
             assets/sprites/unova-badges/insect.glb \
@@ -63,19 +63,19 @@ jobs:
           import { readFileSync } from 'node:fs';
 
           const spritePaths = [
-            'pokebw2/res/trainers/sprites/front/leader_cheren/sheet.png',
-            'pokebw2/res/trainers/sprites/front/leader_roxie/sheet.png',
-            'pokebw2/res/trainers/sprites/front/leader_burgh/sheet.png',
-            'pokebw2/res/trainers/sprites/front/leader_elesa/sheet.png',
-            'pokebw2/res/trainers/sprites/front/leader_clay/sheet.png',
-            'pokebw2/res/trainers/sprites/front/leader_skyla/sheet.png',
-            'pokebw2/res/trainers/sprites/front/leader_drayden/sheet.png',
-            'pokebw2/res/trainers/sprites/front/leader_marlon/sheet.png',
-            'pokebw2/res/trainers/sprites/front/elite_four_caitlin/sheet.png',
-            'pokebw2/res/trainers/sprites/front/elite_four_grimsley/sheet.png',
-            'pokebw2/res/trainers/sprites/front/elite_four_marshal/sheet.png',
-            'pokebw2/res/trainers/sprites/front/elite_four_shauntal/sheet.png',
-            'pokebw2/res/trainers/sprites/front/champion/sheet.png'
+            'assets/sprites/unova-trainers/leader_cheren.png',
+            'assets/sprites/unova-trainers/leader_roxie.png',
+            'assets/sprites/unova-trainers/leader_burgh.png',
+            'assets/sprites/unova-trainers/leader_elesa.png',
+            'assets/sprites/unova-trainers/leader_clay.png',
+            'assets/sprites/unova-trainers/leader_skyla.png',
+            'assets/sprites/unova-trainers/leader_drayden.png',
+            'assets/sprites/unova-trainers/leader_marlon.png',
+            'assets/sprites/unova-trainers/elite_four_caitlin.png',
+            'assets/sprites/unova-trainers/elite_four_grimsley.png',
+            'assets/sprites/unova-trainers/elite_four_marshal.png',
+            'assets/sprites/unova-trainers/elite_four_shauntal.png',
+            'assets/sprites/unova-trainers/champion_iris.png'
           ];
 
           for (const path of spritePaths) {
@@ -91,12 +91,13 @@ jobs:
           }
 
           const leagueDirectory = readFileSync('data/league-directory.js', 'utf8');
-          if (!leagueDirectory.includes('pokebw2/res/trainers/sprites/front/leader_clay/sheet.png')) {
+          if (!leagueDirectory.includes('assets/sprites/unova-trainers/leader_clay.png')) {
             throw new Error('Clay must use the original Black 2 trainer atlas.');
           }
           const leagueUi = readFileSync('data/league-ui.js', 'utf8');
           if (!leagueUi.includes('const isBlack2Atlas=width>=240&&height>=120') ||
-              !leagueUi.includes('const sourceX=isBlack2Atlas?width-frameWidth:0')) {
-            throw new Error('Black 2 trainer atlases must be cropped to the assembled upper-right frame.');
+              !leagueUi.includes('const sourceX=isBlack2Atlas?width-frameWidth:0') ||
+              !leagueUi.includes('const frameHeight=isBlack2Atlas?Math.min(128,height):height;')) {
+            throw new Error('Black 2 trainer atlases must be cropped to the complete 80x128 upper-right frame.');
           }
           NODE

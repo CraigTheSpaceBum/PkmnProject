@@ -118,14 +118,12 @@ function leaguePrepareTransparentTrainerSprite(img){
  if(width<2||height<1)return;
  img.dataset.leagueSpriteProcessing='true';
  try{
-  // HeartGold and Platinum trainer portraits use 160×80 two-frame strips;
-  // take the first complete frame. Black 2 decomp trainer sheets are 256×128
-  // atlases: loose body parts occupy the left, while the assembled portrait is
-  // the 80×80 frame at the upper-right. Extract that frame to keep boots/legs
-  // intact without rendering the detached pieces along the bottom.
+  // Black 2 trainer atlases are 256×128. Their assembled full-body portrait
+  // occupies the rightmost 80×128 region; the left side contains loose parts.
+  // Extract the full-height portrait, not an 80×80 crop that cuts off the legs.
   const isBlack2Atlas=width>=240&&height>=120;
   const frameWidth=isBlack2Atlas?Math.min(80,width):(width>height?Math.max(1,Math.floor(width/2)):width);
-  const frameHeight=isBlack2Atlas?Math.min(80,height):height;
+  const frameHeight=isBlack2Atlas?Math.min(128,height):height;
   const sourceX=isBlack2Atlas?width-frameWidth:0;
   const canvas=document.createElement('canvas');
   canvas.width=frameWidth;
@@ -133,9 +131,18 @@ function leaguePrepareTransparentTrainerSprite(img){
   const context=canvas.getContext('2d',{willReadFrequently:true});
   if(!context)throw new Error('Canvas 2D context is unavailable');
   context.drawImage(img,sourceX,0,frameWidth,frameHeight,0,0,frameWidth,frameHeight);
+
+  // Key transparency from the atlas background rather than a cropped sprite pixel.
+  const sampleCanvas=document.createElement('canvas');
+  sampleCanvas.width=1;
+  sampleCanvas.height=1;
+  const sampleContext=sampleCanvas.getContext('2d',{willReadFrequently:true});
+  if(!sampleContext)throw new Error('Canvas sampling context is unavailable');
+  sampleContext.drawImage(img,0,0,1,1,0,0,1,1);
+  const background=sampleContext.getImageData(0,0,1,1).data;
   const frame=context.getImageData(0,0,frameWidth,frameHeight);
   const pixels=frame.data;
-  const keyR=pixels[0],keyG=pixels[1],keyB=pixels[2];
+  const keyR=background[0],keyG=background[1],keyB=background[2];
   const toleranceSquared=18*18;
   for(let i=0;i<pixels.length;i+=4){
    if(pixels[i+3]===0)continue;
@@ -149,7 +156,7 @@ function leaguePrepareTransparentTrainerSprite(img){
  }catch(error){
   delete img.dataset.leagueSpriteProcessing;
   img.dataset.leagueSpritePrepared='failed';
-  console.warn('Could not remove the palette background from a regional trainer sprite.',error);
+  console.warn('Could not prepare a regional trainer sprite.',error);
  }
 }
 function leaguePortrait(entry,npc){
