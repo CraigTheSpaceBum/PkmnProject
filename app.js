@@ -179,6 +179,10 @@ const formatClock = total => { const t=((total%1440)+1440)%1440,h=Math.floor(t/6
 const initials = name => name.replace(/[^A-Za-z ]/g,'').split(/\s+/).slice(0,2).map(x=>x[0]||'').join('').toUpperCase();
 // Sprite sheets hold many animation frames: [frameW, frameH, sheetW, sheetH] per sheet (from pret object-event graphics info).
 const SPRITE_FRAMES = {"agatha":[16,32,48,32],"balding_man":[16,32,160,32],"beauty":[16,32,160,32],"biker":[32,32,320,32],"bill":[16,32,144,32],"black_belt":[16,32,160,32],"blaine":[16,32,48,32],"blue":[16,32,144,32],"boy":[16,32,160,32],"brock":[16,32,48,32],"bruno":[16,32,48,32],"bug_catcher":[16,32,160,32],"cable_club_receptionist":[16,32,48,32],"cameraman":[16,32,144,32],"camper":[16,32,160,32],"captain":[16,32,144,32],"celio":[16,32,144,32],"channeler":[16,32,160,32],"chef":[16,32,144,32],"clerk":[16,32,144,32],"cooltrainer_f":[16,32,160,32],"cooltrainer_m":[16,32,160,32],"crush_girl":[16,32,160,32],"daisy":[16,32,144,32],"erika":[16,32,48,32],"fat_man":[16,32,144,32],"fisher":[16,32,160,32],"gba_kid":[16,32,48,32],"gentleman":[16,32,160,32],"giovanni":[16,32,144,32],"green_bike":[32,32,288,32],"green_fish":[32,32,384,32],"green_item":[16,32,144,32],"green_normal":[16,32,144,32],"green_surf":[32,32,288,32],"green_surf_run":[16,32,224,32],"green_vs_seeker_bike":[32,32,192,32],"gym_guy":[16,32,144,32],"hiker":[16,32,160,32],"koga":[16,32,48,32],"lance":[16,32,48,32],"lass":[16,32,160,32],"little_boy":[16,16,144,16],"little_girl":[16,16,160,16],"lorelei":[16,32,144,32],"lt_surge":[16,32,48,32],"man":[16,32,160,32],"mg_deliveryman":[16,32,48,32],"misty":[16,32,48,32],"mom":[16,32,48,32],"mr_fuji":[16,32,144,32],"nurse":[16,32,64,32],"old_man_1":[16,32,160,32],"old_man_2":[16,32,144,32],"old_man_lying_down":[32,32,32,32],"old_woman":[16,32,144,32],"picnicker":[16,32,160,32],"poke_maniac":[16,32,160,32],"policeman":[16,32,144,32],"prof_oak":[16,32,144,32],"red_bike":[32,32,288,32],"red_fish":[32,32,384,32],"red_item":[16,32,144,32],"red_normal":[16,32,144,32],"red_surf":[32,32,288,32],"red_surf_run":[16,32,224,32],"red_vs_seeker_bike":[32,32,192,32],"rich_boy":[16,32,144,32],"rocker":[16,32,160,32],"rocket_f":[16,32,144,32],"rocket_m":[16,32,144,32],"rs_brendan":[16,32,144,32],"rs_may":[16,32,144,32],"sabrina":[16,32,48,32],"sailor":[16,32,160,32],"scientist":[16,32,160,32],"sitting_boy":[16,32,48,32],"swimmer_f_land":[16,32,160,32],"swimmer_f_water":[16,32,160,32],"swimmer_m_land":[16,32,160,32],"swimmer_m_water":[16,32,160,32],"teachy_tv_host":[16,32,144,32],"trainer_tower_dude":[16,32,48,32],"tuber_f":[16,16,160,16],"tuber_m_land":[16,16,160,16],"tuber_m_water":[16,16,160,16],"union_room_receptionist":[16,32,48,32],"unused_male_receptionist":[16,32,48,32],"unused_man":[16,32,48,32],"unused_woman":[16,32,144,32],"woman_1":[16,32,160,32],"woman_2":[16,32,160,32],"woman_3":[16,32,144,32],"worker_f":[16,32,160,32],"worker_m":[16,32,160,32],"youngster":[16,32,160,32]};
+const EMERALD_LOCAL_SPRITE_FRAME_OVERRIDES = Object.freeze({
+ "brawly":3,"drake":3,"flannery":3,"glacia":3,"liza":3,"phoebe":3,
+ "roxanne":3,"sidney":3,"tate":3,"wattson":3,"winona":3
+});
 const spriteFrame = (avatar, sourceRef=null) => {
  const graphicsId=typeof sourceRef==='string'?sourceRef:(sourceRef?.source?.graphicsId||sourceRef?.graphicsId||'');
  const graphicsKey=String(graphicsId).replace(/^OBJ_EVENT_GFX_/i,'').toUpperCase();
@@ -189,6 +193,14 @@ const spriteFrame = (avatar, sourceRef=null) => {
  // games' PNG sheets can have different widths. Never cross-apply frame data.
  if(isEmeraldSource&&graphicsKey==='VAR_0')return [16,32,144,32]; // RS Brendan walking.png has 9 frames.
  if(isEmeraldSource&&graphicsKey==='VAR_3')return [32,32,288,32];
+ // Local named Emerald exports are curated strips: eleven are 3-frame images,
+ // while source decomp metadata describes their original graphics as 9 frames.
+ // Override only assets/sprites/emerald-people; raw decomp sheets keep source metadata.
+ const localEmeraldPrefix='assets/sprites/emerald-people/';
+ const localEmeraldName=source.startsWith(localEmeraldPrefix)&&source.endsWith('.png')
+  ?source.slice(localEmeraldPrefix.length,-4).toLowerCase():'';
+ const localEmeraldFrameCount=localEmeraldName?EMERALD_LOCAL_SPRITE_FRAME_OVERRIDES[localEmeraldName]:0;
+ if(localEmeraldFrameCount)return [16,32,16*localEmeraldFrameCount,32];
  const emeraldMeta=isEmeraldSource?window.PALLET_EMERALD_SPRITE_FRAMES?.[graphicsKey]:null;
  if(emeraldMeta){const width=Number(emeraldMeta[0])||16,height=Number(emeraldMeta[1])||32,frames=Math.max(1,Number(emeraldMeta[2])||1);return [width,height,width*frames,height];}
  const key=source.split('/').pop().replace(/\.png$/i,'').toLowerCase();
@@ -1237,11 +1249,10 @@ function probeNpcSprite(src){
 }
 function applyNpcSpriteFallback(el,npc){
  el.dataset.spriteStatus='fallback';
- const avatar=String(npc?.avatar||'');
- const isEmeraldArt=!!el.closest('.hoenn-map-object')||String(npc?.game||npc?.source?.game||'').toLowerCase().includes('emerald');
- const fallback=avatar.startsWith('assets/sprites/people/')?avatar:(isEmeraldArt?'pokeemerald/graphics/object_events/pics/people/man_1.png':'assets/sprites/people/man.png');
- el.style.setProperty('--sprite',`url('${fallback}')`);
- if(fallback.includes('pokeemerald/graphics/object_events/'))makeEmeraldSpriteTransparent(fallback).then(url=>{if(el.isConnected)el.style.setProperty('--sprite',`url("${url}")`)});
+ // This runs only after the source URL failed. Never select that same failed
+ // avatar again; use the known-good local base NPC sprite as the true fallback.
+ const fallback='assets/sprites/people/man.png';
+ el.style.setProperty('--sprite',`url("${fallback}")`);
  const fallbackFrame=spriteFrame(fallback,null)||[16,32,160,32];
  el.style.setProperty('--sheet-w',`${fallbackFrame[2]/Math.max(1,fallbackFrame[0])*100}%`);
 }
