@@ -1016,6 +1016,11 @@ function renderLeagueUnavailable(kind){
 }
 function render(){
  if(!catalog||!state)return;
+ // Keep the native region menu alive during simulation updates. Replacing the overview DOM
+ // while its select is focused closes the browser's open option list.
+ if(currentView==='overview'&&root.contains(document.activeElement)&&document.activeElement.matches?.('[data-overview-region]')){
+  refreshOverviewFeed();renderClock();return;
+ }
  // In this world model, every resident is also a Pokémon trainer.
  state.npcs.forEach(person=>{person.isTrainer=true});
  const pageScroll={x:window.scrollX||0,y:window.scrollY||0,viewTop:root.scrollTop||0,viewLeft:root.scrollLeft||0};
@@ -1334,7 +1339,7 @@ function renderMap(){
  // Each FireRed region uses the same 240 × 160 coordinate space. Render one
  // selected region at a time and scale its markers against that image.
  // Zoom Kanto to the full map window; route and town pins share this layout.
- const layout=activeRegion==='kanto'?{x:0,y:-46.6667,w:920,h:613.3333}:{x:122.5,y:58,w:675,h:450};
+ const layout=activeRegion==='kanto'?{x:0,y:-70.6667,w:920,h:613.3333}:{x:122.5,y:58,w:675,h:450};
  const mapPins={'Pallet Town':{x:67.55,y:123.55},'Viridian City':{x:67.55,y:99.55},'Pewter City':{x:67.55,y:67.55},'Cerulean City':{x:147.55,y:59.55},'Vermilion City':{x:147.55,y:107.55},'Lavender Town':{x:179.55,y:83.55},'Celadon City':{x:123.55,y:83.55},'Saffron City':{x:147.55,y:83.55},'Fuchsia City':{x:131.55,y:131.55},'Cinnabar Island':{x:67.55,y:147.55},'Indigo Plateau':{x:51.55,y:59.55},'One Island':{x:43.55,y:99.55},'Two Island':{x:107.55,y:107.55},'Three Island':{x:179.55,y:131.55},'Four Island':{x:59.55,y:67.55},'Five Island':{x:163.55,y:123.55},'Six Island':{x:171.55,y:75.55},'Seven Island':{x:75.55,y:99.55}};
  const places=towns.map((name,index)=>{
   const section=catalog.mapSections?.[sectionFor(name)];
@@ -1942,7 +1947,9 @@ function wanderHoennResidents(){
 function renderNowCard(npc){const quote=memoryFor(npc);return `<div class="panel now-card"><div class="panel-header"><div class="panel-title">A moment in Kanto</div><div class="panel-subtitle">RIGHT NOW</div></div><div class="panel-content"><div class="resident-summary">${face(npc,'portrait')}<div><h3>${esc(npc.name)}</h3><p>${esc(npc.occupation)} · age ${npc.age}</p></div></div><div class="resident-tags"><span class="tag accent">${esc(actionFor(npc))}</span>${npc.traits.slice(0,2).map(t=>`<span class="tag">${esc(t)}</span>`).join('')}</div><div class="resident-quote"><b>ON THEIR MIND</b>“${esc(quote)}”</div><div class="relationship-row"><span>At</span><span class="relationship-pill">${esc(npc.currentLocation)}</span><span>·</span><span>${npc.team.length?`travels with ${esc(npc.team[0])}`:'taking a quiet day'}</span></div><button class="btn btn-lime btn-sm" style="margin-top:14px;width:100%" data-action="inspect-person" data-id="${npc.id}">Open resident profile ↗</button></div></div>`}
 function memoryFor(npc){return npc.memories?.at(-1)||`${npc.name} is enjoying the day in ${npc.currentLocation}.`}
 function actionFor(npc){const h=Math.floor(state.minute/60);if(h<6||h>=22)return 'Resting at home';if(h>=9&&h<17&&npc.workLocation===npc.currentLocation)return 'At work';if(npc.isTrainer&&h>=15&&h<19)return 'Training with their team';return choose(['Catching up with a neighbor','Taking the scenic route','Running an errand','Looking after a Pokémon'],hash(npc.id+state.day+Math.floor(state.minute/30)))}
-function renderFeed(){return `<div class="panel feed-panel"><div class="panel-header"><div class="panel-title">World journal</div><div class="live-label"><span></span>LIVE FEED</div></div><div class="feed-list">${state.feed.slice(0,5).map(e=>`<div class="feed-item"><div class="feed-time">${formatClock(e.time)}</div><div class="feed-copy"><span class="feed-icon">${esc(e.icon||'·')}</span>${e.text}</div></div>`).join('')}</div></div>`}
+function renderFeedItems(){return state.feed.slice(0,5).map(e=>`<div class="feed-item"><div class="feed-time">${formatClock(e.time)}</div><div class="feed-copy"><span class="feed-icon">${esc(e.icon||'·')}</span>${e.text}</div></div>`).join('')}
+function refreshOverviewFeed(){const list=root.querySelector('.overview-grid .right-stack .feed-panel .feed-list');if(list)list.innerHTML=renderFeedItems()}
+function renderFeed(){return `<div class="panel feed-panel"><div class="panel-header"><div class="panel-title">World journal</div><div class="live-label"><span></span>LIVE FEED</div></div><div class="feed-list">${renderFeedItems()}</div></div>`}
 
 function peopleMiniPokemonSprite(name,record={}){
  const label=String(name||'Unknown Pokémon').trim();
@@ -3242,6 +3249,7 @@ function handleInput(e){if(e.target.matches('[data-search]')){const cursor=e.tar
 function handleChange(e){
  if(e.target.matches('[data-overview-region]')){
   const region=e.target.value;
+  e.target.blur();
   if(EVENT_ISLAND_REGIONS[region]){
    const event=EVENT_ISLAND_REGIONS[region];
    state.overviewRegion=region;
