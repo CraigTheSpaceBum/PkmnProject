@@ -97,7 +97,9 @@ jobs:
           const leagueUi = readFileSync('data/league-ui.js', 'utf8');
           if (!leagueUi.includes('const isBlack2Atlas=width>=240&&height>=120') ||
               !leagueUi.includes('const sourceX=isBlack2Atlas?width-frameWidth:0') ||
-              !leagueUi.includes('const frameHeight=isBlack2Atlas?Math.min(128,height):height;')) {
-            throw new Error('Black 2 trainer atlases must be cropped to the complete 80x128 upper-right frame.');
+              !leagueUi.includes('const frameHeight=isBlack2Atlas?Math.min(128,height):height;') ||
+              !leagueUi.includes('if(component.length>bestCount)') ||
+              !leagueUi.includes('const outputWidth=maxX-minX+1+padding*2')) {
+            throw new Error('Black 2 trainer portraits must isolate and tightly trim the main full-body character.');
           }
           NODE
