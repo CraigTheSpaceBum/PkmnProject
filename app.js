@@ -920,9 +920,9 @@ function loadState(catalog){
      return {...hydrated,currentRegion:hydrated.currentRegion||(game.includes('emerald')?'hoenn':'kanto'),homeRegion:hydrated.homeRegion||(game.includes('emerald')?'hoenn':'kanto'),workRegion:hydrated.workRegion||(game.includes('emerald')?'hoenn':'kanto'),currentMap:hydrated.currentMap||TOWN_MAPS[hydrated.home]?.mapId||hydrated.source?.map||'',mapPosition:hydrated.mapPosition||null};
     });
     const savedIds=new Set(saved.map(n=>String(n.id))),removed=new Set(value.removedNpcIds||[]);
-    // Backfill canonical NPCs added after this browser save was created.
-    // Respect explicit removals, but never let an older save permanently hide new FireRed actors.
-    const missing=base.npcs.filter(n=>!savedIds.has(String(n.id))&&!removed.has(String(n.id)));
+    // Backfill the requested Saffron City cast only. Do not repopulate unrelated
+    // towns in established saves as a side effect of opening this map.
+    const missing=base.npcs.filter(n=>n.source?.region==='Saffron City'&&!savedIds.has(String(n.id))&&!removed.has(String(n.id)));
     const mergedRivals=mergeSavedHoennRivalProfiles([...saved,...missing],base.npcs);
      const loaded={...base,...value,npcs:mergeSavedHoennNamedProfiles(mergedRivals,base.npcs),removedNpcIds:[...removed]};
     if(['birth','navel'].includes(loaded.overviewRegion))loaded.overviewRegion='hoenn';
@@ -1660,7 +1660,10 @@ function buildFireRedConnectedLayout(rootMapName){
   }
  }
  const canonicalAnchor=['PalletTown','OneIsland','TwoIsland','ThreeIsland','FourIsland','FiveIsland','SixIsland','SevenIsland'].find(id=>positions.has(id));
- if(canonicalAnchor&&canonicalAnchor!==rootMapName)return buildFireRedConnectedLayout(canonicalAnchor);
+ // When Saffron City itself is selected, keep it as the atlas root so its
+ // full-size map, original NPC placements and building warps are actually shown.
+ // Other Kanto views retain the shared Pallet Town-anchored regional atlas.
+ if(canonicalAnchor&&canonicalAnchor!==rootMapName&&rootMapName!=='SaffronCity')return buildFireRedConnectedLayout(canonicalAnchor);
  let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;
  for(const [id,origin] of positions){
   const map=catalog.worldMaps[id],layout=catalog.worldLayouts[map.layout];
@@ -1700,7 +1703,7 @@ function renderWorldScene(){
     '<img class="world-overworld-base" src="'+esc(record.layout.base)+'" alt="" draggable="false">'+
     '<div class="world-overworld-npc-layer">'+npcMarks+'</div>'+
     '<img class="world-overworld-front" src="'+esc(record.layout.front)+'" alt="" draggable="false">'+
-    '<div class="world-overworld-door-layer">'+renderWarpButtons(record.map,record.layout,record.id)+renderFireRedConnectionButtons(record.map,record.layout)+'</div>'+
+    '<div class="world-overworld-door-layer">'+renderWarpButtons(record.map,record.layout,record.id)+(record.id==='SaffronCity'?renderFireRedConnectionButtons(record.map,record.layout):'')+'</div>'+
    '</div></div>';
  }).join('');
  const atlas='<div class="world-map-atlas" style="width:'+(composite.width*32)+'px;height:'+(composite.height*32)+'px">'+submaps+'</div>';
@@ -3658,7 +3661,7 @@ function renderClock(){const mapClock=root.querySelector('#world-map-clock');if(
 function persist(){try{localStorage.setItem('pallet-world-v2',JSON.stringify(state))}catch{toast('Browser storage is full. Export your world to keep a backup.')}}
 function queuePersist(){clearTimeout(saveTimer);saveTimer=setTimeout(persist,1100)}
 function exportWorld(){const blob=new Blob([JSON.stringify(state,null,2)],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download=`pallet-world-day-${state.day}.json`;a.click();URL.revokeObjectURL(url);toast('World export saved.')}
-function importWorld(e){const file=e.target.files?.[0];if(!file)return;const reader=new FileReader();reader.onload=()=>{try{const data=JSON.parse(String(reader.result));if(!Array.isArray(data.npcs)||!data.npcs.length)throw new Error('This is not a Pallet world export.');const byId=canonicalActorById(catalog);const base=makeWorld(catalog),saved=data.npcs.map(n=>{const hydrated=hydrateSavedNpc(n,byId),game=String(hydrated.game||hydrated.source?.game||'firered').toLowerCase();return {...hydrated,currentRegion:hydrated.currentRegion||(game.includes('emerald')?'hoenn':'kanto'),homeRegion:hydrated.homeRegion||(game.includes('emerald')?'hoenn':'kanto'),workRegion:hydrated.workRegion||(game.includes('emerald')?'hoenn':'kanto'),currentMap:hydrated.currentMap||TOWN_MAPS[hydrated.home]?.mapId||hydrated.source?.map||'',mapPosition:hydrated.mapPosition||null};}),ids=new Set(saved.map(n=>String(n.id))),removed=new Set(data.removedNpcIds||[]),missing=base.npcs.filter(n=>!ids.has(String(n.id))&&!removed.has(String(n.id)));state={...base,...data,npcs:[...saved,...missing],removedNpcIds:[...removed]};ensureLegendaryRecords();persist();render();toast('World imported.')}catch(err){toast(err.message||'Could not read that world file.')}};reader.readAsText(file);e.target.value=''}
+function importWorld(e){const file=e.target.files?.[0];if(!file)return;const reader=new FileReader();reader.onload=()=>{try{const data=JSON.parse(String(reader.result));if(!Array.isArray(data.npcs)||!data.npcs.length)throw new Error('This is not a Pallet world export.');const byId=canonicalActorById(catalog);const base=makeWorld(catalog),saved=data.npcs.map(n=>{const hydrated=hydrateSavedNpc(n,byId),game=String(hydrated.game||hydrated.source?.game||'firered').toLowerCase();return {...hydrated,currentRegion:hydrated.currentRegion||(game.includes('emerald')?'hoenn':'kanto'),homeRegion:hydrated.homeRegion||(game.includes('emerald')?'hoenn':'kanto'),workRegion:hydrated.workRegion||(game.includes('emerald')?'hoenn':'kanto'),currentMap:hydrated.currentMap||TOWN_MAPS[hydrated.home]?.mapId||hydrated.source?.map||'',mapPosition:hydrated.mapPosition||null};}),ids=new Set(saved.map(n=>String(n.id))),removed=new Set(data.removedNpcIds||[]),missing=base.npcs.filter(n=>n.source?.region==='Saffron City'&&!ids.has(String(n.id))&&!removed.has(String(n.id)));state={...base,...data,npcs:[...saved,...missing],removedNpcIds:[...removed]};ensureLegendaryRecords();persist();render();toast('World imported.')}catch(err){toast(err.message||'Could not read that world file.')}};reader.readAsText(file);e.target.value=''}
 
 function connectEmulator(){if(!('EventSource'in window))return;try{const es=new EventSource(apiPath('/api/live'));es.addEventListener('emulator',e=>{try{emulator=JSON.parse(e.data);updateEmulator();}catch{}});es.onerror=()=>{if(emulator.lastAt&&Date.now()-emulator.lastAt>5000){emulator.connected=false;updateEmulator()}}}catch{}}
 function updateEmulator(){const fresh=emulator.connected&&Date.now()-emulator.lastAt<5000;document.querySelector('#emu-light').classList.toggle('connected',fresh);document.querySelector('#emu-state').textContent=fresh?'FIRERED CONNECTED':'SIMULATION ONLY';document.querySelector('#emu-substate').textContent=fresh?`${emulator.code||'GBA'} · frame ${Number(emulator.frame||0).toLocaleString()}`:'mGBA link not detected';const chip=document.querySelector('#emulator-chip');chip.classList.toggle('emulator-live',fresh);document.querySelector('#emulator-chip-text').textContent=fresh?'ROM LIVE · mGBA':'SIM RUNNING';}
