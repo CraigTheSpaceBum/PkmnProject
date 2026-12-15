@@ -2521,21 +2521,16 @@ async function buildHoennConnectedLayout(startMapId){
  const connectionRank=new Map(connectionOrder.map((name,index)=>[name,index]));
  const layoutPriority=name=>{
   // Route 115 -> Route 114 is the stable western anchor for Fallarbor.
-  // Process Route 114 before Route 113 so Fallarbor is attached to Route 114.
-  const route112Rank=connectionRank.get('Route112')??27;
-  if(name==='Route115')return route112Rank+0.1;
-  if(name==='Route114')return route112Rank+0.2;
+  // Process both before Route 111 and Route 112: each can reach Route 113
+  // from the north/east before Fallarbor has a chance to place it.
+  const route111Rank=connectionRank.get('Route111')??26;
+  if(name==='Route115')return route111Rank-0.2;
+  if(name==='Route114')return route111Rank-0.1;
   return connectionRank.get(name)??Number.MAX_SAFE_INTEGER;
  };
- // The upstream Route 113 / Fallarbor connection pair is two tiles out of
- // phase with the Route 114 side of the same town. Keep that correction local
- // to this display layout; do not alter the imported Emerald map JSON.
- const layoutOffset=(sourceId,connection,targetName)=>{
-  const key=sourceId+'|'+String(connection.direction||'')+'|'+targetName;
-  if(key==='Route113|left|FallarborTown')return 2;
-  if(key==='FallarborTown|right|Route113')return -2;
-  return Number(connection.offset)||0;
- };
+ // Preserve Emerald's original connection offsets. Fallarbor Town and Route 113
+ // both specify zero, so their atlas origins must share the same vertical position.
+ const layoutOffset=(_sourceId,connection,_targetName)=>Number(connection.offset)||0;
  positions.clear();
  positions.set(startMapId,{x:0,y:0});
  const placementQueue=[startMapId],placedMaps=new Set();
