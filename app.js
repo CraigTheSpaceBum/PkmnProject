@@ -2114,6 +2114,8 @@ function trainerBattlePic(npc){
  return isBattleTrainer(npc)?'youngster_front_pic.png':'';
 }
 function trainerBattlePortrait(npc){
+ const customPortrait=customTrainerPortraitPath(npc);
+ if(customPortrait)return '<span class="npc-profile-portrait npc-profile-trainer custom-trainer-battle-portrait"><img src="'+esc(customPortrait)+'" alt="'+esc(npc?.name||'Nurse Joy')+' custom battle trainer sprite" loading="eager" onerror="this.remove()" /></span>';
  const isProfessorOak=String(npc?.game||npc?.source?.game||'').toLowerCase().includes('firered')&&String(npc?.name||'').split(' · ')[0].trim().toLowerCase()==='professor oak';
  const isProfessorBirch=String(npc?.game||npc?.source?.game||'').toLowerCase().includes('emerald')&&/prof(?:essor)?\.?\s*birch|professor birch/i.test(String(npc?.name||''));
   if(!isBattleTrainer(npc)&&!isProfessorOak&&!isProfessorBirch)return face(npc,'npc-profile-portrait');
