@@ -1645,9 +1645,34 @@ function renderFireRedConnectionButtons(map,layout){
   return `<button class="world-map-connection" type="button" data-action="select-world-map" data-map="${esc(targetName)}" style="left:${x*32}px;top:${y*32}px" aria-label="Travel to ${esc(label)} (${esc(direction)})" title="${esc(label)} · ${esc(direction)} connection"><span>${arrow}</span></button>`;
  }).join('');
 }
+const SAFARI_ZONE_OUTDOOR_MAPS=Object.freeze(['SafariZone_North','SafariZone_West','SafariZone_Center','SafariZone_East']);
+const SAFARI_ZONE_ATLAS_ORIGINS=Object.freeze({
+ SafariZone_North:{x:0,y:-40},
+ SafariZone_West:{x:-48,y:-9},
+ SafariZone_Center:{x:0,y:0},
+ SafariZone_East:{x:51,y:0}
+});
 function buildFireRedConnectedLayout(rootMapName){
  const rootMap=catalog.worldMaps?.[rootMapName],rootLayout=rootMap?catalog.worldLayouts?.[rootMap.layout]:null;
  if(!rootMap||!rootLayout)return null;
+ // Safari Zone areas are separate FireRed maps joined by warp pairs, not route connections.
+ // Lay the four outdoor areas out as one atlas while retaining their original map IDs,
+ // local tile coordinates, NPCs and door warps.
+ if(SAFARI_ZONE_OUTDOOR_MAPS.includes(rootMapName)){
+  const entries=SAFARI_ZONE_OUTDOOR_MAPS.map(id=>[id,SAFARI_ZONE_ATLAS_ORIGINS[id]]).filter(([id])=>catalog.worldMaps?.[id]&&catalog.worldLayouts?.[catalog.worldMaps[id].layout]);
+  if(entries.length!==SAFARI_ZONE_OUTDOOR_MAPS.length)return null;
+  let minX=Infinity,minY=Infinity,maxX=-Infinity,maxY=-Infinity;
+  for(const [id,origin] of entries){
+   const layout=catalog.worldLayouts[catalog.worldMaps[id].layout];
+   minX=Math.min(minX,origin.x);minY=Math.min(minY,origin.y);
+   maxX=Math.max(maxX,origin.x+layout.width);maxY=Math.max(maxY,origin.y+layout.height);
+  }
+  const maps=entries.map(([id,origin])=>{
+   const map=catalog.worldMaps[id],layout=catalog.worldLayouts[map.layout];
+   return {id,map,layout,x:origin.x-minX,y:origin.y-minY};
+  }).sort((a,b)=>a.y-b.y||a.x-b.x||a.id.localeCompare(b.id));
+  return {maps,width:maxX-minX,height:maxY-minY,rootMapName};
+ }
  const isOutdoor=map=>['MAP_TYPE_TOWN','MAP_TYPE_ROUTE'].includes(String(map?.mapType||''));
  const positions=new Map([[rootMapName,{x:0,y:0}]]),queue=[rootMapName];
  while(queue.length){
@@ -1714,20 +1739,24 @@ function renderWorldScene(){
  const mapName=sceneMapName(),map=catalog.worldMaps?.[mapName],layout=map?catalog.worldLayouts?.[map.layout]:null;
  if(!map||!layout)return '<div class="world-map-experience"><div class="world-map-unavailable">The original FireRed map data could not be found.</div><button class="btn btn-light btn-sm" data-action="back-overview">← Regional overview</button></div>';
  const composite=buildFireRedConnectedLayout(mapName);if(!composite)return '<div class="world-map-experience"><div class="world-map-unavailable">The connected FireRed maps could not be assembled.</div></div>';
+ const safariZoneAtlas=SAFARI_ZONE_OUTDOOR_MAPS.includes(mapName);
  const residents=state.npcs.filter(n=>(n.currentMap||n.source?.map)===mapName).sort((a,b)=>String(a.id).localeCompare(String(b.id))),selected=residents.find(n=>n.id===state.selectedId)||residents[0];
  const residentList=residents.length?residents.map(n=>'<button class="town-resident-row '+(selected?.id===n.id?'selected':'')+'" data-action="inspect-person" data-id="'+esc(n.id)+'">'+face(n,'mini-portrait')+'<span><strong>'+esc(n.name)+'</strong><small>'+esc(n.occupation)+' · '+esc(n.source?.graphicsId||'FireRed resident')+'</small></span><i>↗</i></button>').join(''):'<div class="empty-state">No FireRed event characters are placed on this map.</div>';
- const connections=(map.connections||[]).map(c=>({...c,targetMap:c.targetMap==='SaffronCity_Connection'?'SaffronCity':c.targetMap})).filter(c=>catalog.worldMaps[c.targetMap]).map(c=>'<button class="world-map-link" data-action="select-world-map" data-map="'+esc(c.targetMap)+'">'+esc(catalog.worldMaps[c.targetMap].displayName)+' <small>'+esc(c.direction||'connected')+'</small></button>').join('');
+ const connections=safariZoneAtlas
+  ?SAFARI_ZONE_OUTDOOR_MAPS.filter(targetName=>targetName!==mapName).map(targetName=>'<button class="world-map-link" data-action="select-world-map" data-map="'+esc(targetName)+'">'+esc(catalog.worldMaps[targetName].displayName)+' <small>view area</small></button>').join('')
+  :(map.connections||[]).map(c=>({...c,targetMap:c.targetMap==='SaffronCity_Connection'?'SaffronCity':c.targetMap})).filter(c=>catalog.worldMaps[c.targetMap]).map(c=>'<button class="world-map-link" data-action="select-world-map" data-map="'+esc(c.targetMap)+'">'+esc(catalog.worldMaps[c.targetMap].displayName)+' <small>'+esc(c.direction||'connected')+'</small></button>').join('');
  const submaps=composite.maps.map(record=>{
   const mapResidents=state.npcs.filter(n=>(n.currentMap||n.source?.map)===record.id).sort((a,b)=>String(a.id).localeCompare(String(b.id))),occupied=new Set();
   const positions=new Map(mapResidents.map(n=>[n.id,mapPosition(n,record.id,record.layout,occupied)]));
   const npcMarks=[...mapResidents].sort((a,b)=>positions.get(a.id).y-positions.get(b.id).y).map(n=>{const pos=positions.get(n.id);return renderSceneFollower(n,pos,record.id)+renderSceneNpc(n,pos,record.layout)}).join('')+renderLegendaryOverworldPokemon(record.id);
   const left=record.x*32,top=record.y*32,width=record.layout.width*32,height=record.layout.height*32;
+  const areaLabel=SAFARI_ZONE_OUTDOOR_MAPS.includes(record.id)?'<div class="safari-zone-area-label">'+esc(record.map.displayName||record.map.name)+'</div>':'';
   return '<div class="world-map-submap" data-world-map-id="'+esc(record.id)+'" data-world-map-type="'+esc(record.map.mapType||'')+'" data-world-x="'+record.x+'" data-world-y="'+record.y+'" title="'+esc(record.map.displayName||record.map.name)+'" style="left:'+left+'px;top:'+top+'px;width:'+width+'px;height:'+height+'px">'+
    '<div class="world-overworld-stage" style="width:'+width+'px;height:'+height+'px">'+
     '<img class="world-overworld-base" src="'+esc(record.layout.base)+'" alt="" draggable="false">'+
     '<div class="world-overworld-npc-layer">'+npcMarks+'</div>'+
     '<img class="world-overworld-front" src="'+esc(record.layout.front)+'" alt="" draggable="false">'+
-    '<div class="world-overworld-door-layer">'+renderWarpButtons(record.map,record.layout,record.id)+(record.id==='SaffronCity'?renderFireRedConnectionButtons(record.map,record.layout):'')+'</div>'+
+    '<div class="world-overworld-door-layer">'+areaLabel+renderWarpButtons(record.map,record.layout,record.id)+(record.id==='SaffronCity'?renderFireRedConnectionButtons(record.map,record.layout):'')+'</div>'+
    '</div></div>';
  }).join('');
  const atlas='<div class="world-map-atlas" style="width:'+(composite.width*32)+'px;height:'+(composite.height*32)+'px">'+submaps+'</div>';
@@ -1736,10 +1765,10 @@ function renderWorldScene(){
  const stage='<div class="world-map-camera" data-map-camera data-camera-kind="firered" data-map-name="'+esc(mapName)+'" tabindex="0" role="region" aria-label="'+esc(map.displayName||map.name)+' connected FireRed overworld. Drag to pan and scroll to zoom.">'+
   '<div class="world-map-scroll-space"><div class="world-map-scaled-surface">'+atlas+'</div></div></div>';
  const inspector=renderWorldMapInspector({
-  regionLabel:fireRedRegionLabel(mapName,map),
-  title:map.displayName||map.name,
-  description:'Original FireRed routes and towns stitched together using the game’s map connections.',
-  mapInfo:'MAP '+esc(mapName)+' · '+layout.width+' × '+layout.height+' tiles · '+composite.maps.length+' connected areas',
+  regionLabel:safariZoneAtlas?'SAFARI ZONE · FIRE RED':fireRedRegionLabel(mapName,map),
+  title:safariZoneAtlas?'Safari Zone':map.displayName||map.name,
+  description:safariZoneAtlas?'All four original FireRed Safari Zone outdoor areas are shown together. Use the area links or the original warp doors to move between zones; rest houses remain separate interiors.':'Original FireRed routes and towns stitched together using the game’s map connections.',
+  mapInfo:safariZoneAtlas?'4 outdoor areas · '+composite.width+' × '+composite.height+' tiles':'MAP '+esc(mapName)+' · '+layout.width+' × '+layout.height+' tiles · '+composite.maps.length+' connected areas',
   residents:residents,
   residentList:residentList,
   connections:connections,
