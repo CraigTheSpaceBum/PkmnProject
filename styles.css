@@ -2628,3 +2628,12 @@ body.map-experience-active .hoenn-stage-scroll{padding:0}
  opacity:.28!important;
  filter:grayscale(1)!important;
 }
+
+
+/* Item catalogue: grouped bag-style sections. */
+.items-catalogue{padding-bottom:2px}
+.item-category+.item-category{border-top:1px solid #e8e9e0}
+.item-category-heading{display:flex;align-items:center;gap:10px;padding:14px 15px 0}
+.item-category-heading h3{margin:0;color:#465743;font:650 11px var(--display);letter-spacing:.2px}
+.item-category-heading span{margin-left:auto;color:#9ba197;font:9px var(--mono);letter-spacing:.35px}
+.item-category .catalog-grid{padding:10px 15px 16px}

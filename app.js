@@ -2848,7 +2848,62 @@ function renderHoennScene(){
  return '<div class="world-map-experience hoenn-map-experience">'+stage+inspector+'</div>';
 }
 
-function renderItems(){const q=searchTerm.toLowerCase(),list=catalog.items.filter(i=>!q||`${i.name} ${i.id}`.toLowerCase().includes(q));return `${header('BAG & INVENTORY','Objects in circulation.',`${catalog.items.length} named game items. Give an item to any resident from their profile.`, `<div class="search-wrap"><input class="search-control" data-search placeholder="Search items…" value="${esc(searchTerm)}" /></div>`)}<div class="section-panel"><div class="catalog-toolbar"><span class="panel-subtitle">ITEM CATALOGUE</span><span class="catalog-count">${list.length} ITEMS</span></div><div class="catalog-grid">${list.map(i=>`<div class="catalog-card item-card"><div class="catalog-art item-art">${i.icon?`<img src="${esc(i.icon)}" alt="" loading="lazy" />`:'◇'}</div><div><strong>${esc(formatItem(i.name))}</strong><small>ITEM #${String(i.id).padStart(3,'0')}</small></div></div>`).join('')}</div></div>`}
+const ITEM_CATEGORY_ORDER = [
+ 'Poké Balls',
+ 'Medicine & Recovery',
+ 'Berries',
+ 'Evolution Stones & Items',
+ 'TMs & HMs',
+ 'Battle & Held Items',
+ 'Fossils & Relics',
+ 'Type & Form Items',
+ 'Sweets, Candies & Mints',
+ 'Treasures & Materials',
+ 'Mail & Accessories',
+ 'Tools & Field Gear',
+ 'Key & Story Items',
+ 'Other Items'
+];
+function itemCategory(item){
+ const name=String(item?.name||'').replace(/_/g,' ').toUpperCase().replace(/\s+/g,' ').trim(),id=Number(item?.id);
+ if(/\bBALL$/.test(name)&&!['AIR BALLOON','IRON BALL','SMOKE BALL'].includes(name))return 'Poké Balls';
+ if((id>=537&&id<=583)||/\bSTONE\b|KEYSTONE|AUGURITE|PEAT BLOCK|LINKING CORD|PRISM SCALE|RAZOR (CLAW|FANG)|DUBIOUS DISC|ELECTIRIZER|MAGMARIZER|PROTECTOR|REAPER CLOTH|UP GRADE|DRAGON SCALE|METAL COAT|DEEP SEA (TOOTH|SCALE)|KING.?S ROCK|SACHET|WHIPPED DREAM|SWEET APPLE|TART APPLE|EVERSTONE|GALARICA (CUFF|TWIG|WREATH)|AUSPICIOUS ARMOR|MALICIOUS ARMOR|CHIPPED POT|CRACKED POT|METAL ALLOY/.test(name))return 'Evolution Stones & Items';
+ if(/BERRY/.test(name))return 'Berries';
+ if(/^TM\s*\d+|^HM\s*\d+/.test(name))return 'TMs & HMs';
+ if(/FOSSIL|OLD AMBER|RELIC (COPPER|SILVER|GOLD|VASE|BAND|STATUE|CROWN)/.test(name))return 'Fossils & Relics';
+ if(/MAIL$|SCARF/.test(name))return 'Mail & Accessories';
+ if(/POTION|ANTIDOTE|BURN HEAL|ICE HEAL|AWAKENING|PARALYZE HEAL|FULL RESTORE|FULL HEAL|REVIVE|ETHER|ELIXIR|MOOMOO MILK|MOOMOO CHEESE|FRESH WATER|SODA POP|LEMONADE|ENERGY POWDER|ENERGY ROOT|HEAL POWDER|REVIVAL HERB|LAVA COOKIE|SACRED ASH|OLD GATEAU|CASTELIACONE|PEWTER CRUNCHIES|SHALOUR SABLE|BIG MALASADA|LUMIOSE GALETTE/.test(name))return 'Medicine & Recovery';
+ if(/MINT$|CANDY|SWEET$|SWEET HEART/.test(name))return 'Sweets, Candies & Mints';
+ if(/MEMORY$|DRIVE$|GEM$|NECTAR$|PLATE$|RUSTED (SHIELD|SWORD)/.test(name))return 'Type & Form Items';
+ if(/HP UP|PROTEIN|^IRON$|CARBOS|CALCIUM|RARE CANDY|PP UP|ZINC|PP MAX|GUARD SPEC|DIRE HIT|X ATTACK|X DEFEND|X SPEED|X ACCURACY|X SPECIAL|CHOICE|EXP SHARE|BRIGHT POWDER|WHITE HERB|QUICK CLAW|SOOTHE BELL|MENTAL HERB|SILVER POWDER|AMULET COIN|CLEANSE TAG|SOUL DEW|FOCUS BAND|LUCKY EGG|SCOPE LENS|LEFTOVERS|LIGHT BALL|SOFT SAND|MIRACLE SEED|BLACK GLASSES|BLACK BELT|MAGNET|MYSTIC WATER|SHARP BEAK|POISON BARB|NEVER MELT ICE|SPELL TAG|TWISTED SPOON|CHARCOAL|DRAGON FANG|SILK SCARF|SHELL BELL|INCENSE|LUCKY PUNCH|METAL POWDER|THICK CLUB|STICK|ABSORB BULB|BINDING BAND|CELL BATTERY|EVIOLITE|ROCKY HELMET|ASSAULT VEST|LUMINOUS MOSS|SNOWBALL|WEAKNESS POLICY|PROTECTIVE PADS|TERRAIN EXTENDER|BLUNDER POLICY|EJECT PACK|EJECT BUTTON|HEAVY DUTY BOOTS|THROAT SPRAY|UTILITY UMBRELLA|ABILITY SHIELD|BOOSTER ENERGY|CLEAR AMULET|COVERT CLOAK|LEADERS CREST|LOADED DICE|MIRROR HERB|PUNCHING GLOVE|PIXIE PLATE|BLACK SLUDGE|ICY ROCK|SMOOTH ROCK|HEAT ROCK|DAMP ROCK|GRIP CLAW|ZOOM LENS|METRONOME|IRON BALL|LAGGING TAIL|DESTINY KNOT|QUICK POWDER|FLAME ORB|TOXIC ORB|MACHO BRACE|SMOKE BALL|AIR BALLOON|RING TARGET|ELECTRIC SEED|GRASSY SEED|MISTY SEED|PSYCHIC SEED|ABILITY PATCH|ROOM SERVICE/.test(name))return 'Battle & Held Items';
+ if(/NUGGET|PEARL|STARDUST|STAR PIECE|SHARD|COMET|GIMMIGHOUL COIN|HONEY|MULCH|TINY MUSHROOM|BIG MUSHROOM|SOOT SACK|GOLD TEETH|RUBY|SAPPHIRE|SHOAL SALT|SHOAL SHELL|HEART SCALE|BALM MUSHROOM|UNREMARKABLE TEACUP|MASTERPIECE TEACUP/.test(name))return 'Treasures & Materials';
+ if(/REPEL$|ESCAPE ROPE|POKE DOLL|FLUFFY TAIL|FLUTE$|ROD$|ITEMFINDER|WAILMER PAIL|MACH BIKE|ACRO BIKE|BICYCLE|GOGGLES|GO GOGGLES|POWDER JAR|OLD ROD|GOOD ROD|SUPER ROD|COIN CASE|SCANNER/.test(name))return 'Tools & Field Gear';
+ if(/BICYCLE|BIKE|ROD$|TICKET|PASS$|TOWN MAP|MAP$|KEY$|CASE$|POUCH|SCOPE|SEEKER|GOGGLES|VOUCHER|PARCEL|LETTER|CARD$|DEVON GOODS|DEVON SCOPE|FAME CHECKER|TEACHY TV|BAG|BOX|FLUTE|JAR|MACHINE|RECORDER|CHARM|ORB$|CAPSULE|TV$|AUTOGRAPH|TEA$|MASK$|RING$|SYRUPY APPLE|CROWN|SOLARIZER|LUNARIZER|CUBE|REINS|SCROLL|CORE|GLOBE|CRYSTAL|BOTTLE|FEATHER|METEORITE|LOCK CAPSULE|ENIGMA STONE|JADE ORB|DNA SPLICERS|REVEAL GLASS|ICEROOT CARROT|SHADEROOT CARROT|ROTOM CATALOG/.test(name))return 'Key & Story Items';
+ return 'Other Items';
+}
+function renderItems(){
+ const q=searchTerm.toLowerCase();
+ const list=(catalog.items||[]).filter(item=>!q||(String(item.name||'')+' '+String(item.id)).toLowerCase().includes(q));
+ const grouped=new Map(ITEM_CATEGORY_ORDER.map(category=>[category,[]]));
+ list.forEach(item=>{
+  const category=itemCategory(item);
+  if(!grouped.has(category))grouped.set(category,[]);
+  grouped.get(category).push(item);
+ });
+ const sections=ITEM_CATEGORY_ORDER.map(category=>{
+  const items=grouped.get(category)||[];
+  if(!items.length)return '';
+  items.sort((a,b)=>Number(a.id)-Number(b.id)||String(a.name).localeCompare(String(b.name)));
+  const cards=items.map(item=>{
+   const art=item.icon?'<img src="'+esc(item.icon)+'" alt="" loading="lazy" />':'◇';
+   return '<div class="catalog-card item-card"><div class="catalog-art item-art">'+art+'</div><div><strong>'+esc(formatItem(item.name))+'</strong><small>ITEM #'+String(item.id).padStart(3,'0')+'</small></div></div>';
+  }).join('');
+  return '<section class="item-category"><div class="item-category-heading"><h3>'+esc(category)+'</h3><span>'+items.length+' ITEMS</span></div><div class="catalog-grid">'+cards+'</div></section>';
+ }).join('');
+ const searchBox='<div class="search-wrap"><input class="search-control" data-search placeholder="Search items…" value="'+esc(searchTerm)+'" /></div>';
+ const pageHeader=header('BAG & INVENTORY','Objects in circulation.',(catalog.items||[]).length+' named game items, organized by category. Give an item to any resident from their profile.',searchBox);
+ return pageHeader+'<div class="section-panel items-catalogue"><div class="catalog-toolbar"><span class="panel-subtitle">ITEM CATALOGUE</span><span class="catalog-count">'+list.length+' / '+(catalog.items||[]).length+' ITEMS</span></div>'+(sections||'<div class="empty-state">No matching items found.</div>')+'</div>';
+}
 function formatItem(item){return item.replace(/\bTm (\d+)\b/i,'TM $1').replace(/\bHm (\d+)\b/i,'HM $1').replace(/\bPok[eé] Ball/i,'Poké Ball').replace(/\bHp\b/i,'HP')}
 function renderProdigies(){return typeof window.renderProdigiesPage==='function'?window.renderProdigiesPage():header('PEOPLE','Prodigies','Rival trainers and other notable people across the Pokémon regions.')}
 function familyRoleOrder(role){return ({grandparent:0,parent:1,partner:2,sibling:3,child:4,grandchild:5})[role]??6}

@@ -10638,12 +10638,12 @@
     {
       "id": 276,
       "name": "RED ORB",
-      "icon": "assets/sprites/items/276.png"
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/0801.png"
     },
     {
       "id": 277,
       "name": "BLUE ORB",
-      "icon": "assets/sprites/items/277.png"
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/0803.png"
     },
     {
       "id": 278,
@@ -11013,7 +11013,7 @@
     {
       "id": 353,
       "name": "GOLD TEETH",
-      "icon": "assets/sprites/items/353.png"
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1263.png"
     },
     {
       "id": 354,
@@ -11028,7 +11028,7 @@
     {
       "id": 356,
       "name": "LIFT KEY",
-      "icon": "assets/sprites/items/356.png"
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1267.png"
     },
     {
       "id": 357,
@@ -11093,7 +11093,7 @@
     {
       "id": 369,
       "name": "TEA",
-      "icon": "assets/sprites/items/369.png"
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1273.png"
     },
     {
       "id": 370,
@@ -11119,6 +11119,1321 @@
       "id": 374,
       "name": "SAPPHIRE",
       "icon": "assets/sprites/items/374.png"
+    },
+    {
+      "id": 532,
+      "name": "JADE ORB",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/0797.png"
+    },
+    {
+      "id": 533,
+      "name": "LOCK CAPSULE",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/0799.png"
+    },
+    {
+      "id": 536,
+      "name": "ENIGMA STONE",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/0805.png"
+    },
+    {
+      "id": 537,
+      "name": "VENUSAURITE",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/0807.png"
+    },
+    {
+      "id": 538,
+      "name": "CHARIZARDITE X",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/0809.png"
+    },
+    {
+      "id": 539,
+      "name": "CHARIZARDITE Y",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/0811.png"
+    },
+    {
+      "id": 540,
+      "name": "BLASTOISINITE",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/0813.png"
+    },
+    {
+      "id": 541,
+      "name": "BEEDRILLITE",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/0815.png"
+    },
+    {
+      "id": 542,
+      "name": "PIDGEOTITE",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/0817.png"
+    },
+    {
+      "id": 543,
+      "name": "ALAKAZITE",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/0819.png"
+    },
+    {
+      "id": 544,
+      "name": "SLOWBRONITE",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/0821.png"
+    },
+    {
+      "id": 545,
+      "name": "GENGARITE",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/0823.png"
+    },
+    {
+      "id": 546,
+      "name": "KANGASKHANITE",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/0825.png"
+    },
+    {
+      "id": 547,
+      "name": "PINSIRITE",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/0827.png"
+    },
+    {
+      "id": 548,
+      "name": "GYARADOSITE",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/0829.png"
+    },
+    {
+      "id": 549,
+      "name": "AERODACTYLITE",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/0831.png"
+    },
+    {
+      "id": 550,
+      "name": "MEWTWONITE X",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/0833.png"
+    },
+    {
+      "id": 551,
+      "name": "MEWTWONITE Y",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/0835.png"
+    },
+    {
+      "id": 552,
+      "name": "AMPHAROSITE",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/0837.png"
+    },
+    {
+      "id": 553,
+      "name": "STEELIXITE",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/0839.png"
+    },
+    {
+      "id": 554,
+      "name": "SCIZORITE",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/0841.png"
+    },
+    {
+      "id": 555,
+      "name": "HERACRONITE",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/0843.png"
+    },
+    {
+      "id": 556,
+      "name": "HOUNDOOMINITE",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/0845.png"
+    },
+    {
+      "id": 557,
+      "name": "TYRANITARITE",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/0847.png"
+    },
+    {
+      "id": 558,
+      "name": "SCEPTILITE",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/0849.png"
+    },
+    {
+      "id": 559,
+      "name": "BLAZIKENITE",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/0851.png"
+    },
+    {
+      "id": 560,
+      "name": "SWAMPERTITE",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/0853.png"
+    },
+    {
+      "id": 561,
+      "name": "GARDEVOIRITE",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/0855.png"
+    },
+    {
+      "id": 562,
+      "name": "SABLENITE",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/0857.png"
+    },
+    {
+      "id": 563,
+      "name": "MAWILITE",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/0859.png"
+    },
+    {
+      "id": 564,
+      "name": "AGGRONITE",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/0861.png"
+    },
+    {
+      "id": 565,
+      "name": "MEDICHAMITE",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/0863.png"
+    },
+    {
+      "id": 566,
+      "name": "MANECTITE",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/0865.png"
+    },
+    {
+      "id": 567,
+      "name": "SHARPEDONITE",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/0867.png"
+    },
+    {
+      "id": 568,
+      "name": "CAMERUPTITE",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/0869.png"
+    },
+    {
+      "id": 569,
+      "name": "ALTARIANITE",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/0871.png"
+    },
+    {
+      "id": 570,
+      "name": "BANETTITE",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/0873.png"
+    },
+    {
+      "id": 571,
+      "name": "ABSOLITE",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/0875.png"
+    },
+    {
+      "id": 572,
+      "name": "GLALITITE",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/0877.png"
+    },
+    {
+      "id": 573,
+      "name": "SALAMENCITE",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/0879.png"
+    },
+    {
+      "id": 574,
+      "name": "METAGROSSITE",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/0881.png"
+    },
+    {
+      "id": 575,
+      "name": "LATIASITE",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/0883.png"
+    },
+    {
+      "id": 576,
+      "name": "LATIOSITE",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/0885.png"
+    },
+    {
+      "id": 577,
+      "name": "LOPUNNITE",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/0887.png"
+    },
+    {
+      "id": 578,
+      "name": "GARCHOMPITE",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/0889.png"
+    },
+    {
+      "id": 579,
+      "name": "LUCARIONITE",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/0891.png"
+    },
+    {
+      "id": 580,
+      "name": "ABOMASITE",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/0893.png"
+    },
+    {
+      "id": 581,
+      "name": "GALLADITE",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/0895.png"
+    },
+    {
+      "id": 582,
+      "name": "AUDINITE",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/0897.png"
+    },
+    {
+      "id": 583,
+      "name": "DIANCITE",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/0899.png"
+    },
+    {
+      "id": 584,
+      "name": "PIXIE PLATE",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/0901.png"
+    },
+    {
+      "id": 585,
+      "name": "ABSORB BULB",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/0903.png"
+    },
+    {
+      "id": 586,
+      "name": "AIR BALLOON",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/0905.png"
+    },
+    {
+      "id": 587,
+      "name": "BALM MUSHROOM",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/0907.png"
+    },
+    {
+      "id": 588,
+      "name": "BIG NUGGET",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/0909.png"
+    },
+    {
+      "id": 589,
+      "name": "BINDING BAND",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/0911.png"
+    },
+    {
+      "id": 590,
+      "name": "CASTELIACONE",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/0913.png"
+    },
+    {
+      "id": 591,
+      "name": "CELL BATTERY",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/0915.png"
+    },
+    {
+      "id": 592,
+      "name": "COMET SHARD",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/0917.png"
+    },
+    {
+      "id": 593,
+      "name": "DREAM BALL",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/0919.png"
+    },
+    {
+      "id": 594,
+      "name": "EJECT BUTTON",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/0921.png"
+    },
+    {
+      "id": 595,
+      "name": "EVIOLITE",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/0923.png"
+    },
+    {
+      "id": 596,
+      "name": "FLOAT STONE",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/0925.png"
+    },
+    {
+      "id": 597,
+      "name": "PEARL STRING",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/0927.png"
+    },
+    {
+      "id": 598,
+      "name": "PRISM SCALE",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/0929.png"
+    },
+    {
+      "id": 599,
+      "name": "RED CARD",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/0931.png"
+    },
+    {
+      "id": 600,
+      "name": "RING TARGET",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/0933.png"
+    },
+    {
+      "id": 601,
+      "name": "ROCKY HELMET",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/0935.png"
+    },
+    {
+      "id": 602,
+      "name": "SWEET HEART",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/0937.png"
+    },
+    {
+      "id": 603,
+      "name": "ABILITY CAPSULE",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/0939.png"
+    },
+    {
+      "id": 604,
+      "name": "ASSAULT VEST",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/0941.png"
+    },
+    {
+      "id": 605,
+      "name": "LUMINOUS MOSS",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/0943.png"
+    },
+    {
+      "id": 606,
+      "name": "LUMIOSE GALETTE",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/0945.png"
+    },
+    {
+      "id": 607,
+      "name": "SACHET",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/0947.png"
+    },
+    {
+      "id": 608,
+      "name": "SAFETY GOGGLES",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/0949.png"
+    },
+    {
+      "id": 609,
+      "name": "SHALOUR SABLE",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/0951.png"
+    },
+    {
+      "id": 610,
+      "name": "SNOWBALL",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/0953.png"
+    },
+    {
+      "id": 611,
+      "name": "WEAKNESS POLICY",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/0955.png"
+    },
+    {
+      "id": 612,
+      "name": "WHIPPED DREAM",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/0957.png"
+    },
+    {
+      "id": 613,
+      "name": "ADRENALINE ORB",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/0959.png"
+    },
+    {
+      "id": 614,
+      "name": "BEAST BALL",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/0961.png"
+    },
+    {
+      "id": 615,
+      "name": "BIG MALASADA",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/0963.png"
+    },
+    {
+      "id": 616,
+      "name": "BOTTLE CAP",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/0965.png"
+    },
+    {
+      "id": 617,
+      "name": "GOLD BOTTLE CAP",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/0967.png"
+    },
+    {
+      "id": 618,
+      "name": "ELECTRIC SEED",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/0969.png"
+    },
+    {
+      "id": 619,
+      "name": "GRASSY SEED",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/0971.png"
+    },
+    {
+      "id": 620,
+      "name": "MISTY SEED",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/0973.png"
+    },
+    {
+      "id": 621,
+      "name": "PSYCHIC SEED",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/0975.png"
+    },
+    {
+      "id": 622,
+      "name": "ICE STONE",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/0977.png"
+    },
+    {
+      "id": 623,
+      "name": "PROTECTIVE PADS",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/0979.png"
+    },
+    {
+      "id": 624,
+      "name": "TERRAIN EXTENDER",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/0981.png"
+    },
+    {
+      "id": 625,
+      "name": "ABILITY PATCH",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/0983.png"
+    },
+    {
+      "id": 626,
+      "name": "BLACK AUGURITE",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/0985.png"
+    },
+    {
+      "id": 627,
+      "name": "BERRY SWEET",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/0987.png"
+    },
+    {
+      "id": 628,
+      "name": "CLOVER SWEET",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/0989.png"
+    },
+    {
+      "id": 629,
+      "name": "FLOWER SWEET",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/0991.png"
+    },
+    {
+      "id": 630,
+      "name": "LOVE SWEET",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/0993.png"
+    },
+    {
+      "id": 631,
+      "name": "RIBBON SWEET",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/0995.png"
+    },
+    {
+      "id": 632,
+      "name": "STAR SWEET",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/0997.png"
+    },
+    {
+      "id": 633,
+      "name": "STRAWBERRY SWEET",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/0999.png"
+    },
+    {
+      "id": 634,
+      "name": "BLUNDER POLICY",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1001.png"
+    },
+    {
+      "id": 635,
+      "name": "CHIPPED POT",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1003.png"
+    },
+    {
+      "id": 636,
+      "name": "CRACKED POT",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1005.png"
+    },
+    {
+      "id": 637,
+      "name": "EJECT PACK",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1007.png"
+    },
+    {
+      "id": 638,
+      "name": "EXP CANDY S",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1009.png"
+    },
+    {
+      "id": 639,
+      "name": "EXP CANDY M",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1011.png"
+    },
+    {
+      "id": 640,
+      "name": "EXP CANDY L",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1013.png"
+    },
+    {
+      "id": 641,
+      "name": "EXP CANDY XS",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1015.png"
+    },
+    {
+      "id": 642,
+      "name": "EXP CANDY XL",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1017.png"
+    },
+    {
+      "id": 643,
+      "name": "GALARICA CUFF",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1019.png"
+    },
+    {
+      "id": 644,
+      "name": "GALARICA TWIG",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1021.png"
+    },
+    {
+      "id": 645,
+      "name": "GALARICA WREATH",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1023.png"
+    },
+    {
+      "id": 646,
+      "name": "HEAVY DUTY BOOTS",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1025.png"
+    },
+    {
+      "id": 647,
+      "name": "LINKING CORD",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1027.png"
+    },
+    {
+      "id": 648,
+      "name": "MOOMOO CHEESE",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1029.png"
+    },
+    {
+      "id": 649,
+      "name": "PEAT BLOCK",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1031.png"
+    },
+    {
+      "id": 650,
+      "name": "ROOM SERVICE",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1033.png"
+    },
+    {
+      "id": 651,
+      "name": "RUSTED SHIELD",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1035.png"
+    },
+    {
+      "id": 652,
+      "name": "RUSTED SWORD",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1037.png"
+    },
+    {
+      "id": 653,
+      "name": "SWEET APPLE",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1039.png"
+    },
+    {
+      "id": 654,
+      "name": "TART APPLE",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1041.png"
+    },
+    {
+      "id": 655,
+      "name": "THROAT SPRAY",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1043.png"
+    },
+    {
+      "id": 656,
+      "name": "UTILITY UMBRELLA",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1045.png"
+    },
+    {
+      "id": 657,
+      "name": "ABILITY SHIELD",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1047.png"
+    },
+    {
+      "id": 658,
+      "name": "AUSPICIOUS ARMOR",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1049.png"
+    },
+    {
+      "id": 659,
+      "name": "BOOSTER ENERGY",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1051.png"
+    },
+    {
+      "id": 660,
+      "name": "CLEAR AMULET",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1053.png"
+    },
+    {
+      "id": 661,
+      "name": "COVERT CLOAK",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1055.png"
+    },
+    {
+      "id": 662,
+      "name": "GIMMIGHOUL COIN",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1057.png"
+    },
+    {
+      "id": 663,
+      "name": "LEADERS CREST",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1059.png"
+    },
+    {
+      "id": 664,
+      "name": "LOADED DICE",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1061.png"
+    },
+    {
+      "id": 665,
+      "name": "MALICIOUS ARMOR",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1063.png"
+    },
+    {
+      "id": 666,
+      "name": "MIRROR HERB",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1065.png"
+    },
+    {
+      "id": 667,
+      "name": "PUNCHING GLOVE",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1067.png"
+    },
+    {
+      "id": 668,
+      "name": "ROSELI BERRY",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1069.png"
+    },
+    {
+      "id": 669,
+      "name": "KEE BERRY",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1071.png"
+    },
+    {
+      "id": 670,
+      "name": "MARANGA BERRY",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1073.png"
+    },
+    {
+      "id": 671,
+      "name": "BURN DRIVE",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1075.png"
+    },
+    {
+      "id": 672,
+      "name": "CHILL DRIVE",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1077.png"
+    },
+    {
+      "id": 673,
+      "name": "DOUSE DRIVE",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1079.png"
+    },
+    {
+      "id": 674,
+      "name": "SHOCK DRIVE",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1081.png"
+    },
+    {
+      "id": 675,
+      "name": "COVER FOSSIL",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1083.png"
+    },
+    {
+      "id": 676,
+      "name": "PLUME FOSSIL",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1085.png"
+    },
+    {
+      "id": 677,
+      "name": "JAW FOSSIL",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1087.png"
+    },
+    {
+      "id": 678,
+      "name": "SAIL FOSSIL",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1089.png"
+    },
+    {
+      "id": 679,
+      "name": "FOSSILIZED BIRD",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1091.png"
+    },
+    {
+      "id": 680,
+      "name": "FOSSILIZED DINO",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1093.png"
+    },
+    {
+      "id": 681,
+      "name": "FOSSILIZED DRAKE",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1095.png"
+    },
+    {
+      "id": 682,
+      "name": "FOSSILIZED FISH",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1097.png"
+    },
+    {
+      "id": 683,
+      "name": "NORMAL GEM",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1099.png"
+    },
+    {
+      "id": 684,
+      "name": "FIGHTING GEM",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1101.png"
+    },
+    {
+      "id": 685,
+      "name": "FLYING GEM",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1103.png"
+    },
+    {
+      "id": 686,
+      "name": "POISON GEM",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1105.png"
+    },
+    {
+      "id": 687,
+      "name": "GROUND GEM",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1107.png"
+    },
+    {
+      "id": 688,
+      "name": "ROCK GEM",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1109.png"
+    },
+    {
+      "id": 689,
+      "name": "BUG GEM",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1111.png"
+    },
+    {
+      "id": 690,
+      "name": "GHOST GEM",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1113.png"
+    },
+    {
+      "id": 691,
+      "name": "STEEL GEM",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1115.png"
+    },
+    {
+      "id": 692,
+      "name": "FIRE GEM",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1117.png"
+    },
+    {
+      "id": 693,
+      "name": "WATER GEM",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1119.png"
+    },
+    {
+      "id": 694,
+      "name": "GRASS GEM",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1121.png"
+    },
+    {
+      "id": 695,
+      "name": "ELECTRIC GEM",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1123.png"
+    },
+    {
+      "id": 696,
+      "name": "PSYCHIC GEM",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1125.png"
+    },
+    {
+      "id": 697,
+      "name": "ICE GEM",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1127.png"
+    },
+    {
+      "id": 698,
+      "name": "DRAGON GEM",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1129.png"
+    },
+    {
+      "id": 699,
+      "name": "DARK GEM",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1131.png"
+    },
+    {
+      "id": 700,
+      "name": "FAIRY GEM",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1133.png"
+    },
+    {
+      "id": 701,
+      "name": "FIGHTING MEMORY",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1135.png"
+    },
+    {
+      "id": 702,
+      "name": "FLYING MEMORY",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1137.png"
+    },
+    {
+      "id": 703,
+      "name": "POISON MEMORY",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1139.png"
+    },
+    {
+      "id": 704,
+      "name": "GROUND MEMORY",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1141.png"
+    },
+    {
+      "id": 705,
+      "name": "ROCK MEMORY",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1143.png"
+    },
+    {
+      "id": 706,
+      "name": "BUG MEMORY",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1145.png"
+    },
+    {
+      "id": 707,
+      "name": "GHOST MEMORY",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1147.png"
+    },
+    {
+      "id": 708,
+      "name": "STEEL MEMORY",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1149.png"
+    },
+    {
+      "id": 709,
+      "name": "FIRE MEMORY",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1151.png"
+    },
+    {
+      "id": 710,
+      "name": "WATER MEMORY",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1153.png"
+    },
+    {
+      "id": 711,
+      "name": "GRASS MEMORY",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1155.png"
+    },
+    {
+      "id": 712,
+      "name": "ELECTRIC MEMORY",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1157.png"
+    },
+    {
+      "id": 713,
+      "name": "PSYCHIC MEMORY",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1159.png"
+    },
+    {
+      "id": 714,
+      "name": "ICE MEMORY",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1161.png"
+    },
+    {
+      "id": 715,
+      "name": "DRAGON MEMORY",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1163.png"
+    },
+    {
+      "id": 716,
+      "name": "DARK MEMORY",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1165.png"
+    },
+    {
+      "id": 717,
+      "name": "FAIRY MEMORY",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1167.png"
+    },
+    {
+      "id": 718,
+      "name": "RED NECTAR",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1169.png"
+    },
+    {
+      "id": 719,
+      "name": "YELLOW NECTAR",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1171.png"
+    },
+    {
+      "id": 720,
+      "name": "PINK NECTAR",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1173.png"
+    },
+    {
+      "id": 721,
+      "name": "PURPLE NECTAR",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1175.png"
+    },
+    {
+      "id": 722,
+      "name": "BLANK PLATE",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1177.png"
+    },
+    {
+      "id": 723,
+      "name": "LEGEND PLATE",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1179.png"
+    },
+    {
+      "id": 724,
+      "name": "RELIC COPPER",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1181.png"
+    },
+    {
+      "id": 725,
+      "name": "RELIC SILVER",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1183.png"
+    },
+    {
+      "id": 726,
+      "name": "RELIC GOLD",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1185.png"
+    },
+    {
+      "id": 727,
+      "name": "RELIC VASE",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1187.png"
+    },
+    {
+      "id": 728,
+      "name": "RELIC BAND",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1189.png"
+    },
+    {
+      "id": 729,
+      "name": "RELIC STATUE",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1191.png"
+    },
+    {
+      "id": 730,
+      "name": "RELIC CROWN",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1193.png"
+    },
+    {
+      "id": 731,
+      "name": "HEALTH FEATHER",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1195.png"
+    },
+    {
+      "id": 732,
+      "name": "MUSCLE FEATHER",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1197.png"
+    },
+    {
+      "id": 733,
+      "name": "RESIST FEATHER",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1199.png"
+    },
+    {
+      "id": 734,
+      "name": "GENIUS FEATHER",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1201.png"
+    },
+    {
+      "id": 735,
+      "name": "CLEVER FEATHER",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1203.png"
+    },
+    {
+      "id": 736,
+      "name": "SWIFT FEATHER",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1205.png"
+    },
+    {
+      "id": 737,
+      "name": "PRETTY FEATHER",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1207.png"
+    },
+    {
+      "id": 738,
+      "name": "DNA SPLICERS",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1209.png"
+    },
+    {
+      "id": 739,
+      "name": "REVEAL GLASS",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1211.png"
+    },
+    {
+      "id": 740,
+      "name": "PRISON BOTTLE",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1213.png"
+    },
+    {
+      "id": 741,
+      "name": "CATCHING CHARM",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1215.png"
+    },
+    {
+      "id": 742,
+      "name": "EXP CHARM",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1217.png"
+    },
+    {
+      "id": 743,
+      "name": "OVAL CHARM",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1219.png"
+    },
+    {
+      "id": 744,
+      "name": "SHINY CHARM",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1221.png"
+    },
+    {
+      "id": 745,
+      "name": "N SOLARIZER",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1223.png"
+    },
+    {
+      "id": 746,
+      "name": "N LUNARIZER",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1225.png"
+    },
+    {
+      "id": 747,
+      "name": "POKEMON BOX LINK",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1227.png"
+    },
+    {
+      "id": 748,
+      "name": "ZYGARDE CUBE",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1229.png"
+    },
+    {
+      "id": 749,
+      "name": "SUN FLUTE",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1231.png"
+    },
+    {
+      "id": 750,
+      "name": "MOON FLUTE",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1233.png"
+    },
+    {
+      "id": 751,
+      "name": "LIGHT STONE",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1235.png"
+    },
+    {
+      "id": 752,
+      "name": "DARK STONE",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1237.png"
+    },
+    {
+      "id": 753,
+      "name": "ICEROOT CARROT",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1239.png"
+    },
+    {
+      "id": 754,
+      "name": "SHADEROOT CARROT",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1241.png"
+    },
+    {
+      "id": 755,
+      "name": "REINS OF UNITY",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1243.png"
+    },
+    {
+      "id": 756,
+      "name": "WOODEN CROWN",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1245.png"
+    },
+    {
+      "id": 757,
+      "name": "ROTOM CATALOG",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1247.png"
+    },
+    {
+      "id": 758,
+      "name": "ADAMANT CRYSTAL",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1249.png"
+    },
+    {
+      "id": 759,
+      "name": "LUSTROUS GLOBE",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1251.png"
+    },
+    {
+      "id": 760,
+      "name": "GRISEOUS CORE",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1253.png"
+    },
+    {
+      "id": 761,
+      "name": "SCROLL OF DARKNESS",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1255.png"
+    },
+    {
+      "id": 762,
+      "name": "SCROLL OF WATERS",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1257.png"
+    },
+    {
+      "id": 763,
+      "name": "MEGA RING",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1259.png"
+    },
+    {
+      "id": 764,
+      "name": "AUTOGRAPH",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1261.png"
+    },
+    {
+      "id": 766,
+      "name": "KEY STONE",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1265.png"
+    },
+    {
+      "id": 768,
+      "name": "PEWTER CRUNCHIES",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1269.png"
+    },
+    {
+      "id": 769,
+      "name": "SYLPH SCOPE",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1271.png"
+    },
+    {
+      "id": 771,
+      "name": "LONELY MINT",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1275.png"
+    },
+    {
+      "id": 772,
+      "name": "ADAMANT MINT",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1277.png"
+    },
+    {
+      "id": 773,
+      "name": "NAUGHTY MINT",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1279.png"
+    },
+    {
+      "id": 774,
+      "name": "BRAVE MINT",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1281.png"
+    },
+    {
+      "id": 775,
+      "name": "BOLD MINT",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1283.png"
+    },
+    {
+      "id": 776,
+      "name": "IMPISH MINT",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1285.png"
+    },
+    {
+      "id": 777,
+      "name": "LAX MINT",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1287.png"
+    },
+    {
+      "id": 778,
+      "name": "RELAXED MINT",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1289.png"
+    },
+    {
+      "id": 779,
+      "name": "MODEST MINT",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1291.png"
+    },
+    {
+      "id": 780,
+      "name": "MILD MINT",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1293.png"
+    },
+    {
+      "id": 781,
+      "name": "RASH MINT",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1295.png"
+    },
+    {
+      "id": 782,
+      "name": "QUIET MINT",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1297.png"
+    },
+    {
+      "id": 783,
+      "name": "CALM MINT",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1299.png"
+    },
+    {
+      "id": 784,
+      "name": "GENTLE MINT",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1301.png"
+    },
+    {
+      "id": 785,
+      "name": "CAREFUL MINT",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1303.png"
+    },
+    {
+      "id": 786,
+      "name": "SASSY MINT",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1305.png"
+    },
+    {
+      "id": 787,
+      "name": "TIMID MINT",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1307.png"
+    },
+    {
+      "id": 788,
+      "name": "HASTY MINT",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1309.png"
+    },
+    {
+      "id": 789,
+      "name": "JOLLY MINT",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1311.png"
+    },
+    {
+      "id": 790,
+      "name": "NAIVE MINT",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1313.png"
+    },
+    {
+      "id": 791,
+      "name": "SERIOUS MINT",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1315.png"
+    },
+    {
+      "id": 792,
+      "name": "FAIRY FEATHER",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1317.png"
+    },
+    {
+      "id": 793,
+      "name": "SYRUPY APPLE",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1319.png"
+    },
+    {
+      "id": 794,
+      "name": "UNREMARKABLE TEACUP",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1321.png"
+    },
+    {
+      "id": 795,
+      "name": "MASTERPIECE TEACUP",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1323.png"
+    },
+    {
+      "id": 796,
+      "name": "CORNERSTONE MASK",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1325.png"
+    },
+    {
+      "id": 797,
+      "name": "WELLSPRING MASK",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1327.png"
+    },
+    {
+      "id": 798,
+      "name": "HEARTHFLAME MASK",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1329.png"
+    },
+    {
+      "id": 799,
+      "name": "METAL ALLOY",
+      "icon": "hg-engine-HeartGold-Generations-Full-Version/data/graphics/item/1331.png"
     }
   ],
   "places": [
