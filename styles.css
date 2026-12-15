@@ -147,7 +147,7 @@
 .world-map-submap[data-world-map-id="SaffronCity"] .world-map-door{width:24px;height:24px;margin:4px;border:1px solid #fff1cf;border-radius:50%;background:#f1cc83e8;color:#60451f;opacity:.96;font:800 11px var(--mono);text-shadow:0 1px 1px #fff8;box-shadow:0 1px 3px #18221699;}
 .world-map-submap[data-world-map-id="SaffronCity"] .world-map-door:hover,
 .world-map-submap[data-world-map-id="SaffronCity"] .world-map-door:focus-visible{opacity:1;transform:scale(1.12);background:#dc9d4c;border-color:#fff1c4;color:#fff;font:800 14px var(--mono);text-shadow:0 1px 2px #283528;box-shadow:0 0 0 1px #6a5130;outline:none}
-.world-map-connection{position:absolute;display:flex;align-items:center;justify-content:center;width:26px;height:26px;appearance:none;border:1px solid #e7fff0;border-radius:50%;margin:3px;padding:0;background:#c2e9d8ed;color:#15564a;font:800 14px var(--mono);box-shadow:0 1px 3px #182216aa;pointer-events:auto;cursor:pointer;transition:transform .12s ease,background .12s ease,border-color .12s ease;}
+.world-map-submap[data-world-map-id="SaffronCity"] .world-map-connection{position:absolute;display:flex;align-items:center;justify-content:center;width:26px;height:26px;appearance:none;border:1px solid #e7fff0;border-radius:50%;margin:3px;padding:0;background:#c2e9d8ed;color:#15564a;font:800 14px var(--mono);box-shadow:0 1px 3px #182216aa;pointer-events:auto;cursor:pointer;transition:transform .12s ease,background .12s ease,border-color .12s ease;}
 .world-map-submap[data-world-map-id="SaffronCity"] .world-map-connection:hover,
 .world-map-submap[data-world-map-id="SaffronCity"] .world-map-connection:focus-visible{transform:scale(1.12);background:#8fd4b4;border-color:#fff;color:#093f35;outline:none}
 .world-connections-panel{overflow:hidden}
