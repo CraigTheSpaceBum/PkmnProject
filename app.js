@@ -1631,12 +1631,15 @@ function renderFireRedConnectionButtons(map,layout){
   const targetName=String(connection.targetMap||''),target=catalog.worldMaps?.[targetName];
   if(!target)return '';
   const direction=String(connection.direction||'').toLowerCase(),offset=Number(connection.offset)||0;
+  const saffronFrame=map?.name==='SaffronCity';
+  // The 48×40 connection grid is embedded in the full 66×55 city at (10,7).
+  const frame=saffronFrame?{x:10,y:7,width:48,height:40}:{x:0,y:0,width:layout.width,height:layout.height};
   const clamp=(value,max)=>Math.max(0,Math.min(max-1,value));
   let x,y,arrow;
   if(direction==='up'||direction==='down'){
-   x=clamp(Math.floor(layout.width/2)+offset,layout.width);y=direction==='up'?0:layout.height-1;arrow=direction==='up'?'↑':'↓';
+   x=clamp(frame.x+Math.floor(frame.width/2)+(saffronFrame?0:offset),layout.width);y=frame.y+(direction==='up'?0:frame.height-1);arrow=direction==='up'?'↑':'↓';
   }else if(direction==='left'||direction==='right'){
-   x=direction==='left'?0:layout.width-1;y=clamp(Math.floor(layout.height/2)+offset,layout.height);arrow=direction==='left'?'←':'→';
+   x=frame.x+(direction==='left'?0:frame.width-1);y=clamp(frame.y+Math.floor(frame.height/2)+(saffronFrame?0:offset),layout.height);arrow=direction==='left'?'←':'→';
   }else return '';
   const label=String(target.displayName||target.name||targetName);
   return `<button class="world-map-connection" type="button" data-action="select-world-map" data-map="${esc(targetName)}" style="left:${x*32}px;top:${y*32}px" aria-label="Travel to ${esc(label)} (${esc(direction)})" title="${esc(label)} · ${esc(direction)} connection"><span>${arrow}</span></button>`;
@@ -1658,13 +1661,26 @@ function buildFireRedConnectedLayout(rootMapName){
    if(targetName==='SaffronCity_Connection'&&positions.has('SaffronCity'))continue;
    if(!target||!targetLayout||!isOutdoor(target)||positions.has(targetName))continue;
    const offset=Number(connection.offset)||0,origin=positions.get(mapName);
+   // Saffron's route junction is the legacy 48×40 grid embedded at (10,7)
+   // inside the full 66×55 city artwork. Calculate its four routes from that
+   // frame rather than from the outer city bounds.
+   const sourceFrame=mapName==='SaffronCity'
+    ?{x:origin.x+10,y:origin.y+7,width:48,height:40}
+    :{x:origin.x,y:origin.y,width:layout.width,height:layout.height};
    let next;
-   if(connection.direction==='up')next={x:origin.x+offset,y:origin.y-targetLayout.height};
-   else if(connection.direction==='down')next={x:origin.x+offset,y:origin.y+layout.height};
-   else if(connection.direction==='left')next={x:origin.x-targetLayout.width,y:origin.y+offset};
-   else if(connection.direction==='right')next={x:origin.x+layout.width,y:origin.y+offset};
+   if(connection.direction==='up')next={x:sourceFrame.x+offset,y:sourceFrame.y-targetLayout.height};
+   else if(connection.direction==='down')next={x:sourceFrame.x+offset,y:sourceFrame.y+sourceFrame.height};
+   else if(connection.direction==='left')next={x:sourceFrame.x-targetLayout.width,y:sourceFrame.y+offset};
+   else if(connection.direction==='right')next={x:sourceFrame.x+sourceFrame.width,y:sourceFrame.y+offset};
    else continue;
-   positions.set(targetName,next);queue.push(targetName);
+   // Routes in FireRed still point at SaffronCity_Connection. Resolve that
+   // junction to the full Saffron map, backing out the embedded (10,7) offset,
+   // so approaching from any side shows one complete city rather than a crop.
+   if(targetName==='SaffronCity_Connection'&&!positions.has('SaffronCity')&&catalog.worldMaps?.SaffronCity&&catalog.worldLayouts?.[catalog.worldMaps.SaffronCity.layout]){
+    positions.set('SaffronCity',{x:next.x-10,y:next.y-7});queue.push('SaffronCity');
+   }else{
+    positions.set(targetName,next);queue.push(targetName);
+   }
   }
  }
  const canonicalAnchor=['PalletTown','OneIsland','TwoIsland','ThreeIsland','FourIsland','FiveIsland','SixIsland','SevenIsland'].find(id=>positions.has(id));
@@ -1700,7 +1716,7 @@ function renderWorldScene(){
  const composite=buildFireRedConnectedLayout(mapName);if(!composite)return '<div class="world-map-experience"><div class="world-map-unavailable">The connected FireRed maps could not be assembled.</div></div>';
  const residents=state.npcs.filter(n=>(n.currentMap||n.source?.map)===mapName).sort((a,b)=>String(a.id).localeCompare(String(b.id))),selected=residents.find(n=>n.id===state.selectedId)||residents[0];
  const residentList=residents.length?residents.map(n=>'<button class="town-resident-row '+(selected?.id===n.id?'selected':'')+'" data-action="inspect-person" data-id="'+esc(n.id)+'">'+face(n,'mini-portrait')+'<span><strong>'+esc(n.name)+'</strong><small>'+esc(n.occupation)+' · '+esc(n.source?.graphicsId||'FireRed resident')+'</small></span><i>↗</i></button>').join(''):'<div class="empty-state">No FireRed event characters are placed on this map.</div>';
- const connections=(map.connections||[]).filter(c=>catalog.worldMaps[c.targetMap]).map(c=>'<button class="world-map-link" data-action="select-world-map" data-map="'+esc(c.targetMap)+'">'+esc(catalog.worldMaps[c.targetMap].displayName)+' <small>'+esc(c.direction||'connected')+'</small></button>').join('');
+ const connections=(map.connections||[]).map(c=>({...c,targetMap:c.targetMap==='SaffronCity_Connection'?'SaffronCity':c.targetMap})).filter(c=>catalog.worldMaps[c.targetMap]).map(c=>'<button class="world-map-link" data-action="select-world-map" data-map="'+esc(c.targetMap)+'">'+esc(catalog.worldMaps[c.targetMap].displayName)+' <small>'+esc(c.direction||'connected')+'</small></button>').join('');
  const submaps=composite.maps.map(record=>{
   const mapResidents=state.npcs.filter(n=>(n.currentMap||n.source?.map)===record.id).sort((a,b)=>String(a.id).localeCompare(String(b.id))),occupied=new Set();
   const positions=new Map(mapResidents.map(n=>[n.id,mapPosition(n,record.id,record.layout,occupied)]));
