@@ -118,17 +118,22 @@ function leaguePrepareTransparentTrainerSprite(img){
  if(width<2||height<1)return;
  img.dataset.leagueSpriteProcessing='true';
  try{
-  // HeartGold and Platinum portraits are wide two-frame strips (160×80).
-  // Black 2 portraits are already complete square 80×80 frames. Cropping every
-  // sprite in half cuts Unova trainers down the middle.
-  const frameWidth = width > height ? Math.max(1, Math.floor(width / 2)) : width;
+  // HeartGold and Platinum trainer portraits use 160×80 two-frame strips;
+  // take the first complete frame. Black 2 decomp trainer sheets are 256×128
+  // atlases: loose body parts occupy the left, while the assembled portrait is
+  // the 80×80 frame at the upper-right. Extract that frame to keep boots/legs
+  // intact without rendering the detached pieces along the bottom.
+  const isBlack2Atlas=width>=240&&height>=120;
+  const frameWidth=isBlack2Atlas?Math.min(80,width):(width>height?Math.max(1,Math.floor(width/2)):width);
+  const frameHeight=isBlack2Atlas?Math.min(80,height):height;
+  const sourceX=isBlack2Atlas?width-frameWidth:0;
   const canvas=document.createElement('canvas');
   canvas.width=frameWidth;
-  canvas.height=height;
+  canvas.height=frameHeight;
   const context=canvas.getContext('2d',{willReadFrequently:true});
   if(!context)throw new Error('Canvas 2D context is unavailable');
-  context.drawImage(img,0,0,frameWidth,height,0,0,frameWidth,height);
-  const frame=context.getImageData(0,0,frameWidth,height);
+  context.drawImage(img,sourceX,0,frameWidth,frameHeight,0,0,frameWidth,frameHeight);
+  const frame=context.getImageData(0,0,frameWidth,frameHeight);
   const pixels=frame.data;
   const keyR=pixels[0],keyG=pixels[1],keyB=pixels[2];
   const toleranceSquared=18*18;
