@@ -2530,7 +2530,17 @@ async function buildHoennConnectedLayout(startMapId){
  };
  // Preserve Emerald's original connection offsets. Fallarbor Town and Route 113
  // both specify zero, so their atlas origins must share the same vertical position.
- const layoutOffset=(_sourceId,connection,_targetName)=>Number(connection.offset)||0;
+ const layoutOffset=(sourceId,connection,targetName)=>{
+  const offset=Number(connection.offset)||0;
+  // Route 103 is two tiles taller than the 20-tile route grid. Its connection
+  // places Route 110 correctly, but the unadjusted Route 108 -> Route 109
+  // offset leaves Slateport two tiles north of Route 110's southern edge.
+  // Correct that local atlas join (and its inverse) without changing Emerald's
+  // source map JSON or disturbing the Route 110 -> Slateport zero-offset join.
+  if(sourceId==='Route108'&&targetName==='Route109')return offset-2;
+  if(sourceId==='Route109'&&targetName==='Route108')return offset+2;
+  return offset;
+};
  positions.clear();
  positions.set(startMapId,{x:0,y:0});
  const placementQueue=[startMapId],placedMaps=new Set();
