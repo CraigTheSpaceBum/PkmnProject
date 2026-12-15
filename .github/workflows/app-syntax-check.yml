@@ -27,6 +27,7 @@ jobs:
           node --check profile-enhancements.js
           node --check data/league-directory.js
           node --check data/league-ui.js
+          node --check data/prodigies-ui.js
       - name: Audit Kanto and Hoenn overworld NPC sprites
         run: node scripts/check-overworld-sprites.mjs
       - name: Verify published Sinnoh badge asset exists
