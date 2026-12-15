@@ -2522,8 +2522,9 @@ async function buildHoennConnectedLayout(startMapId){
  const layoutPriority=name=>{
   // Route 115 -> Route 114 is the stable western anchor for Fallarbor.
   // Process Route 114 before Route 113 so Fallarbor is attached to Route 114.
-  if(name==='Route115')return 27.1;
-  if(name==='Route114')return 27.2;
+  const route112Rank=connectionRank.get('Route112')??27;
+  if(name==='Route115')return route112Rank+0.1;
+  if(name==='Route114')return route112Rank+0.2;
   return connectionRank.get(name)??Number.MAX_SAFE_INTEGER;
  };
  // The upstream Route 113 / Fallarbor connection pair is two tiles out of
