@@ -1735,6 +1735,21 @@ function updateWorldMapSpritePositions(){
  });
 }
 
+function refreshFireRedOverworldScene(){
+ if(currentView!=='town'||!root)return;
+ root.querySelectorAll('.world-map-submap[data-world-map-id]').forEach(submap=>{
+  const mapName=submap.dataset.worldMapId,map=catalog.worldMaps?.[mapName],layout=map?catalog.worldLayouts?.[map.layout]:null;
+  const layer=submap.querySelector('.world-overworld-npc-layer');
+  if(!map||!layout||!layer)return;
+  const residents=state.npcs.filter(n=>(n.currentMap||n.source?.map)===mapName).sort((a,b)=>String(a.id).localeCompare(String(b.id))),occupied=new Set();
+  const positions=new Map(residents.map(n=>[n.id,mapPosition(n,mapName,layout,occupied)]));
+  const npcMarks=residents.slice().sort((a,b)=>positions.get(a.id).y-positions.get(b.id).y).map(n=>{
+   const pos=positions.get(n.id);return renderSceneFollower(n,pos,mapName)+renderSceneNpc(n,pos,layout);
+  }).join('')+renderLegendaryOverworldPokemon(mapName);
+  layer.innerHTML=npcMarks;
+ });
+}
+
 function wanderWorldMapResidents(){
  if(currentView!=='town'||!state.running)return;
  const mapNames=[...root.querySelectorAll('.world-map-submap[data-world-map-id]')].map(el=>el.dataset.worldMapId);
@@ -3558,7 +3573,7 @@ function closeModal(){document.querySelector('#modal-root').innerHTML=''}
 function addFeed(icon,text){state.feed.unshift({time:state.minute,icon,text});state.feed=state.feed.slice(0,40)}
 function toast(message){const item=document.createElement('div');item.className='toast';item.textContent=message;document.querySelector('#toast-root').append(item);setTimeout(()=>item.remove(),3000)}
 
-function startClock(){clearInterval(eventTimer);eventTimer=setInterval(()=>{if(!state?.running)return;const before=state.minute;state.minute+=state.speed;if(state.minute>=1440){state.day++;state.minute%=1440;addFeed('☼',`<strong>Day ${state.day}</strong> begins across Kanto. The routines start again.`)}if(Math.floor(before/15)!==Math.floor(state.minute/15))advanceWorld();renderClock();if(Math.floor(before/60)!==Math.floor(state.minute/60)){if(!document.querySelector('#modal-root .modal')&&(currentView==='overview'||currentView==='town'))render();queuePersist()}},1000)}
+function startClock(){clearInterval(eventTimer);eventTimer=setInterval(()=>{if(!state?.running)return;const before=state.minute;state.minute+=state.speed;if(state.minute>=1440){state.day++;state.minute%=1440;addFeed('☼',`<strong>Day ${state.day}</strong> begins across Kanto. The routines start again.`)}if(Math.floor(before/15)!==Math.floor(state.minute/15))advanceWorld();renderClock();if(Math.floor(before/60)!==Math.floor(state.minute/60)){if(!document.querySelector('#modal-root .modal')&&currentView==='overview')render();queuePersist()}},1000)}
 function syncHoennSimulationControls(){
  const running=!!state.running;
  root.querySelectorAll('[data-action="toggle-run"]').forEach(button=>{
@@ -3592,7 +3607,10 @@ function advanceWorld(){
   }
  }
  if(currentView==='town'||currentView==='hoenn'){
-  if(travelMapChanged){render();sceneRendered=true}
+  if(travelMapChanged){
+   if(currentView==='town')refreshFireRedOverworldScene();
+   else{render();sceneRendered=true}
+  }
   else if(currentView==='town'){wanderWorldMapResidents();updateWorldMapSpritePositions()}
   else wanderHoennResidents();
  }
@@ -3604,9 +3622,13 @@ function advanceWorld(){
   resident.memories=resident.memories.slice(-24);addFeed(resident.isTrainer?'✳':'♧','<strong>'+esc(resident.name)+'</strong> is '+activity.toLowerCase()+' in '+esc(resident.currentLocation)+'.');
  }
  state.feed=state.feed.slice(0,40);
- if(!sceneRendered&&!document.querySelector('#modal-root .modal')){
-  if(currentView==='hoenn'&&hourlyEvent){const journal=root.querySelector('.world-map-inspector-journal');if(journal)journal.innerHTML=renderFeed()}
-  else if(currentView==='overview'||currentView==='people'||(currentView==='town'&&hourlyEvent))render();
+ if(!document.querySelector('#modal-root .modal')){
+  if(currentView==='town'){
+   if(travelMapChanged)updateWorldMapInspectorPreview(sceneMapName());
+   if(hourlyEvent){const journal=root.querySelector('.world-map-inspector-journal');if(journal)journal.innerHTML=renderFeed()}
+  }
+  else if(!sceneRendered&&currentView==='hoenn'&&hourlyEvent){const journal=root.querySelector('.world-map-inspector-journal');if(journal)journal.innerHTML=renderFeed()}
+  else if(!sceneRendered&&(currentView==='overview'||currentView==='people'))render();
  }
  queuePersist();
 }
