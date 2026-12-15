@@ -3288,12 +3288,12 @@ function handleClick(e){
  if(action==='learn-pokemon-move'){openPokemonMoveLearn(btn.dataset.id,Number(btn.dataset.pokemonIndex));return}
  if(action==='toggle-run'){
   state.running=!state.running;
-  if(currentView==='hoenn')syncHoennSimulationControls();else render();
+  if(currentView==='hoenn'||currentView==='town')syncWorldMapSimulationControls();else render();
   persist();return;
  }
  if(action==='speed'){
   state.speed=Number(btn.dataset.speed);
-  if(currentView==='hoenn')syncHoennSimulationControls();else render();
+  if(currentView==='hoenn'||currentView==='town')syncWorldMapSimulationControls();else render();
   persist();return;
  }
  if(action==='select-person'||action==='inspect-person'||action==='full-profile'){if(!e.__palletProfileOpened)openPersonProfile(btn.dataset.id||btn.dataset.personId);return}
@@ -3573,8 +3573,8 @@ function closeModal(){document.querySelector('#modal-root').innerHTML=''}
 function addFeed(icon,text){state.feed.unshift({time:state.minute,icon,text});state.feed=state.feed.slice(0,40)}
 function toast(message){const item=document.createElement('div');item.className='toast';item.textContent=message;document.querySelector('#toast-root').append(item);setTimeout(()=>item.remove(),3000)}
 
-function startClock(){clearInterval(eventTimer);eventTimer=setInterval(()=>{if(!state?.running)return;const before=state.minute;state.minute+=state.speed;if(state.minute>=1440){state.day++;state.minute%=1440;addFeed('☼',`<strong>Day ${state.day}</strong> begins across Kanto. The routines start again.`)}if(Math.floor(before/15)!==Math.floor(state.minute/15))advanceWorld();renderClock();if(Math.floor(before/60)!==Math.floor(state.minute/60)){if(!document.querySelector('#modal-root .modal')&&currentView==='overview')render();queuePersist()}},1000)}
-function syncHoennSimulationControls(){
+function startClock(){clearInterval(eventTimer);eventTimer=setInterval(()=>{if(!state?.running)return;const before=state.minute;state.minute+=state.speed;if(state.minute>=1440){state.day++;state.minute%=1440;addFeed('☼',`<strong>Day ${state.day}</strong> begins across Kanto. The routines start again.`)}if(Math.floor(before/15)!==Math.floor(state.minute/15))advanceWorld();renderClock();if(Math.floor(before/60)!==Math.floor(state.minute/60)){if(!document.querySelector('#modal-root .modal')){if(currentView==='overview')render();else if(currentView==='town'){const journal=root.querySelector('.world-map-inspector-journal');if(journal)journal.innerHTML=renderFeed()}}queuePersist()}},1000)}
+function syncWorldMapSimulationControls(){
  const running=!!state.running;
  root.querySelectorAll('[data-action="toggle-run"]').forEach(button=>{
   button.classList.toggle('btn-light',running);button.classList.toggle('btn-lime',!running);
