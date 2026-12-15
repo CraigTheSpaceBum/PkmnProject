@@ -997,6 +997,9 @@ function openTownOverworld(town){const mapName=mapForTown(town);if(!mapName)retu
 function openMapScene(mapName,spawnTile=null,preserveReturn=false){
  if(!catalog?.worldMaps?.[mapName])return;
  if(!preserveReturn)state.mapReturn=null;
+ // A Saffron selection now opens a different (full-size) atlas root than older
+ // saves recorded, so discard only that map's stale pre-fix camera position.
+ if(mapName==='SaffronCity')state.mapCameraScroll=null;
  state.selectedMap=mapName;
  const town=Object.entries(TOWN_MAPS).find(([,meta])=>meta.mapId===mapName)?.[0];
  if(town)state.selectedTown=town;
