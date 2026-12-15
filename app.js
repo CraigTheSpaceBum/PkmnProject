@@ -2451,7 +2451,9 @@ function returnHoennWarp(){
 }
 const hoennLayoutsPromise=fetch('./pokeemerald/data/layouts/layouts.json').then(r=>{if(!r.ok)throw new Error('Emerald layouts unavailable');return r.json()});
 const hoennMapGroupsPromise=fetch('./pokeemerald/data/maps/map_groups.json').then(r=>{if(!r.ok)throw new Error('Emerald map index unavailable');return r.json()});
-const hoennMapJsonCache=new Map(),hoennTileSetCache=new Map(),hoennRenderedTileCache=new Map(),hoennTilePaletteCache=new Map() ,hoennTileAnimationCache=new Map();
+const HOENN_PRIMARY_PALETTE_COUNT=6; // NUM_PALS_IN_PRIMARY from pokeemerald/include/fieldmap.h (13 total BG palette banks).
+function hoennPaletteTileset(primary,secondary,paletteIndex){return paletteIndex<HOENN_PRIMARY_PALETTE_COUNT?primary:secondary}
+const hoennMapJsonCache=new Map(),hoennTileSetCache=new Map(),hoennRenderedTileCache=new Map(),hoennTilePaletteCache=new Map(),hoennTileAnimationCache=new Map();
 const hoennCompositeLayoutCache=new Map(),hoennCompositeLayoutPromiseCache=new Map();
 const HOENN_OUTDOOR_MAPS=new Set(['BattleFrontier_OutsideWest','BattleFrontier_OutsideEast','FarawayIsland_Entrance','BirthIsland_Exterior','NavelRock_Exterior']);
 async function loadHoennMapJson(id){
@@ -2700,10 +2702,12 @@ async function loadHoennTileset(type,name){
  })());
  return hoennTileSetCache.get(key);
 }
-function getHoennTile(ts,id,pal,transparentZero=false){
- const key=ts.key+':'+id+':'+pal+':'+(transparentZero?'upper':'base');if(hoennRenderedTileCache.has(key))return hoennRenderedTileCache.get(key);
+function getHoennTile(ts,id,pal,transparentZero=false,paletteTileset=ts){
+ // Tile graphics use the primary/secondary VRAM split, but palettes use their own 6/7 bank split.
+ // Include the palette source in the cache key because primary tiles can use a map's secondary palette bank.
+ const paletteKey=paletteTileset?.key||ts.key,key=ts.key+':'+id+':'+paletteKey+':'+pal+':'+(transparentZero?'upper':'base');if(hoennRenderedTileCache.has(key))return hoennRenderedTileCache.get(key);
  const tile=document.createElement('canvas');tile.width=8;tile.height=8;
- const c=tile.getContext('2d'),data=c.createImageData(8,8),palette=ts.palettes[pal]||[];
+ const c=tile.getContext('2d'),data=c.createImageData(8,8),palette=paletteTileset.palettes[pal]||[];
  for(let y=0;y<8;y++)for(let x=0;x<8;x++){
   const columns=ts.tileColumns||16,src=((Math.floor(id/columns)*8+y)*ts.sheetWidth+(id%columns)*8+x)*4,dst=(y*8+x)*4;
   if(src+3>=ts.pixels.length||!ts.pixels[src+3])continue;
@@ -2719,7 +2723,8 @@ function drawHoennTile(ctx,primary,secondary,descriptor,x,y,transparentZero=fals
  // Metatile tile IDs address one shared 0x400-tile VRAM range: primary 0–511, secondary 512–1023.
  const globalTileId=descriptor&1023,ts=globalTileId>=512?secondary:primary,id=globalTileId>=512?globalTileId-512:globalTileId;
  if(id>=(ts.tileColumns||16)*(ts.tileRows||32))return;
- const tile=getHoennTile(ts,id,(descriptor>>>12)&15,transparentZero),h=!!(descriptor&1024),v=!!(descriptor&2048);
+ const paletteIndex=(descriptor>>>12)&15,paletteTileset=hoennPaletteTileset(primary,secondary,paletteIndex);
+ const tile=getHoennTile(ts,id,paletteIndex,transparentZero,paletteTileset),h=!!(descriptor&1024),v=!!(descriptor&2048);
  if(!h&&!v){ctx.drawImage(tile,x,y);return}
  ctx.save();ctx.translate(x+(h?8:0),y+(v?8:0));ctx.scale(h?-1:1,v?-1:1);ctx.drawImage(tile,0,0);ctx.restore();
 }
@@ -2800,8 +2805,8 @@ async function setupHoennTileMapCanvas(canvas){
    const block=blocks.getUint16(cell*2,true)&1023,owner=block<512?primary:secondary,offset=(block&511)*16;
    if(offset+16>owner.meta.byteLength)throw new Error('Invalid metatile reference in '+id);
    for(let part=0;part<8;part++){
-    const descriptor=owner.meta.getUint16(offset+part*2,true),tileOwner=(descriptor&1023)>=512?secondary:primary;
-    usedPalettes.get(tileOwner).add((descriptor>>>12)&15);
+    const descriptor=owner.meta.getUint16(offset+part*2,true),paletteIndex=(descriptor>>>12)&15;
+    usedPalettes.get(hoennPaletteTileset(primary,secondary,paletteIndex)).add(paletteIndex);
    }
   }
   await Promise.all([...usedPalettes].map(([tileset,indexes])=>loadHoennTilePalettes(tileset,indexes)));
