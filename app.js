@@ -2527,15 +2527,9 @@ async function buildHoennConnectedLayout(startMapId){
   if(name==='Route114')return route112Rank+0.2;
   return connectionRank.get(name)??Number.MAX_SAFE_INTEGER;
  };
- // The upstream Route 113 / Fallarbor connection pair is two tiles out of
- // phase with the Route 114 side of the same town. Keep that correction local
- // to this display layout; do not alter the imported Emerald map JSON.
- const layoutOffset=(sourceId,connection,targetName)=>{
-  const key=sourceId+'|'+String(connection.direction||'')+'|'+targetName;
-  if(key==='Route113|left|FallarborTown')return 2;
-  if(key==='FallarborTown|right|Route113')return -2;
-  return Number(connection.offset)||0;
- };
+ // Preserve Emerald's original connection offsets. Fallarbor Town and Route 113
+ // both specify zero, so their atlas origins must share the same vertical position.
+ const layoutOffset=(_sourceId,connection,_targetName)=>Number(connection.offset)||0;
  positions.clear();
  positions.set(startMapId,{x:0,y:0});
  const placementQueue=[startMapId],placedMaps=new Set();
