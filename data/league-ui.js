@@ -118,21 +118,25 @@ function leaguePrepareTransparentTrainerSprite(img){
  if(width<2||height<1)return;
  img.dataset.leagueSpriteProcessing='true';
  try{
-  // Black 2 trainer atlases are 256×128. Their assembled full-body portrait
-  // occupies the rightmost 80×128 region; the left side contains loose parts.
-  // Extract the full-height portrait, not an 80×80 crop that cuts off the legs.
+  // Black 2 trainer atlases are 256×128. Their assembled full-body character
+  // sits in the rightmost 80×128 region; loose sprite-sheet pieces are separate
+  // islands lower down. Keep only the largest connected character component
+  // and trim the result to its real pixel bounds to avoid tiny, padded portraits.
   const isBlack2Atlas=width>=240&&height>=120;
   const frameWidth=isBlack2Atlas?Math.min(80,width):(width>height?Math.max(1,Math.floor(width/2)):width);
   const frameHeight=isBlack2Atlas?Math.min(128,height):height;
   const sourceX=isBlack2Atlas?width-frameWidth:0;
-  const canvas=document.createElement('canvas');
-  canvas.width=frameWidth;
-  canvas.height=frameHeight;
-  const context=canvas.getContext('2d',{willReadFrequently:true});
-  if(!context)throw new Error('Canvas 2D context is unavailable');
-  context.drawImage(img,sourceX,0,frameWidth,frameHeight,0,0,frameWidth,frameHeight);
+  const sourceCanvas=document.createElement('canvas');
+  sourceCanvas.width=frameWidth;
+  sourceCanvas.height=frameHeight;
+  const sourceContext=sourceCanvas.getContext('2d',{willReadFrequently:true});
+  if(!sourceContext)throw new Error('Canvas 2D context is unavailable');
+  sourceContext.drawImage(img,sourceX,0,frameWidth,frameHeight,0,0,frameWidth,frameHeight);
+  const frame=sourceContext.getImageData(0,0,frameWidth,frameHeight);
+  const pixels=frame.data;
 
-  // Key transparency from the atlas background rather than a cropped sprite pixel.
+  // Old regional portraits can have a solid colour matte. Black 2 atlas
+  // background is already transparent, so retain its alpha channel as-is.
   const sampleCanvas=document.createElement('canvas');
   sampleCanvas.width=1;
   sampleCanvas.height=1;
@@ -140,19 +144,74 @@ function leaguePrepareTransparentTrainerSprite(img){
   if(!sampleContext)throw new Error('Canvas sampling context is unavailable');
   sampleContext.drawImage(img,0,0,1,1,0,0,1,1);
   const background=sampleContext.getImageData(0,0,1,1).data;
-  const frame=context.getImageData(0,0,frameWidth,frameHeight);
-  const pixels=frame.data;
-  const keyR=background[0],keyG=background[1],keyB=background[2];
-  const toleranceSquared=18*18;
-  for(let i=0;i<pixels.length;i+=4){
-   if(pixels[i+3]===0)continue;
-   const red=pixels[i]-keyR,green=pixels[i+1]-keyG,blue=pixels[i+2]-keyB;
-   if(red*red+green*green+blue*blue<=toleranceSquared)pixels[i+3]=0;
+  if(background[3]!==0){
+   const keyR=background[0],keyG=background[1],keyB=background[2];
+   const toleranceSquared=18*18;
+   for(let i=0;i<pixels.length;i+=4){
+    if(pixels[i+3]===0)continue;
+    const red=pixels[i]-keyR,green=pixels[i+1]-keyG,blue=pixels[i+2]-keyB;
+    if(red*red+green*green+blue*blue<=toleranceSquared)pixels[i+3]=0;
+   }
   }
-  context.putImageData(frame,0,0);
+
+  // Find connected non-transparent pixel groups (8-way adjacency). The main
+  // assembled trainer is the largest component; atlas scraps are much smaller.
+  const total=frameWidth*frameHeight;
+  const visited=new Uint8Array(total);
+  let bestIndices=null,bestCount=0,minX=frameWidth,minY=frameHeight,maxX=-1,maxY=-1;
+  for(let seed=0;seed<total;seed++){
+   if(visited[seed]||pixels[seed*4+3]===0)continue;
+   const stack=[seed],component=[];
+   visited[seed]=1;
+   let left=frameWidth,top=frameHeight,right=-1,bottom=-1;
+   while(stack.length){
+    const index=stack.pop();
+    const x=index%frameWidth,y=Math.floor(index/frameWidth);
+    component.push(index);
+    if(x<left)left=x;if(x>right)right=x;if(y<top)top=y;if(y>bottom)bottom=y;
+    for(let dy=-1;dy<=1;dy++){
+     for(let dx=-1;dx<=1;dx++){
+      if(dx===0&&dy===0)continue;
+      const nx=x+dx,ny=y+dy;
+      if(nx<0||nx>=frameWidth||ny<0||ny>=frameHeight)continue;
+      const next=ny*frameWidth+nx;
+      if(visited[next]||pixels[next*4+3]===0)continue;
+      visited[next]=1;
+      stack.push(next);
+     }
+    }
+   }
+   if(component.length>bestCount){
+    bestIndices=component;
+    bestCount=component.length;
+    minX=left;minY=top;maxX=right;maxY=bottom;
+   }
+  }
+  if(!bestIndices||bestCount<2)throw new Error('No complete trainer character found in sprite frame.');
+
+  // A one-pixel clear margin preserves the outline without leaving atlas padding.
+  const padding=isBlack2Atlas?1:0;
+  const outputWidth=maxX-minX+1+padding*2;
+  const outputHeight=maxY-minY+1+padding*2;
+  const outputCanvas=document.createElement('canvas');
+  outputCanvas.width=outputWidth;
+  outputCanvas.height=outputHeight;
+  const outputContext=outputCanvas.getContext('2d');
+  if(!outputContext)throw new Error('Output canvas context is unavailable');
+  const output=outputContext.createImageData(outputWidth,outputHeight);
+  for(const index of bestIndices){
+   const x=index%frameWidth,y=Math.floor(index/frameWidth);
+   const sourceOffset=index*4;
+   const targetOffset=((y-minY+padding)*outputWidth+(x-minX+padding))*4;
+   output.data[targetOffset]=pixels[sourceOffset];
+   output.data[targetOffset+1]=pixels[sourceOffset+1];
+   output.data[targetOffset+2]=pixels[sourceOffset+2];
+   output.data[targetOffset+3]=pixels[sourceOffset+3];
+  }
+  outputContext.putImageData(output,0,0);
   img.dataset.leagueSpritePrepared='true';
   delete img.dataset.leagueSpriteProcessing;
-  img.src=canvas.toDataURL('image/png');
+  img.src=outputCanvas.toDataURL('image/png');
  }catch(error){
   delete img.dataset.leagueSpriteProcessing;
   img.dataset.leagueSpritePrepared='failed';
