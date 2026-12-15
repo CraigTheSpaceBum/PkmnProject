@@ -2521,10 +2521,11 @@ async function buildHoennConnectedLayout(startMapId){
  const connectionRank=new Map(connectionOrder.map((name,index)=>[name,index]));
  const layoutPriority=name=>{
   // Route 115 -> Route 114 is the stable western anchor for Fallarbor.
-  // Process Route 114 before Route 113 so Fallarbor is attached to Route 114.
+  // Both must be processed before Route 112, which also points to Route 113;
+  // otherwise Route 112 claims Route 113 before Fallarbor can position it.
   const route112Rank=connectionRank.get('Route112')??27;
-  if(name==='Route115')return route112Rank+0.1;
-  if(name==='Route114')return route112Rank+0.2;
+  if(name==='Route115')return route112Rank-0.2;
+  if(name==='Route114')return route112Rank-0.1;
   return connectionRank.get(name)??Number.MAX_SAFE_INTEGER;
  };
  // Preserve Emerald's original connection offsets. Fallarbor Town and Route 113
