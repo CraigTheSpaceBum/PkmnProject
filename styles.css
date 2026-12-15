@@ -1467,6 +1467,7 @@ body.map-experience-active .hoenn-stage-scroll{max-width:none;max-height:none;pa
 .world-map-atlas{position:relative;display:block;overflow:visible;background:repeating-conic-gradient(#292d2c 0% 25%,#3a3e3d 0% 50%) 0 0/64px 64px}
 .world-map-submap{position:absolute;display:block;margin:0;padding:0;overflow:hidden;isolation:isolate}
 .world-map-submap>.world-overworld-stage{position:relative;left:0;top:0}
+.safari-zone-area-label{position:absolute;left:9px;top:9px;z-index:35;max-width:calc(100% - 18px);padding:5px 8px;border:1px solid #f4e7b8b8;border-radius:5px;background:#182b20e8;color:#fff3c8;font:700 9px var(--mono);letter-spacing:.06em;text-transform:uppercase;white-space:nowrap;pointer-events:none;box-shadow:0 2px 5px #14201466}
 .hoenn-map-atlas{position:relative;display:block}
 .hoenn-map-tile{position:absolute;display:block;overflow:hidden}
 /* Remove per-map frames so connected Hoenn tiles meet without hairline seams. */
