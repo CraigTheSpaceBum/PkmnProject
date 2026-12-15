@@ -191,7 +191,7 @@ const spriteFrame = (avatar, sourceRef=null) => {
  if(isEmeraldSource&&graphicsKey==='VAR_3')return [32,32,288,32];
  const emeraldMeta=isEmeraldSource?window.PALLET_EMERALD_SPRITE_FRAMES?.[graphicsKey]:null;
  if(emeraldMeta){const width=Number(emeraldMeta[0])||16,height=Number(emeraldMeta[1])||32,frames=Math.max(1,Number(emeraldMeta[2])||1);return [width,height,width*frames,height];}
- const key=source.split('/').pop().replace(/\\.png$/i,'').toLowerCase();
+ const key=source.split('/').pop().replace(/\.png$/i,'').toLowerCase();
  if(source.toLowerCase().split('/').includes('pokeemerald'))return SPRITE_FRAMES[key]||[16,32,144,32];
  return SPRITE_FRAMES[key]||[16,32,160,32];
 };const EMERALD_OBJECT_GRAPHIC_PATHS={
@@ -1894,18 +1894,22 @@ function peopleMiniPokemonSprite(name,record={}){
  const label=String(name||'Unknown Pokémon').trim();
  const baseName=label.replace(/^(?:alolan|galarian|hisuian|paldean)\s+/i,'').replace(/\s+(?:alolan|galarian|hisuian|paldean)$/i,'').trim();
  const species=speciesFor(label)||speciesFor(baseName);
+ if(!species)return '<span class="people-mini-pokemon-fallback" role="img" aria-label="'+esc(label)+'" title="'+esc(label)+'">◒</span>';
+ const wantedKey=speciesKey(label);
+ const form=(Array.isArray(species.forms)?species.forms:[]).find(item=>speciesKey(item.name)===wantedKey||speciesKey(item.identifier)===wantedKey);
  const dex=Number(species?.pokedex?.nationalDex||species?.dex);
  const shiny=record?.shiny===true||record?.shiny===1||String(record?.shiny||'').toLowerCase()==='true';
  const gender=String(record?.gender??record?.genderLabel??'').toLowerCase();
- const female=gender==='female'||gender==='1';
- const localNormal=String((female?species?.femaleSprite:'')||species?.sprite||'');
- const normal=dex>0?POKEAPI_SPRITE_ROOT+'/'+dex+'.png':localNormal;
- const shinySprite=dex>0?POKEAPI_SPRITE_ROOT+'/shiny/'+dex+'.png':localNormal;
- const localShiny=dex>0?'assets/sprites/pokemon/shiny/'+String(dex).padStart(3,'0')+'.png':'';
- const sprite=shiny?shinySprite:normal;
+ const female=gender==='female'||gender==='1'||gender==='f';
+ // Prefer the checked-in HeartGold front sprite. It avoids a network dependency and
+ // provides the later-generation species that were missing from the old Kanto-only art set.
+ const localFemale=female?String(form?.femaleSprite||species?.femaleSprite||''):'';
+ const localNormal=String(localFemale||form?.sprite||species?.sprite||'');
+ const pokeApiNormal=dex>0?POKEAPI_SPRITE_ROOT+'/'+dex+'.png':'';
+ const pokeApiShiny=dex>0?POKEAPI_SPRITE_ROOT+'/shiny/'+dex+'.png':'';
+ const sprite=shiny?(pokeApiShiny||localNormal||pokeApiNormal):(localNormal||pokeApiNormal);
  if(!sprite)return '<span class="people-mini-pokemon-fallback" role="img" aria-label="'+esc(label)+'" title="'+esc(label)+'">◒</span>';
- const fallbacks=[...(shiny?[localShiny,normal]:[localNormal]),String(species?.sprite||'')]
-  .filter((value,index,list)=>value&&value!==sprite&&list.indexOf(value)===index);
+ const fallbacks=[...(shiny?[localNormal,pokeApiNormal]:[pokeApiNormal,species?.sprite,localFemale]),String(species?.sprite||'')].filter((value,index,list)=>value&&value!==sprite&&list.indexOf(value)===index);
  const fallbackData=esc(JSON.stringify(fallbacks));
  const onError="const list=JSON.parse(this.dataset.fallbacks||'[]');const next=list.shift();this.dataset.fallbacks=JSON.stringify(list);if(next){this.src=next;return}const holder=this.parentElement;if(holder)holder.textContent='◒';";
  const onLoad="this.classList.toggle('is-spritesheet',this.naturalWidth>this.naturalHeight*1.35)";
@@ -1925,7 +1929,9 @@ function renderPeopleMiniProfile(n){
   const followerInfo=heartGoldFollowerInfo(n,i,name,spriteRecord),isFollowing=activeNpcFollowerIndex(n)===i;
   return '<div class="people-mini-team-card'+(shiny?' is-shiny':'')+'">'+peopleMiniPokemonSprite(name,spriteRecord)+(shiny?'<span class="people-mini-shiny-star" title="Shiny Pokémon" aria-label="Shiny Pokémon">★</span>':'')+'<b>'+esc(name)+'</b><small>Lv. '+level+' · '+esc(followerInfo.genderLabel)+'</small><button type="button" class="people-mini-follower-toggle'+(isFollowing?' is-following':'')+'" data-action="toggle-npc-follower" data-id="'+esc(n.id)+'" data-pokemon-index="'+i+'">'+(isFollowing?'Return to party':'Summon to follow')+'</button></div>';
  }).join(''):'<div class="people-mini-empty">No Pokémon are assigned to this trainer.</div>';
- const earnedAwards=n.badgesEdited?awardValues(n.badges||[]):[...awardValues(n.badges||[]),...awardValues(n.earnedBadges||[]),...awardValues(n.source?.badges||[]),...awardValues(n.source?.earnedBadges||[])];
+  const earnedAwards=n.badgesEdited
+  ?awardValues(n.badges||[])
+  :[...awardValues(n.badges||[]),...awardValues(n.earnedBadges||[]),...awardValues(n.awards||[]),...awardValues(n.source?.badges||[]),...awardValues(n.source?.earnedBadges||[]),...awardValues(initialActorBadges(n))];
  const awards=[
   ['KANTO BADGES',badgeRowHTML(earnedAwards)],
   ['HOENN BADGES',hoennBadgeRowHTML(earnedAwards)],
@@ -2113,7 +2119,7 @@ function badgeRowHTML(earned=[]){
  const have=awardSet(earned);
  return '<div class="badge-row kanto-badge-row">'+badges.map(b=>{
   const has=have.has(normalizeAwardName(b));
-  return '<span class="badge-display-item" title="'+b+' Badge · '+(has?'earned':'not earned')+'" aria-label="'+b+' Badge'+(has?' earned':' not earned')+'"><i class="badge-icon '+(has?'earned':'unearned')+'"></i><small>'+b+'</small></span>';
+  return '<span class="badge-display-item '+(has?'is-earned':'is-unearned')+'" title="'+b+' Badge · '+(has?'earned':'not earned')+'" aria-label="'+b+' Badge'+(has?' earned':' not earned')+'"><i class="badge-icon '+(has?'earned':'unearned')+'"></i><small>'+b+'</small></span>';
  }).join('')+'</div>';
 }
 function hoennBadgeRowHTML(earned=[]){

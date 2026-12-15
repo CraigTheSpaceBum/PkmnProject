@@ -2614,3 +2614,17 @@ body.map-experience-active .hoenn-stage-scroll{padding:0}
  height:72px!important;
  background:transparent!important;
 }
+
+/* People inspector: keep awarded Kanto badges easy to distinguish at a glance. */
+.people-mini-award .kanto-badge-row .badge-display-item.is-earned small{
+ color:#647b45!important;
+ font-weight:700!important;
+}
+.people-mini-award .kanto-badge-row .badge-display-item.is-earned .badge-icon{
+ opacity:1!important;
+ filter:none!important;
+}
+.people-mini-award .kanto-badge-row .badge-display-item.is-unearned .badge-icon{
+ opacity:.28!important;
+ filter:grayscale(1)!important;
+}
