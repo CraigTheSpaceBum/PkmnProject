@@ -1892,7 +1892,7 @@ function wanderWorldMapResidentsOnMap(mapName){
  const vectors={north:{x:0,y:-1,dir:'north'},east:{x:1,y:0,dir:'east'},south:{x:0,y:1,dir:'south'},west:{x:-1,y:0,dir:'west'}},lookOrder=['north','east','south','west'];
  residents.forEach(n=>{
   const pos=n.mapPosition;if(!pos)return;
-  if(n.travelPath?.length){n.isWalking=false;return}
+  if(n.travelPath?.length){n.isWalking=true;return}
   const seed=hash(n.id+':'+state.day+':'+state.minute+':walk'),policy=fireRedMovementPolicy(n);
   if(policy.lookAround){
    if(seed%5===0){
@@ -3914,10 +3914,16 @@ function advanceVisibleNpcMovement(){
 }
 
 function advanceWorld(){
- const busyHour=Math.floor(state.minute/60)>=9&&Math.floor(state.minute/60)<17,moveCount=busyHour?32:18;
+ const busyHour=Math.floor(state.minute/60)>=9&&Math.floor(state.minute/60)<17;
+ const visibleMaps=new Set();
+ if(currentView==='town')root?.querySelectorAll('.world-map-submap[data-world-map-id]').forEach(el=>visibleMaps.add(el.dataset.worldMapId));
+ else if(currentView==='hoenn')root?.querySelectorAll('.hoenn-map-tile[data-world-map-id]').forEach(el=>visibleMaps.add(el.dataset.worldMapId));
+ const visibleResidents=visibleMaps.size?state.npcs.filter(n=>visibleMaps.has(n.currentMap||n.source?.map)):[];
+ const residentsToMove=visibleResidents.length?visibleResidents:state.npcs;
+ const moveCount=Math.min(busyHour?32:18,residentsToMove.length);
  let hourlyEvent=false;
  for(let i=0;i<moveCount;i++){
-  const n=state.npcs[(state.seed+state.day*47+state.minute*13+i*29)%state.npcs.length];if(!n)continue;
+  const n=residentsToMove[(state.seed+state.day*47+state.minute*13+i*29)%residentsToMove.length];if(!n)continue;
   if(n.travelPath?.length||n.travelGoal||n.travelPlanning||Number(n.travelRetryAt||0)>state.minute)continue;
   const region=n.currentRegion||(n.game==='emerald'?'hoenn':'kanto');
   const options=npcMapTravelOptions(n,region);
@@ -3933,7 +3939,7 @@ function advanceWorld(){
    else if(busyHour&&n.occupation!=='Trainer')next=localWork||localHome||pool[0];
    else if(n.isTrainer&&Math.floor(state.minute/60)>=15)next=choose(pool,hash(n.id+state.minute+state.day));
    else next=choose(pool,hash(n.name+state.minute+n.family));
-   if(next&&next!==n.currentLocation&&hash(n.id+state.minute)%4===0)started=startNpcTravel(n,next,region);
+   if(next&&next!==n.currentLocation&&hash(n.id+state.minute)%4===0)started=startNpcTravel(n,next,region,{forceWalk:true});
   }
   if(started&&hash(n.id+state.minute)%3===0){n.stats.social=Math.min(100,n.stats.social+1);n.stats.energy=Math.max(8,n.stats.energy-1)}
   if(!started&&options.length)n.travelRetryAt=state.minute+20;
