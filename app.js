@@ -701,6 +701,7 @@ function fireRedInitialFacing(npc, fallback='south') {
 }
 function fireRedMovementPolicy(npc) {
   const movement = String(npc?.source?.movementType || 'MOVEMENT_TYPE_WANDER_AROUND').toUpperCase().replace(/^MOVEMENT_TYPE_/, '');
+  if (isFireRedSwimmer(npc) && (movement === 'LOOK_AROUND' || movement.startsWith('FACE_') || movement.startsWith('ROTATE_') || movement === 'NONE')) return {type:'WANDER_AROUND',directions:['north','east','south','west']};
   const directions = (text) => (String(text || '').match(/UP|DOWN|LEFT|RIGHT/g) || []).map(dir => FIRE_RED_DIRECTION[dir]).filter(Boolean);
   if (movement === 'LOOK_AROUND') return {type:movement, directions:[], lookAround:true};
   if (movement.startsWith('ROTATE_')) return {type:movement,directions:[],lookAround:true,rotate:true};
