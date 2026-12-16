@@ -260,8 +260,38 @@ function npcSprite(npc){
  if(!SPRITE_FRAMES[avatarKey])avatarKey='man';
  return 'assets/sprites/people/'+avatarKey+'.png';
 }
+function isFireRedSwimmer(npc){
+ const game=String(npc?.game||npc?.source?.game||'').toLowerCase();
+ if(game.includes('emerald'))return false;
+ const graphicsId=String(npc?.source?.graphicsId||'').replace(/^OBJ_EVENT_GFX_/i,'').toUpperCase();
+ const trainerId=String(npc?.source?.trainerId||'').toUpperCase();
+ const role=String(npc?.occupation||'').toLowerCase();
+ return /^SWIMMER_[FM]_(?:WATER|LAND)$/.test(graphicsId)||/TRAINER_SWIMMER_(?:MALE|FEMALE)/.test(trainerId)||/^swimmer(?:\s|$)/.test(role);
+}
+function fireRedSwimmerGender(npc){
+ const graphicsId=String(npc?.source?.graphicsId||'').toUpperCase();
+ const trainerId=String(npc?.source?.trainerId||'').toUpperCase();
+ const avatar=String(npc?.avatar||'').toLowerCase();
+ const identity=[graphicsId,trainerId,avatar,npc?.occupation,npc?.name].join(' ');
+ return /SWIMMER_F(?:_|\b)|SWIMMER_FEMALE|SWIMMER F|swimmer_f_/.test(identity.toUpperCase())?'f':'m';
+}
+function fireRedSwimmerIsInWater(npc){
+ const mapName=String(npc?.currentMap||npc?.source?.map||'');
+ const map=catalog?.worldMaps?.[mapName],layout=map?catalog?.worldLayouts?.[map.layout]:null;
+ if(layout?.waterSet){
+  const position=npc?.mapPosition?.map===mapName?npc.mapPosition:npc?.source?.map===mapName?npc.source:null;
+  const x=Number(position?.x),y=Number(position?.y);
+  if(Number.isInteger(x)&&Number.isInteger(y))return layout.waterSet.has(x+','+y);
+ }
+ const graphicsId=String(npc?.source?.graphicsId||'').toUpperCase();
+ return /_WATER$/.test(graphicsId)||/_water\.png$/i.test(String(npc?.avatar||''));
+}
 function npcOverworldSprite(npc){
  const game=String(npc?.game||npc?.source?.game||'').toLowerCase();
+ if(isFireRedSwimmer(npc)){
+  const gender=fireRedSwimmerGender(npc),variant=fireRedSwimmerIsInWater(npc)?'water':'land';
+  return 'assets/sprites/people/swimmer_'+gender+'_'+variant+'.png';
+ }
  if(game.includes('emerald')){
   const key=String(npc?.source?.graphicsId||'').replace(/^OBJ_EVENT_GFX_/i,'').toUpperCase();
   if(key==='VAR_0'||key==='VAR_3'){
@@ -1398,7 +1428,7 @@ function isWalkableForNpc(layout,x,y,npc){
  if(!isWalkable(layout,x,y))return false;
  const key=`${x},${y}`;
  if(layout.waterfallSet?.has(key))return false;
- if(layout.waterSet?.has(key)&&!npcCanSurf(npc))return false;
+ if(layout.waterSet?.has(key)&&!npcCanSurf(npc)&&!isFireRedSwimmer(npc))return false;
  return true;
 }
 function findWalkableTile(layout,x,y,occupied=new Set(),npc=null){
@@ -1432,7 +1462,7 @@ function gridTilePath(layout,start,goal,npc=null,unrestricted=false){
 }
 const FIRE_RED_ROUTE_EDGE_CACHE=new Map();
 function fireRedConnectionPair(fromMap,toMap,connection,npc){
- const cacheKey=[fromMap?.name||fromMap?.displayName,toMap?.name||toMap?.displayName,connection.direction,connection.offset,npcCanSurf(npc)?'surf':'walk'].join(':');
+ const cacheKey=[fromMap?.name||fromMap?.displayName,toMap?.name||toMap?.displayName,connection.direction,connection.offset,npcCanSurf(npc)?'surf':'walk',isFireRedSwimmer(npc)?'swimmer':''].join(':');
  if(FIRE_RED_ROUTE_EDGE_CACHE.has(cacheKey))return FIRE_RED_ROUTE_EDGE_CACHE.get(cacheKey);
  const a=catalog.worldLayouts?.[fromMap?.layout],b=catalog.worldLayouts?.[toMap?.layout];
  if(!a||!b)return null;
@@ -1627,6 +1657,8 @@ function npcSpritePoseVars(npc,avatar){
 }
 function applyNpcSpritePose(el,npc,avatar=npcOverworldSprite(npc)){
  const pose=npcSpritePose(npc,avatar),character=el.querySelector('.world-overworld-character');
+ el.style.setProperty('--sprite',`url('${avatar}')`);
+ el.style.setProperty('--sheet-w',(pose.frame[2]/pose.frame[0]*100)+'%');
  if(character){
   character.style.setProperty('--idle-frame',pose.idlePosition);
   character.style.setProperty('--walk-frame-a',pose.walkFrameA);
@@ -1857,7 +1889,7 @@ function updateWorldMapSpritePositions(){
   const byId=new Map(residents.map(n=>[String(n.id),n]));
   submap.querySelectorAll('.world-overworld-npc').forEach(el=>{
    const npc=byId.get(String(el.dataset.id));if(!npc)return;
-   const pos=mapPosition(npc,mapName,layout,new Set()),avatar=npcSprite(npc);
+   const pos=mapPosition(npc,mapName,layout,new Set()),avatar=npcOverworldSprite(npc);
    el.style.left=((pos.x+.5)*32)+'px';el.style.top=((pos.y+1)*32)+'px';el.style.zIndex=String(10+pos.y);
    applyNpcSpritePose(el,npc,avatar);
    updateNpcFollowerSprite(npc,pos,mapName,submap);
