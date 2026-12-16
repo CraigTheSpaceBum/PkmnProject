@@ -3884,7 +3884,7 @@ function refreshHoennOverworldScene(){
  if(currentView!=='hoenn'||!root)return;
  root.querySelectorAll('.hoenn-map-tile[data-world-map-id]').forEach(stage=>{
   const mapId=stage.dataset.worldMapId,width=Number(stage.dataset.mapWidth)||Math.round(parseFloat(stage.style.width)/32)||24,height=Number(stage.dataset.mapHeight)||Math.round(parseFloat(stage.style.height)/32)||18;
-  stage.querySelectorAll('.world-overworld-npc,.world-overworld-follower').forEach(element=>element.remove());
+  stage.querySelectorAll('.world-overworld-npc:not(.world-overworld-legendary),.world-overworld-follower').forEach(element=>element.remove());
   const residents=state.npcs.filter(n=>(n.currentMap||n.source?.map)===mapId).sort((a,b)=>String(a.id).localeCompare(String(b.id))),occupied=new Set();
   const marks=residents.map(n=>{
    const pos=hoennMapPosition(n,mapId,width,height,occupied);
