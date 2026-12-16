@@ -1961,6 +1961,7 @@ function findHoennMapRoute(records,startId,destinationId){
 async async function buildHoennTravelPath(npc,destinationMapId){
  const groups=await hoennMapGroupsPromise,layoutIndex=await hoennLayoutsPromise;
  const names=[...new Set([...(groups?.connections_include_order||[]),...(groups?.gMapGroup_TownsAndRoutes||[])])];
+ const layoutById=new Map((layoutIndex.layouts||[]).map(layout=>[layout.id,layout]));
  const resolveName=value=>names.find(name=>normalizeHoennMapKey(name)===normalizeHoennMapKey(value))||String(value||'').replace(/^MAP_/i,'');
  getHoennConnectedLayout('LittlerootTown');
  const composite=await hoennCompositeLayoutPromiseCache.get('LittlerootTown');
@@ -3846,16 +3847,16 @@ function npcMapTravelOptions(npc,region){
  };
  if(region==='hoenn'){
   const places=catalog.emeraldPlaces||[],currentMap=String(npc.currentMap||npc.source?.map||'');
+  const isSurface=place=>!!place&&(HOENN_OUTDOOR_MAPS.has(place.id)||!String(place.id).includes('_'));
   const current=resolveHoennPlace(currentMap)||places.find(place=>normalizeHoennMapKey(place.id)===normalizeHoennMapKey(currentMap));
-  const outdoor=HOENN_OUTDOOR_MAPS.has(currentMap)?current:places.find(place=>place.district===current?.district&&HOENN_OUTDOOR_MAPS.has(place.id));
-  if(!HOENN_OUTDOOR_MAPS.has(currentMap)){if(outdoor)add(outdoor.id,outdoor.name);return options}
-  const mapConnections=current?.connections||[];
-  mapConnections.forEach(connection=>{
+  const outdoor=isSurface(current)?current:places.find(place=>place.district===current?.district&&isSurface(place));
+  if(!isSurface(current)){if(outdoor)add(outdoor.id,outdoor.name);return options}
+  (current?.connections||[]).forEach(connection=>{
    const target=resolveHoennPlace(connection.targetMap||connection.map);
-   if(target&&HOENN_OUTDOOR_MAPS.has(target.id))add(target.id,target.name);
+   if(target&&isSurface(target))add(target.id,target.name);
   });
   if(outdoor){
-   places.filter(place=>place.district===outdoor.district&&place.id!==outdoor.id&&!HOENN_OUTDOOR_MAPS.has(place.id)&&!String(place.id).includes('Cave')&&!String(place.id).includes('Underwater')).forEach(place=>add(place.id,place.name));
+   places.filter(place=>place.district===outdoor.district&&place.id!==outdoor.id&&!isSurface(place)&&!String(place.id).includes('Cave')&&!String(place.id).includes('Underwater')).forEach(place=>add(place.id,place.name));
   }
   return options;
  }
