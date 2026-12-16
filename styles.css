@@ -306,7 +306,7 @@
 
 /* v9: FireRed badge-gated water movement, directional overworld animation and interactive Pokédex controls. */
 .world-overworld-character{background-position:var(--idle-frame,0%) 0;transform:scaleX(var(--sprite-flip,1));}
-.world-overworld-npc.is-walking .world-overworld-character{animation:firered-npc-walk .42s steps(1,end) 1 forwards;}
+.world-overworld-npc.is-walking .world-overworld-character{animation:firered-npc-walk .42s steps(1,end) infinite;}
 @keyframes firered-npc-walk{
   0%{background-position-x:var(--walk-frame-a,var(--idle-frame,0%))}
   25%{background-position-x:var(--idle-frame,0%)}
@@ -1396,6 +1396,7 @@ body.map-experience-active .view-content{position:relative;flex:1;width:100%;max
 .world-map-inspector h1{margin:9px 0 5px;color:#f5f6ed;font:700 23px/1.15 var(--display);letter-spacing:-.7px}
 .world-map-inspector-head>p{margin:0;color:#b5c1b4;font-size:10px;line-height:1.5}
 .world-map-inspector-meta{margin-top:10px;padding:7px 8px;border:1px solid #ffffff18;border-radius:7px;background:#0e191555;color:#d2ddcb;font:8px var(--mono);letter-spacing:.15px}
+.world-map-inspector-meta [data-world-map-traveler-count]{margin-left:8px;color:#c6e17c;font-weight:700;white-space:nowrap}
 .world-map-inspector-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
 .world-map-overview-btn,.world-map-return-btn{display:inline-flex;align-items:center;justify-content:center;min-height:29px;padding:6px 8px;border:1px solid #9cae8750;border-radius:7px;background:#e0ebd918;color:#dce9d0;font:600 9px var(--display)}
 .world-map-overview-btn:hover,.world-map-return-btn:hover{border-color:#c6e17c;background:#c6e17c18;color:#e8f5c9}
