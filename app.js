@@ -1958,7 +1958,7 @@ function findHoennMapRoute(records,startId,destinationId){
  while(cursor!==start.id){const step=previous.get(cursor);if(!step)return null;edges.push({fromMap:step.from,toMap:cursor,fromTile:step.pair.from,toTile:step.pair.to,direction:step.pair.direction});cursor=step.from}
  return edges.reverse();
 }
-async async function buildHoennTravelPath(npc,destinationMapId){
+async function buildHoennTravelPath(npc,destinationMapId){
  const groups=await hoennMapGroupsPromise,layoutIndex=await hoennLayoutsPromise;
  const names=[...new Set([...(groups?.connections_include_order||[]),...(groups?.gMapGroup_TownsAndRoutes||[])])];
  const layoutById=new Map((layoutIndex.layouts||[]).map(layout=>[layout.id,layout]));
